@@ -1,0 +1,553 @@
+// Protótipo: relevo real de Portugal em low poly e um boneco que anda por cima.
+// Mundo: 1 unidade = 1 km na horizontal; a altura é exagerada (EXAG) para se ver o relevo.
+import * as B from "@babylonjs/core";
+import { buildVegetation } from "./vegetation";
+import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
+import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
+import type { Item } from "./vegetation";
+
+interface TerrainFile {
+  w: number; h: number;
+  lon0: number; lat0: number; lon1: number; lat1: number;
+  step: number; data: string;
+}
+
+const EXAG = 6;            // exagero vertical
+const SPEED = 9;           // km por segundo de jogo
+const PLAYER_SCALE = 0.7;  // o boneco é um gigante simpático, para se ver no mapa
+
+// ---------- Terreno ----------
+class Terrain {
+  readonly w: number; readonly h: number;
+  readonly dx: number; readonly dz: number; // km por célula
+  readonly meters: Float32Array;            // altitude em metros, -1 = mar
+  constructor(readonly f: TerrainFile) {
+    this.w = f.w; this.h = f.h;
+    const midLat = ((f.lat0 + f.lat1) / 2) * Math.PI / 180;
+    this.dx = ((f.lon1 - f.lon0) / (f.w - 1)) * 111.32 * Math.cos(midLat);
+    this.dz = ((f.lat1 - f.lat0) / (f.h - 1)) * 111.32;
+    const bytes = Uint8Array.from(atob(f.data), c => c.charCodeAt(0));
+    this.meters = new Float32Array(bytes.length);
+    bytes.forEach((v, i) => (this.meters[i] = v === 0 ? -1 : (v - 1) * f.step));
+  }
+  // grelha -> mundo
+  x(c: number) { return (c - (this.w - 1) / 2) * this.dx; }
+  z(r: number) { return (r - (this.h - 1) / 2) * this.dz; }
+  m(c: number, r: number) { return this.meters[r * this.w + c]; }
+  y(meters: number) { return meters < 0 ? -0.35 : (meters / 1000) * EXAG + 0.04; }
+
+  // posição do mundo -> índices fracionários da grelha
+  toGrid(x: number, z: number) {
+    return { c: x / this.dx + (this.w - 1) / 2, r: z / this.dz + (this.h - 1) / 2 };
+  }
+  isLand(x: number, z: number) {
+    const { c, r } = this.toGrid(x, z);
+    const ci = Math.round(c), ri = Math.round(r);
+    if (ci < 0 || ri < 0 || ci >= this.w || ri >= this.h) return false;
+    return this.m(ci, ri) >= 0;
+  }
+  // altura do mundo, interpolada pelos triângulos tal como a malha os desenha
+  heightAt(x: number, z: number) {
+    const { c, r } = this.toGrid(x, z);
+    const c0 = Math.max(0, Math.min(this.w - 2, Math.floor(c)));
+    const r0 = Math.max(0, Math.min(this.h - 2, Math.floor(r)));
+    const fc = c - c0, fr = r - r0;
+    const h = (cc: number, rr: number) => this.y(this.m(cc, rr));
+    const a = h(c0, r0), b = h(c0 + 1, r0), d = h(c0, r0 + 1), e = h(c0 + 1, r0 + 1);
+    return fc + fr <= 1
+      ? a + (b - a) * fc + (d - a) * fr
+      : e + (d - e) * (1 - fc) + (b - e) * (1 - fr);
+  }
+  latLon(x: number, z: number) {
+    const { c, r } = this.toGrid(x, z);
+    const f = this.f;
+    return {
+      lon: f.lon0 + (c / (this.w - 1)) * (f.lon1 - f.lon0),
+      lat: f.lat0 + (r / (this.h - 1)) * (f.lat1 - f.lat0),
+    };
+  }
+  fromLatLon(lat: number, lon: number) {
+    const f = this.f;
+    const c = ((lon - f.lon0) / (f.lon1 - f.lon0)) * (this.w - 1);
+    const r = ((lat - f.lat0) / (f.lat1 - f.lat0)) * (this.h - 1);
+    return { x: this.x(c), z: this.z(r) };
+  }
+}
+
+// Cores por altitude (metros): areia, prados, floresta, mato, rocha, neve
+const BANDS: [number, B.Color3][] = [
+  [-1, B.Color3.FromHexString("#2f7f8c")],
+  [45, B.Color3.FromHexString("#e9d59b")],
+  [260, B.Color3.FromHexString("#9cc55f")],
+  [700, B.Color3.FromHexString("#6fa54f")],
+  [1100, B.Color3.FromHexString("#8d8a55")],
+  [1550, B.Color3.FromHexString("#9c9086")],
+  [99999, B.Color3.FromHexString("#f4f3ee")],
+];
+const ROCK = B.Color3.FromHexString("#9a8e80");
+const ROCK_DARK = B.Color3.FromHexString("#7d7268");
+function colorFor(meters: number, jitter: number) {
+  const band = BANDS.find(([max]) => meters <= max) ?? BANDS[BANDS.length - 1];
+  return band[1].scale(0.93 + jitter * 0.14);
+}
+
+// Malha low poly: cada triângulo tem os seus vértices e uma só cor (facetas nítidas)
+function buildTerrainMesh(t: Terrain, scene: B.Scene) {
+  const tris = (t.w - 1) * (t.h - 1) * 2;
+  const pos = new Float32Array(tris * 9);
+  const col = new Float32Array(tris * 12);
+  let p = 0, k = 0, n = 0;
+  const vert = (c: number, r: number) => {
+    pos[p++] = t.x(c); pos[p++] = t.y(t.m(c, r)); pos[p++] = t.z(r);
+  };
+  const face = (pts: [number, number][]) => {
+    for (const [c, r] of pts) vert(c, r);
+    const ms = pts.map(([c, r]) => t.m(c, r));
+    const sea = ms.every(v => v < 0);
+    const avg = sea ? -1 : Math.max(...ms.filter(v => v >= 0)) * 0.6 + (ms.reduce((a, b) => a + Math.max(b, 0), 0) / 3) * 0.4;
+    const jitter = (Math.sin(n++ * 12.9898) * 43758.5453) % 1;
+    // inclinação da faceta: encostas íngremes ficam em rocha, como nas serras a sério
+    const a = p - 9;
+    const ux = pos[a + 3] - pos[a], uy = pos[a + 4] - pos[a + 1], uz = pos[a + 5] - pos[a + 2];
+    const vx = pos[a + 6] - pos[a], vy = pos[a + 7] - pos[a + 1], vz = pos[a + 8] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const flatness = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
+    let cc = colorFor(avg, Math.abs(jitter));
+    if (!sea && avg > 220 && avg < 1550 && flatness < 0.9) {
+      cc = (flatness < 0.78 ? ROCK_DARK : ROCK).scale(0.94 + Math.abs(jitter) * 0.12);
+    }
+    for (let i = 0; i < 3; i++) { col[k++] = cc.r; col[k++] = cc.g; col[k++] = cc.b; col[k++] = 1; }
+  };
+  for (let r = 0; r < t.h - 1; r++) {
+    for (let c = 0; c < t.w - 1; c++) {
+      // mesma divisão que Terrain.heightAt
+      face([[c, r], [c + 1, r], [c, r + 1]]);
+      face([[c + 1, r + 1], [c, r + 1], [c + 1, r]]);
+    }
+  }
+  const idx = new Uint32Array(tris * 3).map((_, i) => i);
+  const normals = new Float32Array(pos.length);
+  B.VertexData.ComputeNormals(pos, idx, normals);
+  const vd = new B.VertexData();
+  vd.positions = pos; vd.indices = idx; vd.normals = normals; vd.colors = col;
+  const mesh = new B.Mesh("terreno", scene);
+  vd.applyToMesh(mesh);
+  const mat = new B.StandardMaterial("terrenoMat", scene);
+  mat.specularColor = B.Color3.Black();
+  mesh.material = mat;
+  mesh.isPickable = false;
+  mesh.freezeWorldMatrix();
+  return mesh;
+}
+
+// ---------- Lugares para o "perto de" ----------
+const PLACES: [string, number, number][] = [
+  ["Lisboa", 38.72, -9.14], ["Porto", 41.15, -8.61], ["Coimbra", 40.21, -8.43], ["Braga", 41.55, -8.42],
+  ["Faro", 37.02, -7.93], ["Évora", 38.57, -7.91], ["Guarda", 40.54, -7.27], ["Bragança", 41.81, -6.76],
+  ["Viseu", 40.66, -7.91], ["Beja", 38.02, -7.86], ["Leiria", 39.74, -8.81], ["Castelo Branco", 39.82, -7.49],
+  ["Viana do Castelo", 41.69, -8.83], ["Vila Real", 41.30, -7.74], ["Setúbal", 38.52, -8.89],
+  ["Portalegre", 39.29, -7.43], ["Santarém", 39.24, -8.69], ["Aveiro", 40.64, -8.65], ["Sagres", 37.01, -8.94],
+  ["Torre, Serra da Estrela", 40.32, -7.61], ["Sines", 37.95, -8.87], ["Peniche", 39.36, -9.38],
+  ["Badajoz", 38.88, -6.97], ["Salamanca", 40.97, -5.66], ["Sevilha", 37.39, -5.98], ["Vigo", 42.24, -8.72],
+  ["Ourense", 42.34, -7.86], ["Huelva", 37.26, -6.95], ["Cáceres", 39.47, -6.37], ["Mérida", 38.92, -6.34],
+  ["Zamora", 41.50, -5.75], ["Ciudad Rodrigo", 40.60, -6.53], ["Puebla de Sanabria", 42.05, -6.63],
+  ["Alcántara", 39.72, -6.88], ["Ayamonte", 37.21, -7.40], ["Tui", 42.05, -8.64], ["Verín", 41.94, -7.44],
+  ["Jerez de los Caballeros", 38.32, -6.77], ["Aracena", 37.89, -6.56], ["Valencia de Alcántara", 39.41, -7.24],
+  ["Mirandela", 41.49, -7.18], ["Lamego", 41.10, -7.81], ["Vila Nova de Foz Côa", 41.08, -7.14],
+  ["Covilhã", 40.28, -7.50], ["Abrantes", 39.46, -8.20], ["Elvas", 38.88, -7.16], ["Odemira", 37.60, -8.64],
+  ["Mértola", 37.64, -7.66], ["Tavira", 37.13, -7.65], ["Portimão", 37.14, -8.54], ["Figueira da Foz", 40.15, -8.86],
+  ["Tomar", 39.60, -8.41], ["Estremoz", 38.84, -7.59], ["Miranda do Douro", 41.50, -6.27], ["Chaves", 41.74, -7.47],
+  ["Sabugal", 40.35, -7.09], ["Moura", 38.14, -7.45], ["Alcácer do Sal", 38.37, -8.51],
+];
+const SPAIN = new Set(["Badajoz", "Salamanca", "Sevilha", "Vigo", "Ourense", "Huelva", "Cáceres", "Mérida", "Zamora",
+  "Ciudad Rodrigo", "Puebla de Sanabria", "Alcántara", "Ayamonte", "Tui", "Verín", "Jerez de los Caballeros", "Aracena",
+  "Valencia de Alcántara"]);
+function nearest(lat: number, lon: number) {
+  let best = PLACES[0], bd = Infinity;
+  for (const p of PLACES) {
+    const dy = (p[1] - lat) * 111.32, dx = (p[2] - lon) * 111.32 * Math.cos(lat * Math.PI / 180);
+    const d = Math.hypot(dx, dy);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function describe(lat: number, lon: number) {
+  let best = PLACES[0], bd = Infinity;
+  for (const p of PLACES) {
+    const dy = (p[1] - lat) * 111.32, dx = (p[2] - lon) * 111.32 * Math.cos(lat * Math.PI / 180);
+    const d = Math.hypot(dx, dy);
+    if (d < bd) { bd = d; best = p; }
+  }
+  if (bd < 4) return `Em ${best[0]}`;
+  const ang = Math.atan2((lon - best[2]) * Math.cos(lat * Math.PI / 180), lat - best[1]) * 180 / Math.PI;
+  const dirs = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+  const dir = dirs[Math.round(((ang + 360) % 360) / 45) % 8];
+  return `${Math.round(bd)} km a ${dir} de ${best[0]}`;
+}
+
+// ---------- Interface ----------
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+class Joystick {
+  x = 0; y = 0;
+  private id: number | null = null;
+  constructor(base: HTMLElement, knob: HTMLElement) {
+    const R = 46;
+    const move = (e: PointerEvent) => {
+      const b = base.getBoundingClientRect();
+      let dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2);
+      const l = Math.hypot(dx, dy);
+      if (l > R) { dx *= R / l; dy *= R / l; }
+      this.x = dx / R; this.y = -dy / R;
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    };
+    base.addEventListener("pointerdown", e => { this.id = e.pointerId; base.setPointerCapture(e.pointerId); move(e); });
+    base.addEventListener("pointermove", e => { if (e.pointerId === this.id) move(e); });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== this.id) return;
+      this.id = null; this.x = this.y = 0; knob.style.transform = "";
+    };
+    base.addEventListener("pointerup", end);
+    base.addEventListener("pointercancel", end);
+  }
+}
+
+// ---------- Jogo ----------
+// nomes das personagens, guardados neste browser (se der)
+function loadNames() {
+  return CHARACTERS.map((c, i) => {
+    try { return localStorage.getItem("terra.nome" + i) || c.defaultName; } catch { return c.defaultName; }
+  });
+}
+function saveName(i: number, v: string) { try { localStorage.setItem("terra.nome" + i, v); } catch { /* sem armazenamento */ } }
+
+async function start() {
+  const status = $("estado");
+  document.body.classList.add("a-escolher");
+  const terrainFile = fetch("terrain.json").then(r => r.json() as Promise<TerrainFile>);
+
+  const canvas = $<HTMLCanvasElement>("mundo");
+  const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
+
+  // 1) escolher a personagem
+  const names = loadNames();
+  names.forEach((n, i) => {
+    const input = $<HTMLInputElement>("nome" + i);
+    input.value = n;
+    input.addEventListener("input", () => saveName(i, input.value.trim() || CHARACTERS[i].defaultName));
+  });
+  const terrainP = terrainFile.then(f => new Terrain(f));
+
+  // Cada volta do ciclo é um jogo novo: escolher personagem, jogar até "Recomeçar"
+  for (;;) {
+    document.body.classList.add("a-escolher");
+    await playRound();
+  }
+
+  async function playRound() {
+  // tudo o que é ligado nesta ronda é desligado de uma vez no fim (ac.abort)
+  const ac = new AbortController();
+  const signal = ac.signal;
+  status.hidden = true;
+  const pick = await chooseCharacter(engine, names);
+  const def = CHARACTERS[pick];
+  const name = $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
+  status.hidden = false;
+  status.textContent = "A construir o terreno…";
+  await new Promise(r => setTimeout(r, 30));
+
+  // 2) construir o mundo
+  const terrain = await terrainP;
+  const scene = new B.Scene(engine);
+  const sky = B.Color3.FromHexString("#9fd3e6");
+  scene.clearColor = B.Color4.FromColor3(sky);
+  scene.fogMode = B.Scene.FOGMODE_EXP2;
+  scene.fogDensity = 0.0062;
+  scene.fogColor = sky;
+  scene.ambientColor = new B.Color3(0.3, 0.3, 0.3);
+
+  const hemi = new B.HemisphericLight("ceu", new B.Vector3(0, 1, 0), scene);
+  hemi.intensity = 0.55;
+  hemi.groundColor = B.Color3.FromHexString("#5a6b78");
+  const sun = new B.DirectionalLight("sol", new B.Vector3(-0.55, -1, 0.35), scene);
+  sun.intensity = 0.95;
+  sun.diffuse = B.Color3.FromHexString("#fff1d6");
+
+  buildTerrainMesh(terrain, scene);
+  status.textContent = "A plantar árvores…";
+  await new Promise(r => setTimeout(r, 0));
+  const veg = buildVegetation(terrain, scene);
+  console.log("árvores e rochas:", veg.total);
+
+  const water = B.MeshBuilder.CreateGround("mar", { width: 3000, height: 3000 }, scene);
+  const wm = new B.StandardMaterial("marMat", scene);
+  wm.diffuseColor = B.Color3.FromHexString("#2b8fb3");
+  wm.specularColor = new B.Color3(0.35, 0.35, 0.3);
+  wm.specularPower = 48;
+  wm.alpha = 0.82;
+  water.material = wm;
+  water.isPickable = false;
+
+  const player = buildCharacter(scene, def);
+  player.root.scaling.setAll(def.size * PLAYER_SCALE);
+  player.shadow.scaling.setAll(PLAYER_SCALE * def.size);
+  $("quem").textContent = name;
+
+  // Jangada: aparece debaixo do boneco quando está no mar
+  const raft = B.MeshBuilder.CreateBox("jangada", { width: 2.2, height: 0.25, depth: 2.8 }, scene);
+  const raftMat = new B.StandardMaterial("jangadaMat", scene);
+  raftMat.diffuseColor = B.Color3.FromHexString("#9a6b3c"); raftMat.specularColor = B.Color3.Black();
+  raft.material = raftMat; raft.parent = player.root; raft.position.y = -0.05; raft.setEnabled(false);
+  for (const x of [-0.75, 0, 0.75]) {
+    const log = B.MeshBuilder.CreateCylinder("tronco", { height: 2.9, diameter: 0.6, tessellation: 6 }, scene);
+    log.rotation.x = Math.PI / 2; log.position.set(x, 0.05, 0); log.material = raftMat; log.parent = raft;
+  }
+
+  // Fogueira: só existe uma, muda de sítio quando se faz outra
+  let fire: { node: B.TransformNode; flames: B.Mesh[]; x: number; z: number } | null = null;
+  const placeFire = (x: number, z: number) => {
+    fire?.node.dispose();
+    const node = new B.TransformNode("fogueira", scene);
+    const y = terrain.heightAt(x, z);
+    node.position.set(x, y, z);
+    node.scaling.setAll(PLAYER_SCALE * 1.2);
+    const stoneMat = new B.StandardMaterial("pedraFogo", scene);
+    stoneMat.diffuseColor = B.Color3.FromHexString("#8f877e"); stoneMat.specularColor = B.Color3.Black();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const st = B.MeshBuilder.CreateIcoSphere("pedra", { radius: 0.22, subdivisions: 0 }, scene);
+      st.position.set(Math.cos(a) * 0.7, 0.1, Math.sin(a) * 0.7); st.material = stoneMat; st.parent = node;
+    }
+    const wood = B.MeshBuilder.CreateCylinder("lenha", { height: 1.1, diameter: 0.18, tessellation: 5 }, scene);
+    wood.rotation.z = Math.PI / 2; wood.position.y = 0.15; wood.material = raftMat; wood.parent = node;
+    const flames = ["#ff9a1f", "#ffcf3a", "#ff6a1a"].map((hex, i) => {
+      const f = B.MeshBuilder.CreateCylinder("chama", { height: 1.0 - i * 0.2, diameterTop: 0, diameterBottom: 0.55 - i * 0.12, tessellation: 5 }, scene);
+      const m = new B.StandardMaterial("chama" + i, scene);
+      m.emissiveColor = B.Color3.FromHexString(hex); m.disableLighting = true;
+      f.material = m; f.parent = node; f.position.set((i - 1) * 0.12, 0.5 - i * 0.05, (i % 2) * 0.1);
+      return f;
+    });
+    fire = { node, flames, x, z };
+    $("fogo").hidden = false;
+  };
+
+  const camera = new B.ArcRotateCamera("camara", -Math.PI / 2, 1.18, 30, B.Vector3.Zero(), scene);
+  camera.lowerRadiusLimit = 6;
+  camera.upperRadiusLimit = 260;
+  camera.lowerBetaLimit = 0.35;
+  camera.upperBetaLimit = 1.45;
+  camera.wheelDeltaPercentage = 0.01;
+  camera.pinchDeltaPercentage = 0.004;
+  camera.panningSensibility = 0;
+  camera.minZ = 0.5;
+  camera.maxZ = 2500;
+  camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
+  camera.attachControl(canvas, true);
+
+  // Estado do jogador
+  const pos = new B.Vector3();
+  let heading = 0, walkT = 0, fallV = 0, airborne = 0, distance = 0;
+
+  const toast = $("aviso");
+  let toastTimer = 0;
+  const say = (msg: string) => {
+    toast.textContent = msg; toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => (toast.hidden = true), 2600);
+  };
+
+  const drop = () => {
+    for (let i = 0; i < 500; i++) {
+      const lat = 37 + Math.random() * 5;
+      const lon = -9.5 + Math.random() * 3.3;
+      const p = terrain.fromLatLon(lat, lon);
+      if (!terrain.isLand(p.x, p.z) || !terrain.isLand(p.x + 4, p.z) || !terrain.isLand(p.x - 4, p.z)) continue;
+      if (SPAIN.has(nearest(lat, lon)[0])) continue; // por agora, cai-se sempre em Portugal
+      pos.set(p.x, terrain.heightAt(p.x, p.z) + 14, p.z);
+      fallV = 0; airborne = 1; distance = 0;
+      camera.target.copyFrom(pos);
+      veg.update(pos, true);
+      say(`Caíste: ${describe(lat, lon)}`);
+      return;
+    }
+  };
+  drop();
+
+  // Teclado
+  const keys = new Set<string>();
+  window.addEventListener("keydown", e => {
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    const k = e.key.toLowerCase();
+    if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
+    if (!e.repeat && k === "c") craftUI.toggle();
+    if (k === "escape") craftUI.close();
+    keys.add(k);
+  }, { signal });
+  window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
+  window.addEventListener("blur", () => keys.clear(), { signal });
+  const joy = new Joystick($("joy"), $("knob"));
+
+  const hudPlace = $("lugar"), hudCoord = $("coords"), hudAlt = $("alt"), hudDist = $("dist");
+  let hudT = 0, seaWarned = 0;
+
+  // ---------- Inventário e apanhar coisas ----------
+  const inv = new Inventory();
+  const craftUI = mountInventoryUI(inv, signal, (rc: Recipe) => {
+    if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
+    else say(`Fizeste: ${rc.name}!`);
+  });
+  $("fogo").addEventListener("click", () => {
+    if (!fire) return;
+    pos.set(fire.x + 1.5, terrain.heightAt(fire.x + 1.5, fire.z) + 6, fire.z);
+    fallV = 0; airborne = 1;
+    camera.target.copyFrom(pos); veg.update(pos, true);
+    say("De volta à fogueira.");
+  }, { signal });
+  const REACH = 2.6;
+  type Target = { item: Item } | { coast: true } | null;
+  let target: Target = null;
+  const actionBtn = $<HTMLButtonElement>("acao");
+  const touch = matchMedia("(pointer:coarse)").matches;
+  const LABEL: Record<string, string> = {
+    pinheiro: "Cortar pinheiro", carvalho: "Cortar carvalho", sobreiro: "Cortar sobreiro",
+    rocha: "Partir rocha", arbusto: "Apanhar bagas", nascente: "Encher água",
+  };
+  const findTarget = () => {
+    const onLand = terrain.isLand(pos.x, pos.z);
+    const it = onLand && !airborne ? veg.nearest(pos.x, pos.z, REACH) : null;
+    if (it) target = { item: it };
+    else if (onLand && !airborne && [0, 1, 2, 3, 4, 5, 6, 7].some(i => !terrain.isLand(pos.x + Math.cos(i * 0.785) * 2.2, pos.z + Math.sin(i * 0.785) * 2.2))) target = { coast: true };
+    else target = null;
+    const label = !target ? "" : "coast" in target ? "Encher água" : LABEL[target.item.kind];
+    actionBtn.hidden = !target;
+    if (target) actionBtn.innerHTML = (touch ? "" : "<kbd>E</kbd>") + label;
+  };
+  const act = () => {
+    if (!target || craftUI.isOpen()) return;
+    if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
+    const it = target.item;
+    if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
+    if (it.kind === "arbusto") { veg.remove(it); inv.add("comida", 2); say("+2 comida"); findTarget(); return; }
+    const isRock = it.kind === "rocha";
+    const strong = isRock ? inv.has("picareta") : inv.has("machado");
+    it.hp -= strong ? 3 : 1;
+    veg.shake(it, isRock ? 0.08 : 0.22);
+    if (it.hp > 0) { say(isRock ? "Toc! Mais umas pancadas…" : "Toc! Mais uns golpes…"); return; }
+    veg.remove(it);
+    if (!isRock) { inv.add("madeira", 3); say("+3 madeira"); }
+    else {
+      inv.add("pedra", 2);
+      if (it.mountain && inv.has("picareta")) { inv.add("metal", 1); say("+2 pedra e +1 metal"); }
+      else if (it.mountain) say("+2 pedra. Esta rocha tem metal: precisas de uma picareta.");
+      else say("+2 pedra");
+    }
+    findTarget();
+  };
+  actionBtn.addEventListener("click", act, { signal });
+  let targetT = 0;
+
+  scene.onBeforeRenderObservable.add(() => {
+    const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+    let ix = joy.x, iy = joy.y;
+    if (keys.has("w") || keys.has("arrowup")) iy += 1;
+    if (keys.has("s") || keys.has("arrowdown")) iy -= 1;
+    if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
+    if (keys.has("d") || keys.has("arrowright")) ix += 1;
+    const mag = Math.min(1, Math.hypot(ix, iy));
+    const run = keys.has("shift") ? 2 : 1;
+
+    if (mag > 0.05 && !airborne) {
+      // direção relativa à câmara
+      const fwd = new B.Vector3(-Math.cos(camera.alpha), 0, -Math.sin(camera.alpha));
+      const right = new B.Vector3(fwd.z, 0, -fwd.x);
+      const dir = fwd.scale(iy).add(right.scale(ix)).normalize();
+      const step = SPEED * run * mag * dt;
+      const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
+      const g = terrain.toGrid(nx, nz);
+      const inMap = g.c > 1 && g.r > 1 && g.c < terrain.w - 2 && g.r < terrain.h - 2;
+      if (inMap && (terrain.isLand(nx, nz) || inv.has("jangada"))) {
+        // subir custa: abranda em encostas
+        const rise = terrain.heightAt(nx, nz) - terrain.heightAt(pos.x, pos.z);
+        const slow = rise > 0 ? 1 / (1 + (rise / step) * 1.2) : 1;
+        pos.x += dir.x * step * slow; pos.z += dir.z * step * slow;
+        distance += step * slow;
+        walkT += dt * 12 * mag * run;
+      } else if (performance.now() - seaWarned > 4000) {
+        seaWarned = performance.now();
+        say(inMap ? "Mar à vista. Faz uma jangada (12 madeira) para ir mais longe." : "Chegaste ao fim do mapa, por agora.");
+      }
+      const target = Math.atan2(dir.x, dir.z);
+      let d = target - heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      heading += d * Math.min(1, dt * 10);
+    }
+
+    const onSea = !terrain.isLand(pos.x, pos.z);
+    const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
+    raft.setEnabled(onSea && !airborne);
+    if (airborne) {
+      fallV -= 40 * dt;
+      pos.y += fallV * dt;
+      if (pos.y <= ground) { pos.y = ground; airborne = 0; }
+    } else {
+      pos.y = ground;
+    }
+
+    player.root.position.set(pos.x, pos.y, pos.z);
+    player.root.rotation.y = heading;
+    player.animate(walkT, mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0, performance.now() / 1000);
+    player.shadow.position.set(pos.x, ground + 0.03, pos.z);
+    veg.update(pos);
+    targetT -= dt;
+    if (targetT <= 0) { targetT = 0.12; findTarget(); }
+    if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
+    // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
+    camera.target.copyFrom(B.Vector3.Lerp(camera.target, pos.add(new B.Vector3(0, 1, 0)), Math.min(1, dt * 8)));
+
+    hudT -= dt;
+    if (hudT <= 0) {
+      hudT = 0.25;
+      const ll = terrain.latLon(pos.x, pos.z);
+      hudPlace.textContent = describe(ll.lat, ll.lon);
+      hudCoord.textContent = `${Math.abs(ll.lat).toFixed(2)}° N  ${Math.abs(ll.lon).toFixed(2)}° O`;
+      const { c, r } = terrain.toGrid(pos.x, pos.z);
+      const m = terrain.m(Math.round(c), Math.round(r));
+      hudAlt.textContent = `${Math.max(0, Math.round(m / 10) * 10)} m`;
+      hudDist.textContent = `${distance.toFixed(0)} km`;
+    }
+  });
+
+  engine.runRenderLoop(() => scene.render());
+  window.addEventListener("resize", () => engine.resize(), { signal });
+  status.hidden = true;
+  document.body.classList.remove("a-escolher");
+  $("ajuda").hidden = false;
+
+  // "Recomeçar": pede confirmação com um segundo toque, depois apaga o mundo e volta à escolha
+  const reset = $<HTMLButtonElement>("cair");
+  let armed = 0;
+  return new Promise<void>(resolve => {
+    reset.addEventListener("click", () => {
+      if (!armed) {
+        reset.textContent = "Tens a certeza?";
+        armed = window.setTimeout(() => { armed = 0; reset.textContent = "Recomeçar"; }, 3000);
+        return;
+      }
+      clearTimeout(armed);
+      reset.textContent = "Recomeçar";
+      craftUI.close();
+      ac.abort();
+      engine.stopRenderLoop();
+      scene.dispose();
+      for (const id of ["fogo", "acao", "aviso", "ajuda"]) $(id).hidden = true;
+      resolve();
+    }, { signal });
+  });
+  }
+}
+
+start().catch(err => {
+  $("estado").textContent = "Não foi possível arrancar: " + (err?.message ?? err);
+  console.error(err);
+});

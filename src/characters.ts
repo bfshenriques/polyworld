@@ -1,0 +1,274 @@
+// Personagens low poly feitas só com formas simples (sem modelos 3D externos).
+// Cada personagem é descrita por uma ficha (CharacterDef): proporções, cabelo e cores.
+import * as B from "@babylonjs/core";
+
+export interface CharacterDef {
+  id: string;
+  defaultName: string;
+  size: number;                       // altura relativa (1 = o mais alto)
+  skin: string;
+  hair: string;
+  hairStyle: "espetado" | "farto";
+  headband?: string;
+  smile: "fechado" | "aberto";
+  shirt: string;                      // cor principal da camisola
+  shirtPanel?: string;                // faixa larga ao centro, à frente
+  shirtStripe?: string;               // filetes de cada lado da faixa
+  collar: string;
+  sleeve: string;                     // manga curta
+  undersleeve?: string;               // manga comprida por baixo (braço todo)
+  shorts: string;
+  socks: string;
+  sockBand?: string;
+  sockHigh: boolean;
+  shoe: string;
+  shoeAccent: string;
+  shoeSole: string;
+}
+
+// As duas personagens, a partir da imagem de referência (só formas e cores gerais)
+export const CHARACTERS: CharacterDef[] = [
+  {
+    id: "azul", defaultName: "Jogador 1", size: 0.86,
+    skin: "#e0a77a", hair: "#3b2418", hairStyle: "espetado", smile: "fechado",
+    shirt: "#22389a", shirtPanel: "#d6263a", shirtStripe: "#f4f4f4", collar: "#1a2a78", sleeve: "#22389a",
+    shorts: "#23232b", socks: "#f2f2f0", sockBand: "#f2c230", sockHigh: false,
+    shoe: "#f1f1f4", shoeAccent: "#3550c8", shoeSole: "#e7e7ea",
+  },
+  {
+    id: "roxo", defaultName: "Jogador 2", size: 1,
+    skin: "#e6ad84", hair: "#3a2417", hairStyle: "farto", headband: "#eeeeee", smile: "aberto",
+    shirt: "#1d1b22", collar: "#5b2a91", sleeve: "#1d1b22", undersleeve: "#5b2a91",
+    shorts: "#2f9a8c", socks: "#151418", sockHigh: true,
+    shoe: "#f2f0f2", shoeAccent: "#e889a8", shoeSole: "#3b4ea8",
+  },
+];
+
+// ---------- peças ----------
+type Piece = B.Mesh;
+function paint(mesh: B.Mesh, hex: string): Piece {
+  mesh.bakeCurrentTransformIntoVertices();
+  mesh.convertToFlatShadedMesh();
+  const c = B.Color3.FromHexString(hex);
+  const n = mesh.getTotalVertices();
+  const colors = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b, 1], i * 4);
+  mesh.setVerticesData(B.VertexBuffer.ColorKind, colors);
+  return mesh;
+}
+const M = B.MeshBuilder;
+function place(m: B.Mesh, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+  m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.rotation.set(rx, ry, rz);
+  return m;
+}
+function cyl(s: B.Scene, h: number, dTop: number, dBot: number, tess = 6) {
+  return M.CreateCylinder("p", { height: h, diameterTop: dTop, diameterBottom: dBot, tessellation: tess }, s);
+}
+function ico(s: B.Scene, r: number, sub = 1) { return M.CreateIcoSphere("p", { radius: r, subdivisions: sub }, s); }
+function box(s: B.Scene, w: number, h: number, d: number) { return M.CreateBox("p", { width: w, height: h, depth: d }, s); }
+
+// cone a apontar numa direção, com a base em "at" (para madeixas de cabelo)
+function spike(s: B.Scene, at: B.Vector3, dir: B.Vector3, len: number, width: number, hex: string) {
+  const m = cyl(s, len, 0, width, 4);
+  m.bakeTransformIntoVertices(B.Matrix.Translation(0, len / 2, 0));
+  const q = new B.Quaternion();
+  B.Quaternion.FromUnitVectorsToRef(B.Vector3.Up(), dir.normalize(), q);
+  m.rotationQuaternion = q;
+  m.position.copyFrom(at);
+  return paint(m, hex);
+}
+
+function merge(name: string, parts: Piece[], mat: B.Material) {
+  const m = B.Mesh.MergeMeshes(parts, true, true)!;
+  m.name = name; m.material = mat; m.isPickable = false;
+  return m;
+}
+
+export interface Character {
+  root: B.TransformNode;
+  shadow: B.Mesh;
+  animate(walkT: number, moving: number, time: number): void;
+  dispose(): void;
+}
+
+// Constrói a personagem com os pés em y = 0, virada para +z. Altura total ≈ 3,2 × size.
+export function buildCharacter(scene: B.Scene, d: CharacterDef): Character {
+  const s = scene;
+  const mat = new B.StandardMaterial("pers_" + d.id, s);
+  mat.specularColor = B.Color3.Black();
+  const root = new B.TransformNode("jogador", s);
+  const body = new B.TransformNode("corpo", s);
+  body.parent = root;
+
+  // ----- tronco e cabeça (parte fixa) -----
+  const P: Piece[] = [];
+  const HIP = 1.05, CHEST = 1.5, HEAD = 2.55;
+  P.push(paint(place(box(s, 0.74, 0.28, 0.44), 0, HIP + 0.02, 0), d.shorts));
+  P.push(paint(place(cyl(s, 0.88, 0.8, 0.74, 6), 0, CHEST, 0, 1, 1, 0.62), d.shirt));
+  if (d.shirtPanel) P.push(paint(place(box(s, 0.32, 0.84, 0.04), 0, CHEST, 0.235), d.shirtPanel));
+  if (d.shirtStripe) for (const x of [-0.18, 0.18]) P.push(paint(place(box(s, 0.045, 0.84, 0.045), x, CHEST, 0.232), d.shirtStripe));
+  P.push(paint(place(cyl(s, 0.08, 0.42, 0.5, 6), 0, CHEST + 0.44, 0.02, 1, 1, 0.8), d.collar));
+  P.push(paint(place(cyl(s, 0.22, 0.2, 0.24, 6), 0, CHEST + 0.55, 0), d.skin));         // pescoço
+
+  // cabeça grande, ao estilo boneco
+  P.push(paint(place(ico(s, 0.64), 0, HEAD, 0, 1, 1.06, 0.96), d.skin));
+  for (const x of [-1, 1]) {
+    P.push(paint(place(ico(s, 0.13, 0), x * 0.63, HEAD - 0.02, -0.02, 0.6, 1, 1), d.skin));        // orelhas
+    P.push(paint(place(ico(s, 0.085, 1), x * 0.21, HEAD + 0.03, 0.56), "#2a1a14"));                // olhos
+    P.push(paint(place(ico(s, 0.03, 0), x * 0.21 + 0.03, HEAD + 0.07, 0.635), "#ffffff"));         // brilho
+    P.push(paint(place(box(s, 0.2, 0.05, 0.05), x * 0.22, HEAD + 0.2, 0.55, 1, 1, 1, 0, 0, x * -0.12), d.hair)); // sobrancelhas
+  }
+  P.push(paint(place(ico(s, 0.08, 0), 0, HEAD - 0.08, 0.63, 1, 0.9, 0.8), d.skin));               // nariz
+  // sorriso: meio disco virado para baixo
+  const mouthR = d.smile === "aberto" ? 0.19 : 0.13;
+  const mouth = M.CreateDisc("p", { radius: mouthR, arc: 0.5, tessellation: 10 }, s);
+  P.push(paint(place(mouth, 0, HEAD - 0.22, 0.6, 1, d.smile === "aberto" ? 0.75 : 0.45, 1, 0, Math.PI, Math.PI), "#7a2a2a"));
+  if (d.smile === "aberto") P.push(paint(place(box(s, 0.3, 0.06, 0.02), 0, HEAD - 0.245, 0.612), "#ffffff"));
+  // bochechas rosadas
+  for (const x of [-1, 1]) P.push(paint(place(ico(s, 0.08, 1), x * 0.36, HEAD - 0.12, 0.49, 1, 0.6, 0.5), "#e98b78"));
+
+  // ----- cabelo -----
+  const top = new B.Vector3(0, HEAD + 0.05, -0.04);
+  if (d.hairStyle === "espetado") {
+    P.push(paint(place(ico(s, 0.67), 0, HEAD + 0.2, -0.06, 1, 0.62, 1), d.hair));
+    for (let i = 0; i < 16; i++) {
+      const phi = (i / 16) * Math.PI * 2 + (i % 2) * 0.2;
+      const theta = 0.3 + (i % 3) * 0.3;                 // ângulo a partir da vertical
+      const dir = new B.Vector3(Math.sin(theta) * Math.sin(phi), Math.cos(theta), Math.sin(theta) * Math.cos(phi) - 0.15);
+      P.push(spike(s, top.add(dir.scale(0.5)), dir, 0.3 + (i % 4) * 0.05, 0.3, d.hair));
+    }
+    // franja curta para a frente
+    for (const x of [-0.28, -0.08, 0.12, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.38, 0.4), new B.Vector3(x * 0.4, 0.35, 1), 0.3, 0.22, d.hair));
+  } else {
+    P.push(paint(place(ico(s, 0.71), 0, HEAD + 0.18, -0.1, 1.05, 0.78, 1.05), d.hair));
+    for (let i = 0; i < 22; i++) {
+      const phi = (i / 22) * Math.PI * 2 + (i % 2) * 0.25;
+      const theta = 0.7 + (i % 4) * 0.3;                  // sobretudo para os lados e para trás: cabelo farto
+      const back = Math.cos(phi) < -0.2 ? 0.45 : 0.1;     // atrás cai mais
+      const dir = new B.Vector3(Math.sin(theta) * Math.sin(phi), Math.cos(theta) - back, Math.sin(theta) * Math.cos(phi) - 0.25);
+      P.push(spike(s, top.add(dir.scale(0.55)), dir, 0.4 + (i % 3) * 0.1, 0.36, d.hair));
+    }
+    // franja a cair sobre a testa
+    for (const x of [-0.32, -0.12, 0.1, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.5, 0.3), new B.Vector3(x * 0.5, -0.15, 1), 0.32, 0.24, d.hair));
+  }
+  if (d.headband) {
+    const band = M.CreateTorus("p", { diameter: 1.34, thickness: 0.11, tessellation: 10 }, s);
+    P.push(paint(place(band, 0, HEAD + 0.4, -0.08, 1, 1, 1, -0.3, 0, 0.05), d.headband));
+    // nó da fita, de lado
+    for (const a of [0.5, -0.2]) P.push(paint(place(box(s, 0.06, 0.34, 0.16), 0.64, HEAD + 0.22, -0.42, 1, 1, 1, a, 0, 0.3), d.headband));
+  }
+  const torso = merge("tronco_" + d.id, P, mat);
+  torso.parent = body;
+
+  // ----- braços e pernas (rodam no ombro e na anca) -----
+  const limbs: B.TransformNode[] = [];
+  const makeLimb = (name: string, pivot: B.Vector3, parts: Piece[]) => {
+    const node = new B.TransformNode(name, s);
+    node.parent = body; node.position.copyFrom(pivot);
+    merge(name + "_" + d.id, parts, mat).parent = node;
+    limbs.push(node);
+    return node;
+  };
+  const arms = [-1, 1].map(x => makeLimb("braco", new B.Vector3(x * 0.46, CHEST + 0.34, 0), [
+    paint(place(cyl(s, 0.32, 0.27, 0.3, 6), x * 0.03, -0.12, 0), d.sleeve),
+    paint(place(cyl(s, 0.52, 0.17, 0.19, 6), x * 0.05, -0.5, 0), d.undersleeve ?? d.skin),
+    paint(place(ico(s, 0.12), x * 0.06, -0.82, 0.02), d.skin),
+  ]));
+  const legParts = (x: number): Piece[] => {
+    const parts = [
+      paint(place(cyl(s, 0.36, 0.34, 0.37, 6), 0, -0.14, 0), d.shorts),
+      paint(place(cyl(s, 0.62, 0.2, 0.22, 6), 0, -0.55, 0), d.skin),
+      paint(place(cyl(s, d.sockHigh ? 0.42 : 0.2, 0.225, 0.225, 6), 0, d.sockHigh ? -0.66 : -0.76, 0), d.socks),
+      paint(place(box(s, 0.32, 0.2, 0.5), 0, -0.93, 0.07), d.shoe),
+      paint(place(box(s, 0.34, 0.06, 0.52), 0, -1.02, 0.07), d.shoeSole),
+      paint(place(box(s, 0.04, 0.1, 0.3), x * 0.165, -0.92, 0.06), d.shoeAccent),
+      paint(place(box(s, 0.3, 0.08, 0.14), 0, -0.86, 0.26), d.shoeAccent),
+    ];
+    if (d.sockBand) parts.push(paint(place(cyl(s, 0.05, 0.23, 0.23, 6), 0, -0.7, 0), d.sockBand));
+    return parts;
+  };
+  const legs = [-1, 1].map(x => makeLimb("perna", new B.Vector3(x * 0.19, HIP + 0.02, 0), legParts(x)));
+
+  // sombra redonda
+  const shadow = M.CreateDisc("sombra", { radius: 0.9, tessellation: 12 }, s);
+  shadow.rotation.x = Math.PI / 2;
+  const sm = new B.StandardMaterial("sombraMat_" + d.id, s);
+  sm.disableLighting = true; sm.emissiveColor = B.Color3.FromHexString("#22301f"); sm.alpha = 0.35;
+  shadow.material = sm; shadow.isPickable = false;
+
+  root.scaling.setAll(d.size);
+  return {
+    root, shadow,
+    animate(walkT, moving, time) {
+      const swing = Math.sin(walkT) * 0.75 * moving;
+      legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
+      arms[0].rotation.x = -swing * 0.8; arms[1].rotation.x = swing * 0.8;
+      // parado: respira e balança os braços devagar
+      const idle = (1 - moving) * Math.sin(time * 2) * 0.04;
+      body.position.y = idle * 0.5 + Math.abs(Math.sin(walkT)) * 0.08 * moving;
+      arms[0].rotation.z = -0.08 - idle; arms[1].rotation.z = 0.08 + idle;
+    },
+    dispose() { root.dispose(); shadow.dispose(); mat.dispose(); sm.dispose(); },
+  };
+}
+
+// ---------- Ecrã de escolha ----------
+// Mostra as personagens lado a lado num pequeno palco e espera pela escolha.
+export function chooseCharacter(engine: B.Engine, names: string[]): Promise<number> {
+  const scene = new B.Scene(engine);
+  scene.clearColor = B.Color4.FromHexString("#9fd3e6ff");
+  const hemi = new B.HemisphericLight("ceu", new B.Vector3(0, 1, 0), scene);
+  hemi.intensity = 0.6; hemi.groundColor = B.Color3.FromHexString("#6b7a60");
+  const sun = new B.DirectionalLight("sol", new B.Vector3(-0.5, -1, 0.6), scene);
+  sun.intensity = 0.9; sun.diffuse = B.Color3.FromHexString("#fff1d6");
+
+  // palco: ilha de relva low poly
+  const stage = M.CreateCylinder("palco", { height: 0.6, diameterTop: 9, diameterBottom: 7.5, tessellation: 9 }, scene);
+  stage.position.y = -0.3; stage.convertToFlatShadedMesh();
+  const stMat = new B.StandardMaterial("palcoMat", scene);
+  stMat.diffuseColor = B.Color3.FromHexString("#7fae55"); stMat.specularColor = B.Color3.Black();
+  stage.material = stMat;
+
+  const chars = CHARACTERS.map((d, i) => {
+    const c = buildCharacter(scene, d);
+    const x = (i === 0 ? 1 : -1) * 1.55; // a câmara olha de frente, por isso o 1.º fica à esquerda no ecrã
+    c.root.position.set(x, 0, 0);
+    c.root.rotation.y = (i === 0 ? -1 : 1) * 0.18;
+    c.shadow.position.set(x, 0.01, 0);
+    return c;
+  });
+
+  const cam = new B.ArcRotateCamera("cam", Math.PI / 2, 1.38, 10, new B.Vector3(0, 1.5, 0), scene);
+  cam.fov = 0.6;
+  const fit = () => {
+    const aspect = engine.getRenderWidth() / engine.getRenderHeight();
+    cam.radius = aspect < 1 ? 8.6 / aspect : 8.5;
+    cam.target.y = aspect < 1 ? 1.9 : 1.55;
+  };
+  fit();
+  const onResize = () => { engine.resize(); fit(); };
+  window.addEventListener("resize", onResize);
+
+  let t = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    t += engine.getDeltaTime() / 1000;
+    chars.forEach((c, i) => c.animate(0, 0, t + i));
+  });
+  engine.runRenderLoop(() => scene.render());
+
+  const panel = document.getElementById("escolha")!;
+  panel.hidden = false;
+  const ac = new AbortController();
+  return new Promise(resolve => {
+    names.forEach((_, i) => {
+      document.getElementById("esc" + i)!.addEventListener("click", () => {
+        ac.abort(); // desliga os dois botões, para não ficarem ativos na próxima ronda
+        panel.hidden = true;
+        window.removeEventListener("resize", onResize);
+        engine.stopRenderLoop();
+        scene.dispose();
+        resolve(i);
+      }, { signal: ac.signal });
+    });
+  });
+}

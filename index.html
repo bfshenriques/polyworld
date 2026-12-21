@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Terra (protótipo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="a-escolher">
+<div id="app">
+  <canvas id="mundo" touch-action="none"></canvas>
+  <div id="estado">A carregar o motor 3D…</div>
+
+  <section id="hud" aria-live="polite">
+    <h1>Terra <span>protótipo</span></h1>
+    <p id="lugar">—</p>
+    <dl>
+      <div><dt>Posição</dt><dd id="coords">—</dd></div>
+      <div><dt>Altitude</dt><dd id="alt">—</dd></div>
+      <div><dt>Percorrido</dt><dd id="dist">0 km</dd></div>
+    </dl>
+  </section>
+
+  <button id="cair" type="button">Cair noutro sítio</button>
+  <div id="aviso" hidden></div>
+
+  <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Rodar: arrastar · Zoom: roda ou pinça</p>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

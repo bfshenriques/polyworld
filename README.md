@@ -1,0 +1,56 @@
+# Terra (protótipo)
+
+Relevo real de Portugal em 3D low poly, no browser. Um boneco é largado num ponto aleatório e anda pelo terreno.
+
+## Correr no teu computador
+
+Precisas do [Node.js](https://nodejs.org) 20 ou mais recente.
+
+```bash
+npm install
+npm run dev
+```
+
+Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev` usa `--host`, também dá para abrir no telemóvel ligado à mesma rede, com o IP do computador.
+
+## Publicar no GitHub Pages
+
+1. Cria um repositório no GitHub e faz push deste projeto para o ramo `main`.
+2. No repositório: Settings → Pages → Source: **GitHub Actions**.
+3. O workflow em `.github/workflows/pages.yml` compila e publica a cada push. O link fica em `https://<utilizador>.github.io/<repositorio>/`.
+
+## Onde está cada coisa
+
+| Ficheiro | O que faz |
+| --- | --- |
+| `src/main.ts` | Terreno, boneco, câmara, controlos e painel |
+| `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
+| `src/vegetation.ts` | Árvores e rochas: pinhais e carvalhais no Norte, montado de sobreiros no Alentejo, rochas nas serras |
+| `src/style.css`, `src/shell.html` | Aspeto e elementos do ecrã |
+| `index.html` | Página usada pelo Vite |
+| `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
+| `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
+| `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
+
+## Dados do relevo
+
+- Relevo: [ETOPO10](https://github.com/g2e/etopo10), derivado do ETOPO1 da NOAA. Cada célula tem cerca de 18 km, por isso as serras ficam suaves e mais baixas do que na realidade (a Torre aparece com uns 1600 m).
+- Cristas nas serras: o script acrescenta ruído "ridged" só acima de 250 m, para dar cumes afiados. É textura inventada por cima do relevo real, não detalhe real.
+- Linha de costa: [global-land-mask](https://pypi.org/project/global-land-mask/), com cerca de 1 km de resolução.
+
+Para regenerar:
+
+```bash
+pip install numpy scipy global-land-mask
+git clone https://github.com/g2e/etopo10
+python3 tools/build_terrain.py etopo10/etopo10_bed_g_i2.bin
+```
+
+O próximo salto de qualidade é usar dados com mais detalhe (SRTM ou Copernicus DEM, com 30 a 90 m por célula).
+
+## Ideias para os próximos passos
+
+- Relevo com mais detalhe e o planeta dividido em blocos que carregam à medida que se anda.
+- Apanhar madeira e pedra das árvores e rochas que já existem.
+- Ciclo de dia e noite.
+- Personagens mais detalhadas: modelos 3D (por exemplo gerados a partir de uma imagem e acabados no Blender), exportados em glTF.
