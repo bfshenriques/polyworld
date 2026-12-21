@@ -5,6 +5,7 @@ import { buildVegetation } from "./vegetation";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
+import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave } from "./save";
 
 interface TerrainFile {
   w: number; h: number;
@@ -249,16 +250,20 @@ async function start() {
   // tudo o que é ligado nesta ronda é desligado de uma vez no fim (ac.abort)
   const ac = new AbortController();
   const signal = ac.signal;
+  // Há um jogo guardado neste browser? Então retoma-se sem passar pela escolha.
+  const terrain = await terrainP;
+  const mapId = `${terrain.w}x${terrain.h}`;
+  let saved = await loadPlayer(mapId);
+  if (saved && CHARACTERS[saved.personagem]?.id !== saved.personagemId) saved = null;
   status.hidden = true;
-  const pick = await chooseCharacter(engine, names);
+  const pick = saved ? saved.personagem : await chooseCharacter(engine, names);
   const def = CHARACTERS[pick];
-  const name = $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
+  const name = saved ? saved.nome : $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
   status.hidden = false;
   status.textContent = "A construir o terreno…";
   await new Promise(r => setTimeout(r, 30));
 
   // 2) construir o mundo
-  const terrain = await terrainP;
   const scene = new B.Scene(engine);
   const sky = B.Color3.FromHexString("#9fd3e6");
   scene.clearColor = B.Color4.FromColor3(sky);
@@ -330,6 +335,7 @@ async function start() {
     });
     fire = { node, flames, x, z };
     $("fogo").hidden = false;
+    saveSoon();
   };
 
   const camera = new B.ArcRotateCamera("camara", -Math.PI / 2, 1.18, 30, B.Vector3.Zero(), scene);
@@ -372,7 +378,6 @@ async function start() {
       return;
     }
   };
-  drop();
 
   // Teclado
   const keys = new Set<string>();
@@ -393,6 +398,7 @@ async function start() {
 
   // ---------- Inventário e apanhar coisas ----------
   const inv = new Inventory();
+  inv.onChange(() => saveSoon());
   const craftUI = mountInventoryUI(inv, signal, (rc: Recipe) => {
     if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
     else say(`Fizeste: ${rc.name}!`);
@@ -423,18 +429,23 @@ async function start() {
     actionBtn.hidden = !target;
     if (target) actionBtn.innerHTML = (touch ? "" : "<kbd>E</kbd>") + label;
   };
+  // tirar uma coisa do mapa e gravar o bloco onde estava
+  const take = (it: Item) => {
+    veg.remove(it);
+    if (!ended) void saveChunk({ chunk: it.chunk, removidos: veg.removedIn(it.chunk) });
+  };
   const act = () => {
     if (!target || craftUI.isOpen()) return;
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     const it = target.item;
     if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
-    if (it.kind === "arbusto") { veg.remove(it); inv.add("comida", 2); say("+2 comida"); findTarget(); return; }
+    if (it.kind === "arbusto") { take(it); inv.add("comida", 2); say("+2 comida"); findTarget(); return; }
     const isRock = it.kind === "rocha";
     const strong = isRock ? inv.has("picareta") : inv.has("machado");
     it.hp -= strong ? 3 : 1;
     veg.shake(it, isRock ? 0.08 : 0.22);
     if (it.hp > 0) { say(isRock ? "Toc! Mais umas pancadas…" : "Toc! Mais uns golpes…"); return; }
-    veg.remove(it);
+    take(it);
     if (!isRock) { inv.add("madeira", 3); say("+3 madeira"); }
     else {
       inv.add("pedra", 2);
@@ -445,6 +456,46 @@ async function start() {
     findTarget();
   };
   actionBtn.addEventListener("click", act, { signal });
+
+  // ---------- Gravar e retomar ----------
+  let ended = false;          // depois de "Recomeçar" já não se grava nada desta ronda
+  let saveTimer = 0;
+  const snapshot = (): PlayerSave => ({
+    formato: SAVE_FORMAT, mapa: mapId, nome: name, personagem: pick, personagemId: def.id,
+    pos: { x: pos.x, y: pos.y, z: pos.z }, direcao: heading, percorrido: distance,
+    inventario: inv.toJSON(), fogueira: fire ? { x: fire.x, z: fire.z } : null,
+    atualizado: Date.now(),
+  });
+  const saveNow = () => {
+    clearTimeout(saveTimer); saveTimer = 0;
+    if (!ended) void savePlayer(snapshot());
+  };
+  // junta várias mudanças seguidas (por exemplo, fabricar gasta e ganha coisas) numa só gravação
+  function saveSoon() {
+    if (ended || saveTimer) return;
+    saveTimer = window.setTimeout(saveNow, 400);
+  }
+  // quando se sai da página ou se muda de separador, grava logo
+  document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); }, { signal });
+  window.addEventListener("pagehide", saveNow, { signal });
+
+  if (saved) {
+    inv.load(saved.inventario);
+    for (const c of await loadWorld()) veg.applyRemoved(c.chunk, c.removidos);
+    if (saved.fogueira) placeFire(saved.fogueira.x, saved.fogueira.z);
+    pos.set(saved.pos.x, terrain.heightAt(saved.pos.x, saved.pos.z), saved.pos.z);
+    heading = saved.direcao || 0;
+    distance = saved.percorrido || 0;
+    fallV = 0; airborne = 0;
+    camera.target.copyFrom(pos);
+    veg.update(pos, true);
+    const ll = terrain.latLon(pos.x, pos.z);
+    say(`Bem-vindo de volta, ${name}! ${describe(ll.lat, ll.lon)}.`);
+  } else {
+    drop();
+  }
+  saveNow();
+  let lastSaved = pos.clone(), saveT = 0;
   let targetT = 0;
 
   scene.onBeforeRenderObservable.add(() => {
@@ -505,6 +556,13 @@ async function start() {
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, pos.add(new B.Vector3(0, 1, 0)), Math.min(1, dt * 8)));
 
+    // grava a posição de vez em quando, se o boneco se mexeu
+    saveT -= dt;
+    if (saveT <= 0) {
+      saveT = 3;
+      if (!airborne && B.Vector3.DistanceSquared(lastSaved, pos) > 0.25) { lastSaved = pos.clone(); saveNow(); }
+    }
+
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.25;
@@ -536,12 +594,14 @@ async function start() {
       }
       clearTimeout(armed);
       reset.textContent = "Recomeçar";
+      ended = true;
+      clearTimeout(saveTimer);
       craftUI.close();
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
       for (const id of ["fogo", "acao", "aviso", "ajuda"]) $(id).hidden = true;
-      resolve();
+      void clearSave().then(() => resolve());
     }, { signal });
   });
   }

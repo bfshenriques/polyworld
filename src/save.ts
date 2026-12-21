@@ -1,0 +1,108 @@
+// Gravação do progresso neste browser, com IndexedDB.
+// Dois armazéns:
+//   "jogador": um só registo com o nome, a personagem, a posição, o inventário e a fogueira
+//   "mundo":   um registo por bloco (chunk) do mapa que mudou, com o que lá foi apanhado.
+//              Os blocos que ninguém tocou não se guardam: são gerados sempre iguais.
+// Se o browser não deixar usar IndexedDB (por exemplo, nalguns modos privados), o jogo
+// continua a funcionar, só não guarda nada.
+
+const DB_NAME = "polyworld";
+const DB_VERSION = 1;
+const PLAYER = "jogador";
+const WORLD = "mundo";
+const PLAYER_KEY = "atual";
+// Sobe este número se o formato mudar de forma que os jogos antigos deixem de fazer sentido
+export const SAVE_FORMAT = 1;
+
+export interface PlayerSave {
+  formato: number;
+  mapa: string;              // identifica o mapa (tamanho da grelha); outro mapa = jogo novo
+  nome: string;
+  personagem: number;        // índice em CHARACTERS
+  personagemId: string;      // id da personagem, para confirmar que é a mesma
+  pos: { x: number; y: number; z: number };
+  direcao: number;
+  percorrido: number;        // km
+  inventario: { res: Record<string, number>; tools: string[] };
+  fogueira: { x: number; z: number } | null;
+  atualizado: number;        // Date.now()
+}
+
+export interface ChunkSave {
+  chunk: string;             // "linha_coluna" do canto do bloco na grelha
+  removidos: number[];       // índices das coisas deste bloco que já foram apanhadas
+}
+
+let dbP: Promise<IDBDatabase | null> | null = null;
+
+function open(): Promise<IDBDatabase | null> {
+  if (dbP) return dbP;
+  dbP = new Promise(resolve => {
+    try {
+      if (!("indexedDB" in window)) return resolve(null);
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(PLAYER)) db.createObjectStore(PLAYER);
+        if (!db.objectStoreNames.contains(WORLD)) db.createObjectStore(WORLD, { keyPath: "chunk" });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { console.warn("Sem gravação:", req.error); resolve(null); };
+      req.onblocked = () => resolve(null);
+    } catch (err) {
+      console.warn("Sem gravação:", err);
+      resolve(null);
+    }
+  });
+  return dbP;
+}
+
+// Corre uma operação num armazém e devolve o resultado (ou undefined se não houver gravação)
+async function run<T>(store: string, mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
+  const db = await open();
+  if (!db) return undefined;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(store, mode);
+      const req = op(tx.objectStore(store));
+      tx.oncomplete = () => resolve(req ? req.result : undefined);
+      tx.onerror = tx.onabort = () => { console.warn("Erro a gravar:", tx.error); resolve(undefined); };
+    } catch (err) {
+      console.warn("Erro a gravar:", err);
+      resolve(undefined);
+    }
+  });
+}
+
+export async function loadPlayer(mapa: string): Promise<PlayerSave | null> {
+  const p = await run<PlayerSave>(PLAYER, "readonly", s => s.get(PLAYER_KEY));
+  if (!p || p.formato !== SAVE_FORMAT || p.mapa !== mapa) return null;
+  return p;
+}
+
+export function savePlayer(p: PlayerSave) {
+  return run(PLAYER, "readwrite", s => { s.put(p, PLAYER_KEY); });
+}
+
+export async function loadWorld(): Promise<ChunkSave[]> {
+  return (await run<ChunkSave[]>(WORLD, "readonly", s => s.getAll())) ?? [];
+}
+
+export function saveChunk(c: ChunkSave) {
+  return run(WORLD, "readwrite", s => { s.put(c); });
+}
+
+// "Recomeçar": apaga o jogador e todas as alterações ao mundo
+export async function clearSave() {
+  const db = await open();
+  if (!db) return;
+  await new Promise<void>(resolve => {
+    try {
+      const tx = db.transaction([PLAYER, WORLD], "readwrite");
+      tx.objectStore(PLAYER).clear();
+      tx.objectStore(WORLD).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+}

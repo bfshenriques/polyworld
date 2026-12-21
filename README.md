@@ -25,12 +25,23 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | --- | --- |
 | `src/main.ts` | Terreno, boneco, câmara, controlos e painel |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
+| `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
 | `src/vegetation.ts` | Árvores e rochas: pinhais e carvalhais no Norte, montado de sobreiros no Alentejo, rochas nas serras |
 | `src/style.css`, `src/shell.html` | Aspeto e elementos do ecrã |
 | `index.html` | Página usada pelo Vite |
 | `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
 | `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
+
+## Progresso guardado
+
+O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso ao recarregar a página continua-se onde se estava, sem passar pela escolha da personagem.
+
+- Armazém `jogador`: nome, personagem escolhida, posição, direção, km percorridos, inventário, ferramentas e onde está a fogueira.
+- Armazém `mundo`: um registo por bloco (chunk) do mapa onde se apanhou alguma coisa, com a lista do que já foi cortado ou apanhado. Os blocos intactos não se guardam, porque a floresta é gerada sempre igual.
+- A posição grava a cada 3 segundos quando o boneco se mexe, e logo ao mudar de separador ou fechar a página. O inventário e o mundo gravam assim que mudam.
+- "Recomeçar" apaga tudo e volta à escolha da personagem.
+- O progresso fica só neste browser e neste dispositivo.
 
 ## Dados do relevo
 

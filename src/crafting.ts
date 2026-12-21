@@ -36,6 +36,13 @@ export class Inventory {
     if (rc.tool && this.tools.has(rc.id)) return false;
     return Object.entries(rc.cost).every(([r, n]) => this.res[r as Res] >= (n as number));
   }
+  // Para gravar e carregar o jogo
+  toJSON() { return { res: { ...this.res }, tools: [...this.tools] }; }
+  load(d: { res: Record<string, number>; tools: string[] }) {
+    for (const r of RESOURCES) this.res[r.id] = Math.max(0, Math.floor(Number(d.res?.[r.id]) || 0));
+    this.tools = new Set((d.tools ?? []).filter((t): t is ItemId => RECIPES.some(rc => rc.id === t)));
+    this.changed();
+  }
   make(rc: Recipe) {
     if (!this.canMake(rc)) return false;
     for (const [r, n] of Object.entries(rc.cost)) this.res[r as Res] -= n as number;
