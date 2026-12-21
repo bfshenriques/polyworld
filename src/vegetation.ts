@@ -28,7 +28,7 @@ export interface Item {
   n: number;             // posição dentro do bloco (a mesma em cada jogo: a floresta é sempre igual)
 }
 interface Slot { mesh: B.Mesh; data: Float32Array; ready: boolean }
-const CHUNK = 16;      // células por bloco
+export const CHUNK = 16; // células por bloco
 const VIEW = 110;      // km: distância a que a vegetação é desenhada
 
 // Números pseudo-aleatórios repetíveis: o mesmo mapa dá sempre a mesma floresta
@@ -263,5 +263,15 @@ export function buildVegetation(t: Ground, scene: B.Scene) {
     for (const n of list) if (items[n]?.alive) remove(items[n]);
   };
 
-  return { update, total, nearest, remove, shake, removedIn, applyRemoved };
+  // Tudo o que ainda está de pé dentro de um retângulo (para limpar o terreno antes de construir)
+  const inside = (x0: number, z0: number, x1: number, z1: number): Item[] => {
+    const out: Item[] = [];
+    for (const ch of chunks) {
+      if (ch.center.x < x0 - 30 || ch.center.x > x1 + 30 || ch.center.z < z0 - 30 || ch.center.z > z1 + 30) continue;
+      for (const it of ch.items) if (it.alive && it.x >= x0 && it.x <= x1 && it.z >= z0 && it.z <= z1) out.push(it);
+    }
+    return out;
+  };
+
+  return { update, total, nearest, remove, shake, removedIn, applyRemoved, inside };
 }

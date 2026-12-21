@@ -58,8 +58,8 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 #oficina header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #oficina h2{margin:0;font:700 26px "Fredoka",system-ui,sans-serif}
 #fechar{min-height:44px;padding:0 14px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;font:700 14px "Nunito",system-ui,sans-serif;cursor:pointer;color:var(--ink)}
-#receitas{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-#receitas li{display:flex;gap:12px;align-items:center;border-top:1px solid #ece6d6;padding-top:10px}
+#receitas,#obras{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#receitas li,#obras li{display:flex;gap:12px;align-items:center;border-top:1px solid #ece6d6;padding-top:10px}
 .rc-txt{flex:1}
 .rc-txt h3{margin:0;font:700 18px "Fredoka",system-ui,sans-serif}
 .rc-txt p{margin:2px 0 6px;font-size:14px;color:#4b475c}
@@ -67,10 +67,22 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 .custo{display:inline-flex;align-items:center;gap:3px;font-weight:800;font-size:14px;border-radius:8px;padding:2px 6px 2px 3px;background:#eef6e6;color:#2f6b2a}
 .custo.falta{background:#fbe9e5;color:#a1321f}
 .custo svg{width:20px;height:20px}
-#receitas button{min-height:44px;min-width:76px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:700 15px "Fredoka",system-ui,sans-serif;box-shadow:0 4px 0 #9c3a25;cursor:pointer}
-#receitas button:disabled{background:#d8d3c4;color:#6b6880;box-shadow:none;cursor:default}
+#receitas button,#obras button{min-height:44px;min-width:76px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:700 15px "Fredoka",system-ui,sans-serif;box-shadow:0 4px 0 #9c3a25;cursor:pointer}
+#receitas button:disabled,#obras button:disabled{background:#d8d3c4;color:#6b6880;box-shadow:none;cursor:default}
+
+#oficina h2.sec{font-size:20px;margin:18px 0 4px}
+
+/* barras de construção */
+.barra{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100vw - 24px);background:var(--card);border-radius:16px;padding:10px 12px;box-shadow:0 6px 0 rgba(30,27,42,.18);text-align:center}
+.barra p{margin:0 0 8px;font-weight:700}
+.barra div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.barra button{min-height:44px;padding:0 14px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;font:700 15px "Fredoka",system-ui,sans-serif;cursor:pointer;color:var(--ink)}
+.barra button.sim{background:var(--accent);border-color:var(--accent);color:#fff}
+.barra button:disabled{opacity:.5;cursor:default}
+body.a-escolher .barra{display:none!important}
 
 @media (pointer:coarse){
+  .barra{bottom:calc(250px + env(safe-area-inset-bottom,0px))}
   #inv{bottom:calc(158px + env(safe-area-inset-bottom,0px))}
   #acao{left:auto;transform:none;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px));min-height:84px;max-width:150px;white-space:normal;line-height:1.1;border-radius:24px}
   #acao kbd{display:none}

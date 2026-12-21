@@ -1,11 +1,12 @@
 // Protótipo: relevo real de Portugal em low poly e um boneco que anda por cima.
 // Mundo: 1 unidade = 1 km na horizontal; a altura é exagerada (EXAG) para se ver o relevo.
 import * as B from "@babylonjs/core";
-import { buildVegetation } from "./vegetation";
+import { buildVegetation, CHUNK } from "./vegetation";
+import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, wallGround, type Piece } from "./building";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
-import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave } from "./save";
+import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 interface TerrainFile {
   w: number; h: number;
@@ -384,9 +385,14 @@ async function start() {
   window.addEventListener("keydown", e => {
     if ((e.target as HTMLElement).tagName === "INPUT") return;
     const k = e.key.toLowerCase();
+    if (placing) {
+      if (!e.repeat && k === "r") spinPlacing();
+      if (!e.repeat && (k === "enter" || k === "e")) { e.preventDefault(); confirmPlacing(); return; }
+      if (k === "escape") { stopPlacing(); return; }
+    }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
     if (!e.repeat && k === "c") craftUI.toggle();
-    if (k === "escape") craftUI.close();
+    if (k === "escape") { craftUI.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -402,7 +408,7 @@ async function start() {
   const craftUI = mountInventoryUI(inv, signal, (rc: Recipe) => {
     if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
     else say(`Fizeste: ${rc.name}!`);
-  });
+  }, BLUEPRINTS, id => startPlacing(id));
   $("fogo").addEventListener("click", () => {
     if (!fire) return;
     pos.set(fire.x + 1.5, terrain.heightAt(fire.x + 1.5, fire.z) + 6, fire.z);
@@ -426,16 +432,18 @@ async function start() {
     else if (onLand && !airborne && [0, 1, 2, 3, 4, 5, 6, 7].some(i => !terrain.isLand(pos.x + Math.cos(i * 0.785) * 2.2, pos.z + Math.sin(i * 0.785) * 2.2))) target = { coast: true };
     else target = null;
     const label = !target ? "" : "coast" in target ? "Encher água" : LABEL[target.item.kind];
-    actionBtn.hidden = !target;
+    actionBtn.hidden = !target || !!placing;
     if (target) actionBtn.innerHTML = (touch ? "" : "<kbd>E</kbd>") + label;
   };
   // tirar uma coisa do mapa e gravar o bloco onde estava
   const take = (it: Item) => {
     veg.remove(it);
-    if (!ended) void saveChunk({ chunk: it.chunk, removidos: veg.removedIn(it.chunk) });
+    const rec = chunkRec(it.chunk);
+    rec.removidos = veg.removedIn(it.chunk);
+    writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen()) return;
+    if (!target || craftUI.isOpen() || placing) return;
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     const it = target.item;
     if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
@@ -456,6 +464,197 @@ async function start() {
     findTarget();
   };
   actionBtn.addEventListener("click", act, { signal });
+
+  // ---------- Construção ----------
+  const builds = new Builds(scene);
+  const groundY = (x: number, z: number) => terrain.heightAt(x, z);
+  const onLandPiece = (p: Piece) => corners(p).every(([x, z]) => terrain.isLand(x, z));
+
+  // Registos do armazém "mundo", um por bloco: o que foi apanhado e o que foi construído
+  const chunks = new Map<string, ChunkSave>();
+  const chunkRec = (key: string) => {
+    let rec = chunks.get(key);
+    if (!rec) { rec = { chunk: key, removidos: [] }; chunks.set(key, rec); }
+    return rec;
+  };
+  const writeChunk = (rec: ChunkSave) => { if (!ended) void saveChunk(rec); };
+  const pieceChunk = (p: Piece) => {
+    const [x, z] = corners(p)[0];
+    const { c, r } = terrain.toGrid(x + 0.01, z + 0.01);
+    return `${Math.floor(r / CHUNK) * CHUNK}_${Math.floor(c / CHUNK) * CHUNK}`;
+  };
+  // o que estiver no sítio da obra (árvores, rochas, arbustos) sai do mapa, sem dar material
+  const clearGround = (pieces: Piece[]) => {
+    for (const p of pieces) if (p.l === 0) for (const it of veg.inside(...footprint(p))) if (it.kind !== "nascente") take(it);
+  };
+  const saveBuilds = (keys: Iterable<string>) => {
+    for (const k of new Set(keys)) {
+      const rec = chunkRec(k);
+      rec.construcoes = builds.all().filter(p => pieceChunk(p) === k);
+      writeChunk(rec);
+    }
+  };
+
+  // Pôr uma obra: aparece uma sombra transparente à frente do boneco, que o segue até se confirmar
+  const ghostMats = makeMats(scene, true);
+  const badMats = makeMats(scene, true);
+  for (const m of [...badMats.planks, badMats.dark, badMats.roof]) m.diffuseColor = B.Color3.FromHexString("#e0442f");
+  let placing: { bp: Blueprint; spin: number; pieces: Piece[]; sig: string; node: B.TransformNode | null; ok: boolean } | null = null;
+  const obraBar = $("obra"), obraTxt = $("obra-txt"), obraOk = $<HTMLButtonElement>("obra-ok");
+  function startPlacing(id: string) {
+    const bp = BLUEPRINTS.find(b => b.id === id);
+    if (!bp) return;
+    select(null);
+    stopPlacing();
+    placing = { bp, spin: 0, pieces: [], sig: "", node: null, ok: false };
+    obraBar.hidden = false;
+    actionBtn.hidden = true;
+    updatePlacing();
+  }
+  function stopPlacing() {
+    placing?.node?.dispose();
+    placing = null;
+    obraBar.hidden = true;
+  }
+  function spinPlacing() {
+    if (!placing) return;
+    placing.spin = (placing.spin + 1) % 4;
+    updatePlacing();
+  }
+  function updatePlacing() {
+    if (!placing) return;
+    const pieces = layout(placing.bp, Math.floor(pos.x / CELL), Math.floor(pos.z / CELL), facingOf(heading), placing.spin, groundY);
+    const clash = pieces.some(p => builds.has(pieceKey(p)));
+    const land = pieces.every(onLandPiece);
+    const afford = inv.canPay(placing.bp.cost);
+    const ok = !clash && land && afford && !airborne;
+    placing.pieces = pieces;
+    const sig = pieces.map(pieceKey).join(";") + ok;
+    if (sig === placing.sig) return;
+    placing.sig = sig; placing.ok = ok;
+    placing.node?.dispose();
+    const node = new B.TransformNode("sombraObra", scene);
+    for (const p of pieces) buildPiece(p, scene, ok ? ghostMats : badMats, false).parent = node;
+    placing.node = node;
+    obraTxt.textContent = `${placing.bp.name}: ` + (!afford ? "falta material." : !land ? "tem de ficar em terra."
+      : clash ? "já há uma construção aí." : touch ? "anda e roda até ficar onde queres." : "anda e roda (R) até ficar onde queres.");
+    obraOk.disabled = !ok;
+  }
+  function confirmPlacing() {
+    if (!placing) return;
+    placing.sig = "";
+    updatePlacing();
+    if (!placing.ok || !inv.pay(placing.bp.cost)) return;
+    clearGround(placing.pieces);
+    for (const p of placing.pieces) builds.add(p);
+    saveBuilds(placing.pieces.map(pieceChunk));
+    const msg = placing.bp.id === "parede" ? "Parede posta. Toca nela para acrescentar mais." : `${placing.bp.name} construída!`;
+    stopPlacing();
+    say(msg);
+  }
+  $("obra-rodar").addEventListener("click", spinPlacing, { signal });
+  $("obra-ok").addEventListener("click", confirmPlacing, { signal });
+  $("obra-nao").addEventListener("click", stopPlacing, { signal });
+
+  // Tocar numa parede: setas para acrescentar outra em cima, a cada lado ou à frente (a fazer um canto)
+  const arrowMat = new B.StandardMaterial("seta", scene);
+  arrowMat.emissiveColor = B.Color3.FromHexString("#ffd23a");
+  arrowMat.disableLighting = true;
+  const selBar = $("sel"), selTxt = $("sel-txt");
+  let selected: { key: string; arrows: B.TransformNode; opts: Piece[] } | null = null;
+  const highlight = (key: string, on: boolean) => {
+    for (const m of scene.meshes) if (m.metadata?.build === key) {
+      m.renderOverlay = on; m.overlayColor = B.Color3.FromHexString("#ffd23a"); m.overlayAlpha = 0.35;
+    }
+  };
+  const UP = new B.Vector3(0, 1, 0);
+  const makeArrow = (parent: B.TransformNode, dir: B.Vector3, at: B.Vector3, n: number) => {
+    const node = new B.TransformNode("seta", scene);
+    node.parent = parent;
+    node.position.copyFrom(at);
+    node.rotationQuaternion = new B.Quaternion();
+    B.Quaternion.FromUnitVectorsToRef(UP, dir, node.rotationQuaternion);
+    const cone = B.MeshBuilder.CreateCylinder("setaPonta", { height: 0.7, diameterTop: 0, diameterBottom: 0.8, tessellation: 8 }, scene);
+    const stem = B.MeshBuilder.CreateCylinder("setaPau", { height: 0.6, diameter: 0.32, tessellation: 8 }, scene);
+    cone.position.y = 0.35; stem.position.y = -0.3;
+    for (const m of [cone, stem]) { m.parent = node; m.material = arrowMat; m.renderingGroupId = 1; m.metadata = { arrow: n }; }
+  };
+  function select(key: string | null, hint?: B.Vector3) {
+    if (selected) { selected.arrows.dispose(); highlight(selected.key, false); }
+    selected = null;
+    selBar.hidden = true;
+    if (!key) return;
+    const p = builds.get(key);
+    if (!p) return;
+    const arrows = new B.TransformNode("setas", scene);
+    const opts: Piece[] = [];
+    if (p.t !== "telhado") {
+      const [[ax, az], [bx, bz]] = corners(p);
+      const cx = (ax + bx) / 2, cz = (az + bz) / 2;
+      const u = p.o === "x" ? new B.Vector3(1, 0, 0) : new B.Vector3(0, 0, 1);
+      const nrm = p.o === "x" ? new B.Vector3(0, 0, 1) : new B.Vector3(1, 0, 0);
+      const sgn = Math.sign((camera.position.x - cx) * nrm.x + (camera.position.z - cz) * nrm.z) || 1;
+      const h = hint ?? new B.Vector3(bx, 0, bz);
+      const nearB = Math.hypot(h.x - bx, h.z - bz) < Math.hypot(h.x - ax, h.z - az);
+      const base = p.y + p.l * LEVEL, mid = base + LEVEL / 2;
+      const cand: [Piece, B.Vector3, B.Vector3][] = [];
+      if (p.l < 5) cand.push([{ ...p, t: "parede", l: p.l + 1 }, UP, new B.Vector3(cx, base + LEVEL + 0.6, cz)]);
+      const along = (s: number): Piece => ({ ...p, t: "parede", i: p.i + (p.o === "x" ? s : 0), j: p.j + (p.o === "z" ? s : 0) });
+      cand.push([along(-1), u.scale(-1), new B.Vector3(ax - u.x * 0.7, mid, az - u.z * 0.7)]);
+      cand.push([along(1), u, new B.Vector3(bx + u.x * 0.7, mid, bz + u.z * 0.7)]);
+      const [ex, ez] = nearB ? [bx, bz] : [ax, az];
+      const ei = Math.round(ex / CELL), ej = Math.round(ez / CELL);
+      const front: Piece = p.o === "x"
+        ? { ...p, t: "parede", o: "z", i: ei, j: sgn > 0 ? ej : ej - 1 }
+        : { ...p, t: "parede", o: "x", i: sgn > 0 ? ei : ei - 1, j: ej };
+      cand.push([front, nrm.scale(sgn), new B.Vector3(ex + nrm.x * sgn * 0.9, mid, ez + nrm.z * sgn * 0.9)]);
+      for (const [np, dir, at] of cand) {
+        if (np.l === 0) np.y = wallGround(np, groundY);  // no chão, cada parede assenta no terreno
+        if (builds.has(pieceKey(np)) || !onLandPiece(np)) continue;
+        makeArrow(arrows, dir, at, opts.length);
+        opts.push(np);
+      }
+    }
+    selected = { key, arrows, opts };
+    highlight(key, true);
+    const what = p.t === "telhado" ? "Telhado" : p.t === "porta" ? "Porta" : "Parede";
+    selTxt.textContent = p.t === "telhado" ? "Telhado." : opts.length ? `${what}: toca numa seta para acrescentar uma parede (2 madeira).` : `${what}: não há onde acrescentar.`;
+    selBar.hidden = false;
+  }
+  const addFromArrow = (n: number) => {
+    const np = selected?.opts[n];
+    if (!np) return;
+    if (!inv.pay(WALL_COST)) { say("Precisas de 2 madeira para mais uma parede."); return; }
+    clearGround([np]);
+    builds.add(np);
+    saveBuilds([pieceChunk(np)]);
+    const [[ax, az], [bx, bz]] = corners(np);
+    // a nova parede fica escolhida, para se continuar a construir; o canto segue para a ponta mais afastada
+    const old = corners(builds.get(selected!.key)!);
+    const farB = Math.min(...old.map(([x, z]) => Math.hypot(x - bx, z - bz))) > Math.min(...old.map(([x, z]) => Math.hypot(x - ax, z - az)));
+    select(pieceKey(np), farB ? new B.Vector3(bx, 0, bz) : new B.Vector3(ax, 0, az));
+  };
+  $("sel-tirar").addEventListener("click", () => {
+    if (!selected) return;
+    const p = builds.remove(selected.key);
+    selected.arrows.dispose();
+    selected = null;
+    selBar.hidden = true;
+    if (!p) return;
+    const back = p.t === "telhado" ? 4 : 1;
+    inv.add("madeira", back);
+    saveBuilds([pieceChunk(p)]);
+    say(`Retiraste a peça: +${back} madeira`);
+  }, { signal });
+  $("sel-fechar").addEventListener("click", () => select(null), { signal });
+  scene.onPointerObservable.add(pi => {
+    if (pi.type !== B.PointerEventTypes.POINTERTAP || placing) return;
+    const hit = scene.pick(scene.pointerX, scene.pointerY, m => m.isEnabled() && m.metadata && (m.metadata.build || m.metadata.arrow !== undefined));
+    const md = hit?.pickedMesh?.metadata;
+    if (md?.arrow !== undefined) addFromArrow(md.arrow);
+    else if (md?.build) select(md.build, hit!.pickedPoint ?? undefined);
+    else select(null);
+  });
 
   // ---------- Gravar e retomar ----------
   let ended = false;          // depois de "Recomeçar" já não se grava nada desta ronda
@@ -481,7 +680,11 @@ async function start() {
 
   if (saved) {
     inv.load(saved.inventario);
-    for (const c of await loadWorld()) veg.applyRemoved(c.chunk, c.removidos);
+    for (const c of await loadWorld()) {
+      chunks.set(c.chunk, c);
+      veg.applyRemoved(c.chunk, c.removidos ?? []);
+      for (const p of c.construcoes ?? []) builds.add(p);
+    }
     if (saved.fogueira) placeFire(saved.fogueira.x, saved.fogueira.z);
     pos.set(saved.pos.x, terrain.heightAt(saved.pos.x, saved.pos.z), saved.pos.z);
     heading = saved.direcao || 0;
@@ -517,7 +720,9 @@ async function start() {
       const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
       const g = terrain.toGrid(nx, nz);
       const inMap = g.c > 1 && g.r > 1 && g.c < terrain.w - 2 && g.r < terrain.h - 2;
-      if (inMap && (terrain.isLand(nx, nz) || inv.has("jangada"))) {
+      const walled = builds.blocks(pos.x, pos.z, nx, nz, 0.45); // as paredes não se atravessam
+      if (walled) { /* fica parado, mas pode rodar */ }
+      else if (inMap && (terrain.isLand(nx, nz) || inv.has("jangada"))) {
         // subir custa: abranda em encostas
         const rise = terrain.heightAt(nx, nz) - terrain.heightAt(pos.x, pos.z);
         const slow = rise > 0 ? 1 / (1 + (rise / step) * 1.2) : 1;
@@ -550,6 +755,7 @@ async function start() {
     player.animate(walkT, mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0, performance.now() / 1000);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
     veg.update(pos);
+    if (placing) updatePlacing();
     targetT -= dt;
     if (targetT <= 0) { targetT = 0.12; findTarget(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
@@ -600,7 +806,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "acao", "aviso", "ajuda"]) $(id).hidden = true;
+      for (const id of ["fogo", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

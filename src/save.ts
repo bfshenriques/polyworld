@@ -1,10 +1,13 @@
 // Gravação do progresso neste browser, com IndexedDB.
 // Dois armazéns:
 //   "jogador": um só registo com o nome, a personagem, a posição, o inventário e a fogueira
-//   "mundo":   um registo por bloco (chunk) do mapa que mudou, com o que lá foi apanhado.
+//   "mundo":   um registo por bloco (chunk) do mapa que mudou, com o que lá foi apanhado
+//              e o que lá foi construído.
 //              Os blocos que ninguém tocou não se guardam: são gerados sempre iguais.
 // Se o browser não deixar usar IndexedDB (por exemplo, nalguns modos privados), o jogo
 // continua a funcionar, só não guarda nada.
+
+import type { Piece } from "./building";
 
 const DB_NAME = "polyworld";
 const DB_VERSION = 1;
@@ -31,6 +34,7 @@ export interface PlayerSave {
 export interface ChunkSave {
   chunk: string;             // "linha_coluna" do canto do bloco na grelha
   removidos: number[];       // índices das coisas deste bloco que já foram apanhadas
+  construcoes?: Piece[];     // paredes, portas e telhados construídos neste bloco
 }
 
 let dbP: Promise<IDBDatabase | null> | null = null;

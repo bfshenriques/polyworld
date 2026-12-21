@@ -36,6 +36,14 @@ export class Inventory {
     if (rc.tool && this.tools.has(rc.id)) return false;
     return Object.entries(rc.cost).every(([r, n]) => this.res[r as Res] >= (n as number));
   }
+  // Custos de construção (pagam-se só quando a obra fica posta)
+  canPay(cost: Partial<Record<Res, number>>) { return Object.entries(cost).every(([r, n]) => this.res[r as Res] >= (n as number)); }
+  pay(cost: Partial<Record<Res, number>>) {
+    if (!this.canPay(cost)) return false;
+    for (const [r, n] of Object.entries(cost)) this.res[r as Res] -= n as number;
+    this.changed();
+    return true;
+  }
   // Para gravar e carregar o jogo
   toJSON() { return { res: { ...this.res }, tools: [...this.tools] }; }
   load(d: { res: Record<string, number>; tools: string[] }) {
@@ -55,28 +63,44 @@ export class Inventory {
 // ---------- Interface ----------
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
-export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void) {
+// O que aparece na secção "Construir" do menu (vem de building.ts)
+export interface BuildOption { id: string; name: string; what: string; cost: Partial<Record<Res, number>> }
+
+export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void,
+  builds: BuildOption[] = [], onBuild: (id: string) => void = () => {}) {
   const bar = document.getElementById("inv")!;
   const list = document.getElementById("receitas")!;
+  const buildList = document.getElementById("obras")!;
   const panel = document.getElementById("oficina")!;
   const icon = (r: Res) => RESOURCES.find(x => x.id === r)!.icon;
 
+  const costHTML = (cost: Partial<Record<Res, number>>) => Object.entries(cost).map(([r, n]) => {
+    const ok = inv.res[r as Res] >= (n as number);
+    return `<span class="custo ${ok ? "ok" : "falta"}">${icon(r as Res)}${inv.res[r as Res]}/${n}</span>`;
+  }).join("");
   const render = () => {
     bar.innerHTML = RESOURCES.map(r =>
       `<div class="slot" title="${r.label}">${r.icon}<b>${inv.res[r.id]}</b><span>${r.label}</span></div>`).join("") +
       (inv.tools.size ? `<div class="ferr">${[...inv.tools].map(t => `<span>${esc(RECIPES.find(r => r.id === t)!.name)}</span>`).join("")}</div>` : "");
     list.innerHTML = RECIPES.map(rc => {
       const owned = rc.tool && inv.has(rc.id);
-      const cost = Object.entries(rc.cost).map(([r, n]) => {
-        const ok = inv.res[r as Res] >= (n as number);
-        return `<span class="custo ${ok ? "ok" : "falta"}">${icon(r as Res)}${inv.res[r as Res]}/${n}</span>`;
-      }).join("");
+      const cost = costHTML(rc.cost);
       return `<li>
         <div class="rc-txt"><h3>${rc.name}</h3><p>${rc.what}</p><div class="custos">${cost}</div></div>
         <button type="button" data-id="${rc.id}" ${inv.canMake(rc) ? "" : "disabled"}>${owned ? "Já tens" : "Fazer"}</button>
       </li>`;
     }).join("");
+    buildList.innerHTML = builds.map(b => `<li>
+        <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p><div class="custos">${costHTML(b.cost)}</div></div>
+        <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) ? "" : "disabled"}>Construir</button>
+      </li>`).join("");
   };
+  buildList.addEventListener("click", e => {
+    const b = (e.target as HTMLElement).closest("button[data-obra]") as HTMLButtonElement | null;
+    if (!b || b.disabled) return;
+    open(false);
+    onBuild(b.dataset.obra!);
+  }, { signal });
   list.addEventListener("click", e => {
     const b = (e.target as HTMLElement).closest("button[data-id]") as HTMLButtonElement | null;
     if (!b || b.disabled) return;
