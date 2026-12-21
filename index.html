@@ -14,7 +14,7 @@
   <div id="estado">A carregar o motor 3D…</div>
 
   <section id="hud" aria-live="polite">
-    <h1>Terra <span>protótipo</span></h1>
+    <h1>Terra <span id="quem">protótipo</span></h1>
     <p id="lugar">—</p>
     <dl>
       <div><dt>Posição</dt><dd id="coords">—</dd></div>
@@ -23,11 +23,39 @@
     </dl>
   </section>
 
-  <button id="cair" type="button">Cair noutro sítio</button>
+  <section id="escolha" hidden>
+    <h2>Escolhe a personagem</h2>
+    <div class="opcoes">
+      <div class="opcao">
+        <label for="nome0">Nome</label>
+        <input id="nome0" maxlength="16" autocomplete="off">
+        <button id="esc0" type="button">Jogar com este</button>
+      </div>
+      <div class="opcao">
+        <label for="nome1">Nome</label>
+        <input id="nome1" maxlength="16" autocomplete="off">
+        <button id="esc1" type="button">Jogar com este</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="botoes">
+    <button id="fabricar" type="button">Fabricar</button>
+    <button id="fogo" type="button" hidden>Voltar à fogueira</button>
+    <button id="cair" type="button">Recomeçar</button>
+  </div>
   <div id="aviso" hidden></div>
 
+  <div id="inv" aria-label="Inventário"></div>
+  <button id="acao" type="button" hidden></button>
+
+  <section id="oficina" hidden aria-label="Fabricar">
+    <header><h2>Fabricar</h2><button id="fechar" type="button" aria-label="Fechar">Fechar</button></header>
+    <ul id="receitas"></ul>
+  </section>
+
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
-  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Rodar: arrastar · Zoom: roda ou pinça</p>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Rodar: arrastar · Zoom: roda</p>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>
