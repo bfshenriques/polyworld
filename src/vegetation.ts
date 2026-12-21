@@ -24,9 +24,11 @@ export interface Item {
   alive: boolean;
   mountain: boolean;     // rocha de serra: tem metal
   slot: Slot; idx: number;
+  chunk: string;         // bloco a que pertence ("linha_coluna"), para gravar o que mudou
+  n: number;             // posição dentro do bloco (a mesma em cada jogo: a floresta é sempre igual)
 }
 interface Slot { mesh: B.Mesh; data: Float32Array; ready: boolean }
-const CHUNK = 16;      // células por bloco
+export const CHUNK = 16; // células por bloco
 const VIEW = 110;      // km: distância a que a vegetação é desenhada
 
 // Números pseudo-aleatórios repetíveis: o mesmo mapa dá sempre a mesma floresta
@@ -142,7 +144,8 @@ function buildModels(scene: B.Scene) {
 // ---------- Espalhar pelo mapa ----------
 export function buildVegetation(t: Ground, scene: B.Scene) {
   const models = buildModels(scene);
-  const chunks: { center: B.Vector3; slots: Slot[]; items: Item[] }[] = [];
+  const chunks: { key: string; center: B.Vector3; slots: Slot[]; items: Item[] }[] = [];
+  const byKey = new Map<string, Item[]>();
   const mat = new B.Matrix(), q = new B.Quaternion(), s = new B.Vector3(), p = new B.Vector3();
   let total = 0;
 
@@ -188,12 +191,14 @@ export function buildVegetation(t: Ground, scene: B.Scene) {
         slots.push(slotOf[k]);
         total += arr.length / 16;
       }
-      const items: Item[] = found.map(f => ({
+      const key = `${r0}_${c0}`;
+      const items: Item[] = found.map((f, n) => ({
         kind: f.kind, x: f.x, z: f.z, mountain: f.mountain, idx: f.idx, slot: slotOf[f.kind],
-        hp: f.kind === "rocha" ? 3 : 3, alive: true,
+        hp: f.kind === "rocha" ? 3 : 3, alive: true, chunk: key, n,
       }));
+      byKey.set(key, items);
       const cx = t.x(Math.min(c0 + CHUNK / 2, t.w - 1)), cz = t.z(Math.min(r0 + CHUNK / 2, t.h - 1));
-      chunks.push({ center: new B.Vector3(cx, 0, cz), slots, items });
+      chunks.push({ key, center: new B.Vector3(cx, 0, cz), slots, items });
     }
   }
   for (const k of KINDS) models[k].setEnabled(false); // os modelos só servem de molde
@@ -249,5 +254,24 @@ export function buildVegetation(t: Ground, scene: B.Scene) {
     setTimeout(() => { if (it.alive) it.slot.mesh.thinInstanceSetMatrixAt(it.idx, m, true); }, 140);
   };
 
-  return { update, total, nearest, remove, shake };
+  // Para gravar: o que já foi apanhado num bloco
+  const removedIn = (key: string) => (byKey.get(key) ?? []).filter(it => !it.alive).map(it => it.n);
+  // Ao carregar um jogo: volta a tirar do mapa o que já tinha sido apanhado
+  const applyRemoved = (key: string, list: number[]) => {
+    const items = byKey.get(key);
+    if (!items) return;
+    for (const n of list) if (items[n]?.alive) remove(items[n]);
+  };
+
+  // Tudo o que ainda está de pé dentro de um retângulo (para limpar o terreno antes de construir)
+  const inside = (x0: number, z0: number, x1: number, z1: number): Item[] => {
+    const out: Item[] = [];
+    for (const ch of chunks) {
+      if (ch.center.x < x0 - 30 || ch.center.x > x1 + 30 || ch.center.z < z0 - 30 || ch.center.z > z1 + 30) continue;
+      for (const it of ch.items) if (it.alive && it.x >= x0 && it.x <= x1 && it.z >= z0 && it.z <= z1) out.push(it);
+    }
+    return out;
+  };
+
+  return { update, total, nearest, remove, shake, removedIn, applyRemoved, inside };
 }

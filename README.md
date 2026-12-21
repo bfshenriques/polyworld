@@ -25,12 +25,33 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | --- | --- |
 | `src/main.ts` | Terreno, boneco, câmara, controlos e painel |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
+| `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
+| `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
 | `src/vegetation.ts` | Árvores e rochas: pinhais e carvalhais no Norte, montado de sobreiros no Alentejo, rochas nas serras |
 | `src/style.css`, `src/shell.html` | Aspeto e elementos do ecrã |
 | `index.html` | Página usada pelo Vite |
 | `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
 | `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
+
+## Construir em madeira
+
+No menu **Fabricar** há a secção *Construir em madeira*:
+
+- **Parede de madeira** (2 madeira): aparece uma sombra transparente à frente do boneco, que o acompanha. "Rodar" (ou R) roda-a, "Pôr aqui" (ou Enter) confirma. Fica vermelha se não der para pôr (falta material, mar, ou já há lá uma parede).
+- **Tocar numa parede** mostra setas amarelas: para cima (outro andar), para cada lado (continua a parede) e para a frente (faz um canto na ponta onde se tocou). Cada seta custa 2 madeira e a parede nova fica escolhida, para se continuar. "Retirar" desfaz e devolve 1 madeira.
+- **Casa pequena** (24 madeira) e **Casa grande** (60 madeira e 8 pedra, dois andares) já vêm montadas, com porta e telhado.
+- As paredes estão numa grelha de 2,2 por 2 unidades, não se atravessam (as portas sim) e o que estiver no sítio da obra (árvores, rochas) desaparece.
+
+
+
+O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso ao recarregar a página continua-se onde se estava, sem passar pela escolha da personagem.
+
+- Armazém `jogador`: nome, personagem escolhida, posição, direção, km percorridos, inventário, ferramentas e onde está a fogueira.
+- Armazém `mundo`: um registo por bloco (chunk) do mapa onde se apanhou ou construiu alguma coisa, com a lista do que já foi cortado ou apanhado e as peças construídas. Os blocos intactos não se guardam, porque a floresta é gerada sempre igual.
+- A posição grava a cada 3 segundos quando o boneco se mexe, e logo ao mudar de separador ou fechar a página. O inventário e o mundo gravam assim que mudam.
+- "Recomeçar" apaga tudo e volta à escolha da personagem.
+- O progresso fica só neste browser e neste dispositivo.
 
 ## Dados do relevo
 

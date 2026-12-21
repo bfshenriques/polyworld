@@ -41,8 +41,19 @@
   <section id="oficina" hidden aria-label="Fabricar">
     <header><h2>Fabricar</h2><button id="fechar" type="button" aria-label="Fechar">Fechar</button></header>
     <ul id="receitas"></ul>
+    <h2 class="sec">Construir em madeira</h2>
+    <ul id="obras"></ul>
   </section>
 
+  <div id="obra" class="barra" hidden>
+    <p id="obra-txt"></p>
+    <div><button id="obra-rodar" type="button">Rodar</button><button id="obra-ok" type="button" class="sim">Pôr aqui</button><button id="obra-nao" type="button">Cancelar</button></div>
+  </div>
+  <div id="sel" class="barra" hidden>
+    <p id="sel-txt"></p>
+    <div><button id="sel-tirar" type="button">Retirar</button><button id="sel-fechar" type="button">Fechar</button></div>
+  </div>
+
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
-  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Rodar: arrastar · Zoom: roda</p>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Tocar numa parede: setas para acrescentar · Rodar: arrastar · Zoom: roda</p>
 </div>
