@@ -445,13 +445,15 @@ async function start() {
     if (it.hp > 0) { say(isRock ? "Toc! Mais umas pancadas…" : "Toc! Mais uns golpes…"); return; }
     take(it);
     if (it.kind === "cato") { inv.add("agua", 2); say("+2 água, de dentro do cato"); findTarget(); return; }
+    // as rochas da serra dão mais pedra do que as outras, e metal a quem tiver picareta
+    const base = it.mountain ? 5 : 2, metal = 3;
     // com um boi e a carroça traz-se mais de cada vez
     const extra = team?.ready ? team.pull?.load : undefined;
-    const wood = 3 + (extra?.madeira ?? 0), stone = 2 + (extra?.pedra ?? 0);
+    const wood = 3 + (extra?.madeira ?? 0), stone = base + (extra?.pedra ?? 0);
     if (!isRock) { inv.add("madeira", wood); say(`+${wood} madeira`); }
     else {
       inv.add("pedra", stone);
-      if (it.mountain && inv.has("picareta")) { inv.add("metal", 1); say(`+${stone} pedra e +1 metal`); }
+      if (it.mountain && inv.has("picareta")) { inv.add("metal", metal); say(`+${stone} pedra e +${metal} metal`); }
       else if (it.mountain) say(`+${stone} pedra. Esta rocha tem metal: precisas de uma picareta.`);
       else say(`+${stone} pedra`);
     }
