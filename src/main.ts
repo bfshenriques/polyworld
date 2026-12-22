@@ -391,8 +391,8 @@ async function start() {
       if (k === "escape") { stopPlacing(); return; }
     }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
-    if (!e.repeat && k === "c") craftUI.toggle();
-    if (k === "escape") { craftUI.close(); select(null); }
+    if (!e.repeat && k === "c") { showOptions(false); craftUI.toggle(); }
+    if (k === "escape") { craftUI.close(); showOptions(false); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -409,6 +409,13 @@ async function start() {
     if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
     else say(`Fizeste: ${rc.name}!`);
   }, BLUEPRINTS, id => startPlacing(id));
+  // Painel de opções: abre sempre no início, nunca já na confirmação
+  const showOptions = (v: boolean) => {
+    $("opcoes").hidden = !v;
+    $("opcoes-inicio").hidden = false;
+    $("opcoes-certeza").hidden = true;
+  };
+  $("fabricar").addEventListener("click", () => showOptions(false), { signal });
   $("fogo").addEventListener("click", () => {
     if (!fire) return;
     pos.set(fire.x + 1.5, terrain.heightAt(fire.x + 1.5, fire.z) + 6, fire.z);
@@ -443,7 +450,7 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen() || placing) return;
+    if (!target || craftUI.isOpen() || !$("opcoes").hidden || placing) return;
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     const it = target.item;
     if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
@@ -788,18 +795,23 @@ async function start() {
   document.body.classList.remove("a-escolher");
   $("ajuda").hidden = false;
 
-  // "Recomeçar": pede confirmação com um segundo toque, depois apaga o mundo e volta à escolha
-  const reset = $<HTMLButtonElement>("cair");
-  let armed = 0;
+  // "Recomeçar" está nas Opções, longe do Fabricar. Pede confirmação e só depois apaga o mundo e volta à escolha.
+  // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
+  const yes = $<HTMLButtonElement>("cair-sim");
+  let yesTimer = 0;
+  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); showOptions($("opcoes").hidden); }, { signal });
+  $("opcoes-fechar").addEventListener("click", () => showOptions(false), { signal });
+  $("cair").addEventListener("click", () => {
+    $("opcoes-inicio").hidden = true; $("opcoes-certeza").hidden = false;
+    yes.disabled = true;
+    clearTimeout(yesTimer);
+    yesTimer = window.setTimeout(() => { yes.disabled = false; }, 1000);
+  }, { signal });
+  $("cair-nao").addEventListener("click", () => showOptions(false), { signal });
   return new Promise<void>(resolve => {
-    reset.addEventListener("click", () => {
-      if (!armed) {
-        reset.textContent = "Tens a certeza?";
-        armed = window.setTimeout(() => { armed = 0; reset.textContent = "Recomeçar"; }, 3000);
-        return;
-      }
-      clearTimeout(armed);
-      reset.textContent = "Recomeçar";
+    yes.addEventListener("click", () => {
+      if (ended) return;
+      showOptions(false);
       ended = true;
       clearTimeout(saveTimer);
       craftUI.close();
