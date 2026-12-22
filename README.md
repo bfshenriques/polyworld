@@ -69,7 +69,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 
 - Oito espécies, em manadas: cavalo, boi, burro, ovelha, porco preto, veado, rena e camelo. Cada uma é uma ficha em `SPECIES`, em `src/animals.ts` (tamanhos, cores, orelhas, chifres).
 - **Onde vivem:** `mixAt` diz o que há em cada região. Burros em Trás-os-Montes, porcos pretos no Alentejo, bois nos Açores, renas no Ártico, camelos no deserto.
-- **O que fazem:** pastam e andam à volta do seu sítio. Os mansos param a olhar para o jogador; os veados e as renas fogem. Não entram no mar nem atravessam paredes.
+- **O que fazem:** pastam e andam à volta do seu sítio. Os mansos param a olhar para o jogador; os veados e as renas fogem. Não entram no mar nem nos marcos, e não atravessam paredes.
 - As manadas são geradas à medida que se anda (até 65 km), sempre nos mesmos sítios, e não se gravam.
 - **Ligar e desligar:** `animais` em `src/features.ts`.
 

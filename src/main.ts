@@ -657,10 +657,10 @@ async function start() {
   veg.clear(lair.x - 4, lair.z - 4, lair.x + 4, lair.z + 4);
 
   // ---------- Animais ----------
-  // As manadas nascem sempre nos mesmos sítios; não se gravam. Não entram no mar, nas paredes nem no covil do dragão.
+  // As manadas nascem sempre nos mesmos sítios; não se gravam. Não entram no mar, nas paredes, nos marcos nem no covil do dragão.
   const herds = !FEATURES.animais ? null : new Herds(terrain, new AnimalModels(scene), {
     height: groundY,
-    free: (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6),
+    free: (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !landmarks.occupied(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6),
   }, { x: lair.x, z: lair.z, r: 16 });
 
   const home = terrain.main.fromLatLon(38.72, -9.14);
