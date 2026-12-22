@@ -110,18 +110,18 @@ function fromPart(s: B.Scene, part: Part, soft: number): Piece {
 
 export interface Character {
   root: B.TransformNode;
-  setFace(face: Face | null): void;     // a cabeça da foto, ou null para a de origem
+  setLook(def: CharacterDef, face?: Face): void;     // muda de personagem, com a cabeça da foto ou, sem ela, a de origem
   shadow: B.Mesh;
   animate(walkT: number, moving: number, time: number, seated?: boolean): void;
   dispose(): void;
 }
 
 // Constrói a personagem com os pés em y = 0, virada para +z. Altura total ≈ 3,2 × size.
-export function buildCharacter(scene: B.Scene, base: CharacterDef, photo?: Face): Character {
+export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face): Character {
   const s = scene;
-  let d = base, face: Face | null = null;
-  const wear = (f: Face | null) => { face = f; d = f ? { ...base, skin: f.skin } : base; };
-  wear(photo ?? null);
+  let d = first, face = photo;
+  const wear = (base: CharacterDef, f?: Face) => { face = f; d = f ? { ...base, skin: f.skin } : base; };
+  wear(first, photo);
   const mat = new B.StandardMaterial("pers_" + d.id, s);
   mat.specularColor = B.Color3.Black();
   const root = new B.TransformNode("jogador", s);
@@ -251,8 +251,8 @@ export function buildCharacter(scene: B.Scene, base: CharacterDef, photo?: Face)
   root.scaling.setAll(d.size);
   return {
     root, shadow,
-    setFace(f) {
-      wear(f);
+    setLook(base, f) {
+      wear(base, f);
       // muda a forma que já lá está, para as cópias de silhouette.ts mudarem também
       for (const { mesh, parts } of made) {
         const next = merge("p", parts(), mat);
@@ -334,7 +334,7 @@ export function chooseCharacter(engine: B.Engine, names: string[], faces: Faces,
   document.getElementById("escolha-foto")!.hidden = !FEATURES.foto;
   if (FEATURES.foto) CHARACTERS.forEach((d, i) => mountFaceUI(document.getElementById("cara" + i)!, faces[d.id] ?? null, ac.signal, f => {
     if (f) faces[d.id] = f; else delete faces[d.id];
-    chars[i].setFace(f);
+    chars[i].setLook(d, faces[d.id]);
     onFace();
   }, on => { for (const b of plays) b.disabled = on; }));   // não se começa a jogar com uma foto a meio
   return new Promise(resolve => {

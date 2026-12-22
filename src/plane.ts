@@ -70,7 +70,7 @@ export class Flight {
   private landing: { x: number; z: number } | null = null;
   private bank = 0; private circling = false;
   private readonly model: ReturnType<typeof buildPlane>;
-  constructor(scene: B.Scene, private readonly world: World, private readonly free: (x: number, z: number) => boolean, private readonly size: number) {
+  constructor(scene: B.Scene, private readonly world: World, private readonly free: (x: number, z: number) => boolean, public size: number) {
     this.model = buildPlane(scene);
   }
   takeOff(pos: B.Vector3, heading: number, dest: Destination | null) {

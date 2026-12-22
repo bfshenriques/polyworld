@@ -160,9 +160,9 @@ async function start() {
   if (saved && CHARACTERS[saved.personagem]?.id !== saved.personagemId) saved = null;
   status.hidden = true;
   const faces = await loadFaces();
-  const pick = saved ? saved.personagem : await chooseCharacter(engine, names, faces, () => void saveFaces(faces));
-  const def = CHARACTERS[pick];
-  const name = saved ? saved.nome : $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
+  let pick = saved ? saved.personagem : await chooseCharacter(engine, names, faces, () => void saveFaces(faces));
+  let def = CHARACTERS[pick];
+  let name = saved ? saved.nome : $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
   status.hidden = false;
   status.textContent = "A construir o terreno…";
   await new Promise(r => setTimeout(r, 30));
@@ -1162,19 +1162,64 @@ async function start() {
   document.body.classList.remove("a-escolher");
   $("ajuda").hidden = false;
 
-  // A cara de uma foto, nas Opções: fecha o painel e mostra o boneco de perto, virado para a câmara
-  $("opcoes-cara").hidden = !FEATURES.foto;
-  if (FEATURES.foto) mountFaceUI($("cara"), faces[def.id] ?? null, signal, f => {
-    if (f) faces[def.id] = f; else delete faces[def.id];
-    void saveFaces(faces);
-    player.setFace(f);
+  // ---------- O boneco: nome, personagem e cara, nas Opções ----------
+  const nameBox = $<HTMLInputElement>("boneco-nome");
+  nameBox.value = name;
+  nameBox.addEventListener("input", () => {
+    name = nameBox.value.trim() || def.defaultName;
+    $("quem").textContent = name;
+    saveName(pick, name);
+    saveSoon();
+  }, { signal });
+  nameBox.addEventListener("change", () => { nameBox.value = name; }, { signal });   // não fica em branco
+  // "Enter" acaba de escrever e, no telemóvel, fecha o teclado
+  nameBox.addEventListener("keydown", e => { if (e.key === "Enter") nameBox.blur(); }, { signal });
+
+  // Fecha o painel e mostra o boneco de perto, virado para a câmara
+  const showOff = () => {
     showOptions(false);
     if (flight.active || team?.riding) return;
     heading = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
     const far = camera.radius, near = Math.min(far, 11);
     camera.radius = near;
     setTimeout(() => { if (!ended && camera.radius === near) camera.radius = far; }, 4000);
+  };
+  const bodies = CHARACTERS.map((c, i) => {
+    const b = Object.assign(document.createElement("button"), { type: "button" });
+    // um desenho simples: cabelo, cara, camisola e calções nas cores de cada um
+    b.innerHTML = `<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M5 9 4 4l4 1 1-4 3 3 3-3 1 4 4-1-1 5z" fill="${c.hair}"/><circle cx="12" cy="10" r="6" fill="${c.skin}"/><path d="M5 17h14v7H5z" fill="${c.shirt}"/><path d="M10 17h4v7h-4z" fill="${c.shirtPanel ?? c.shirt}"/><path d="M4 17h2.5v6H4zM17.5 17H20v6h-2.5z" fill="${c.undersleeve ?? c.sleeve}"/><path d="M6 24h12v5h-5v-3h-2v3H6z" fill="${c.shorts}"/></svg>`;
+    b.append(`Boneco ${i + 1}`);
+    b.addEventListener("click", () => { if (i !== pick) changeBody(i); }, { signal });
+    return b;
   });
+  $("boneco-corpo").replaceChildren(...bodies);
+  const showLook = () => {
+    bodies.forEach((b, i) => b.setAttribute("aria-pressed", String(i === pick)));
+    if (FEATURES.foto) mountFaceUI($("cara"), faces[def.id] ?? null, signal, f => {
+      if (f) faces[def.id] = f; else delete faces[def.id];
+      void saveFaces(faces);
+      player.setLook(def, faces[def.id]);
+      showOff();
+    }, on => { for (const b of bodies) b.disabled = on; });   // a foto que se está a ler é para este boneco
+  };
+  // O nome e tudo o que se tem ficam. A cara da foto também, se o outro boneco não tiver já uma sua.
+  function changeBody(i: number) {
+    const face = faces[def.id];
+    pick = i; def = CHARACTERS[i];
+    if (FEATURES.foto && face && !faces[def.id]) { faces[def.id] = face; void saveFaces(faces); }
+    player.setLook(def, FEATURES.foto ? faces[def.id] : undefined);
+    const size = def.size * PLAYER_SCALE;
+    player.root.scaling.setAll(size);
+    player.shadow.scaling.setAll(size);
+    team?.setHip(1.07 * size);
+    flight.size = size;
+    saveName(pick, name);
+    saveNow();
+    showLook();
+    showOff();
+  }
+  $("opcoes-foto").hidden = !FEATURES.foto;
+  showLook();
 
   // "Recomeçar" está nas Opções, longe do Fabricar. Pede confirmação e só depois apaga o mundo e volta à escolha.
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
