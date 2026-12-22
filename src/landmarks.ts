@@ -1,0 +1,489 @@
+// Marcos espalhados pela Europa, para descobrir a andar: um gigante viking, o Pai Natal,
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra.
+// Para outro marco: uma função que o constrói, uma linha em SPOTS e o nome em challenges.ts.
+import * as B from "@babylonjs/core";
+import type { ChallengeId } from "./challenges";
+import { box, cyl, ico, merge, paint, place } from "./characters";
+import type { Terrain } from "./terrain";
+
+type Ground = (x: number, z: number) => number;
+type LandmarkId = Exclude<ChallengeId, "dragao">;
+
+// O que cada construtor devolve. As coordenadas são a partir do centro do marco.
+interface Model {
+  look: number;                                  // altura para onde a câmara olha quando se descobre
+  solid(x: number, z: number): boolean;          // aqui não se passa
+  // "since" são os segundos desde a descoberta (Infinity se já vem de um jogo gravado, -1 se falta descobrir)
+  animate?(time: number, dt: number, px: number, pz: number, since: number): void;
+}
+interface Spot {
+  id: LandmarkId; lat: number; lon: number;
+  found: number;                                 // distância a que conta como visto
+  clear: number;                                 // à volta não há árvores nem se constrói
+  build(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground): Model;
+}
+
+const WOOD = "#b07a45", WOOD_DARK = "#7d5230", WOOD_LIGHT = "#cf9d5f";
+const STONE = "#cbbd9f", STONE_DARK = "#a89a80";
+const v = (x: number, y: number, z: number) => new B.Vector3(x, y, z);
+
+// Barrote entre dois pontos
+function beam(s: B.Scene, a: B.Vector3, b: B.Vector3, thick: number, hex: string) {
+  const d = b.subtract(a), len = d.length();
+  const m = box(s, thick, len, thick);
+  m.rotationQuaternion = new B.Quaternion();
+  B.Quaternion.FromUnitVectorsToRef(B.Vector3.Up(), d.scale(1 / len), m.rotationQuaternion);
+  m.position.copyFrom(a).addInPlace(b).scaleInPlace(0.5);
+  return paint(m, hex);
+}
+// Chão pintado num oval, assente no terreno, para não esconder os pés de quem lá anda
+function floorOval(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground, rx: number, rz: number, tones: string[]) {
+  const pos: number[] = [], col: number[] = [], idx: number[] = [];
+  const colors = tones.map(h => B.Color3.FromHexString(h)), N = 30;
+  const reach = (x: number) => rz * Math.sqrt(Math.max(0, 1 - (x / rx) ** 2));
+  for (let i = 0; i < N; i++) {
+    const x0 = -rx + (2 * rx * i) / N, x1 = -rx + (2 * rx * (i + 1)) / N, tone = colors[(i * 7) % colors.length];
+    for (let j = 0; j < N; j++) {
+      const n = pos.length / 3;
+      for (const [x, e] of [[x0, j], [x1, j], [x1, j + 1], [x0, j + 1]]) {
+        const z = reach(x) * ((2 * e) / N - 1);
+        pos.push(x, ground(root.position.x + x, root.position.z + z) - root.position.y + 0.025, z);
+        col.push(tone.r, tone.g, tone.b, 1);
+      }
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+    }
+  }
+  const vd = new B.VertexData();
+  vd.positions = pos; vd.indices = idx; vd.colors = col;
+  vd.normals = pos.map((_, i) => (i % 3 === 1 ? 1 : 0));
+  const m = new B.Mesh("chaoMarco", s);
+  vd.applyToMesh(m);
+  m.parent = root; m.material = mat; m.isPickable = false;
+}
+const joint = (s: B.Scene, parent: B.TransformNode, x: number, y: number, z: number) => {
+  const n = new B.TransformNode("junta", s);
+  n.parent = parent; n.position.set(x, y, z);
+  return n;
+};
+// Roda devagar para o jogador
+function face(node: B.TransformNode, px: number, pz: number, k: number) {
+  const d = Math.atan2(px, pz) - node.rotation.y;
+  node.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, k);
+}
+
+// ---------- Torre Eiffel, em madeira ----------
+function eiffel(s: B.Scene, root: B.TransformNode, mat: B.Material): Model {
+  const P: B.Mesh[] = [];
+  const L1 = 8, L2 = 16, TOP = 34;
+  // [altura, distância do eixo ao meio da perna, metade da largura da perna]
+  const shape: [number, number, number][] = [
+    [0.8, 6, 1.25], [4.4, 4.75, 1.08], [L1, 3.7, 0.92], [12, 2.75, 0.75], [L2, 2.05, 0.6],
+  ];
+  const corners = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+  for (const [sx, sz] of corners) {
+    P.push(paint(place(box(s, 3.3, 3, 3.3), sx * 6.1, -0.7, sz * 6.1), STONE_DARK));
+    for (let i = 0; i + 1 < shape.length; i++) {
+      const ring = ([y, c, h]: [number, number, number]) => corners.map(([cx, cz]) => v(sx * c + cx * h, y, sz * c + cz * h));
+      const lo = ring(shape[i]), hi = ring(shape[i + 1]);
+      for (let k = 0; k < 4; k++) {
+        const n = (k + 1) % 4;
+        P.push(beam(s, lo[k], hi[k], 0.34, WOOD));
+        P.push(beam(s, lo[k], hi[n], 0.16, WOOD_LIGHT), beam(s, lo[n], hi[k], 0.16, WOOD_LIGHT));
+        P.push(beam(s, hi[k], hi[n], 0.2, WOOD_DARK));
+      }
+    }
+  }
+  // arcos entre as pernas, por baixo do primeiro andar
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2;
+    const at = (x: number, y: number) => v(x * Math.cos(a) + 5 * Math.sin(a), y, -x * Math.sin(a) + 5 * Math.cos(a));
+    const N = 10;
+    const arc = (k: number, r: number) => at(-Math.cos((k / N) * Math.PI) * r, 3.4 + Math.sin((k / N) * Math.PI) * (r + 0.1));
+    for (let k = 0; k < N; k++) {
+      P.push(beam(s, arc(k, 3.5), arc(k + 1, 3.5), 0.26, WOOD_DARK));
+      P.push(beam(s, arc(k, 4), arc(k + 1, 4), 0.2, WOOD));
+      P.push(beam(s, arc(k, 3.5), arc(k, 4), 0.14, WOOD_LIGHT));
+    }
+  }
+  // andares, com varanda
+  for (const [y, w] of [[L1, 10], [L2, 5.8]]) {
+    P.push(paint(place(box(s, w, 0.45, w), 0, y + 0.2, 0), WOOD_LIGHT));
+    P.push(paint(place(box(s, w + 0.5, 0.18, w + 0.5), 0, y + 0.5, 0), WOOD_DARK));
+    const h = w / 2 + 0.1;
+    for (let k = 0; k < 4; k++) {
+      const [ax, az] = corners[k], [bx, bz] = corners[(k + 1) % 4];
+      P.push(beam(s, v(ax * h, y + 1.2, az * h), v(bx * h, y + 1.2, bz * h), 0.14, WOOD));
+      for (let i = 0; i < 8; i++) {
+        const x = (ax + ((bx - ax) * i) / 8) * h, z = (az + ((bz - az) * i) / 8) * h;
+        P.push(beam(s, v(x, y + 0.5, z), v(x, y + 1.2, z), 0.11, WOOD));
+      }
+    }
+  }
+  // parte de cima: as quatro pernas já juntas numa só
+  const half = (y: number) => 0.38 + 2.25 * ((TOP - y) / (TOP - L2)) ** 1.7;
+  for (let i = 0; i < 8; i++) {
+    const y0 = L2 + ((TOP - L2) * i) / 8, y1 = L2 + ((TOP - L2) * (i + 1)) / 8, a = half(y0), b = half(y1);
+    for (let k = 0; k < 4; k++) {
+      const [x, z] = corners[k], [nx, nz] = corners[(k + 1) % 4];
+      P.push(beam(s, v(x * a, y0, z * a), v(x * b, y1, z * b), 0.3, WOOD));
+      P.push(beam(s, v(x * a, y0, z * a), v(nx * b, y1, nz * b), 0.13, WOOD_LIGHT), beam(s, v(nx * a, y0, nz * a), v(x * b, y1, z * b), 0.13, WOOD_LIGHT));
+      P.push(beam(s, v(x * b, y1, z * b), v(nx * b, y1, nz * b), 0.18, WOOD_DARK));
+    }
+  }
+  P.push(paint(place(box(s, 2.1, 0.3, 2.1), 0, TOP, 0), WOOD_DARK));
+  P.push(paint(place(box(s, 1.3, 1.1, 1.3), 0, TOP + 0.7, 0), WOOD_LIGHT));
+  P.push(paint(place(cyl(s, 1, 0.2, 1.5, 8), 0, TOP + 1.7, 0), WOOD_DARK));
+  P.push(paint(place(cyl(s, 3.4, 0.08, 0.16), 0, TOP + 3.7, 0), WOOD_DARK));
+  merge("torreEiffel", P, mat).parent = root;
+  const flag = joint(s, root, 0, TOP + 4.7, 0);
+  merge("torreBandeira", ["#2b4fa3", "#f4f1ea", "#d6362f"].map((hex, i) => paint(place(box(s, 0.62, 1.2, 0.07), 0.36 + i * 0.62, 0, 0), hex)), mat).parent = flag;
+  return {
+    look: 15,
+    solid: (x, z) => Math.abs(Math.abs(x) - 6) < 1.9 && Math.abs(Math.abs(z) - 6) < 1.9,
+    animate: time => { flag.rotation.y = 0.5 + Math.sin(time * 1.8) * 0.35; },
+  };
+}
+
+// ---------- Coliseu, em pedra e madeira ----------
+function colosseum(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground): Model {
+  const P: B.Mesh[] = [];
+  const A = 16, C = 13, BAYS = 36, FLOOR = 3.3;
+  const DOOR = 1.2;                              // metade da largura das duas entradas, nas pontas do eixo maior
+  const at = (k: number, scale: number, y: number) => {
+    const t = ((k - 0.5) / BAYS) * Math.PI * 2;
+    return v(Math.cos(t) * A * scale, y, Math.sin(t) * C * scale);
+  };
+  // peça entre dois pontos do anel, deitada ao longo da parede
+  const span = (a: B.Vector3, b: B.Vector3, h: number, thick: number, hex: string) => {
+    const m = box(s, Math.hypot(b.x - a.x, b.z - a.z) + 0.05, h, thick);
+    return paint(place(m, (a.x + b.x) / 2, a.y, (a.z + b.z) / 2, 1, 1, 1, 0, -Math.atan2(b.z - a.z, b.x - a.x), 0), hex);
+  };
+  // metade do muro ainda tem quatro andares; a outra metade caiu, como em Roma
+  const floors = (k: number) => {
+    const i = ((k % BAYS) + BAYS) % BAYS;
+    if (i >= 19 && i <= 35) return 4;
+    return i === 18 || i === 0 ? 3 : 2;
+  };
+  // a entrada ocupa um arco do muro e, nas bancadas, o espaço de três
+  const isDoor = (k: number) => [0, 1, BAYS / 2 - 1].includes(k % (BAYS / 2));
+  for (let k = 0; k < BAYS; k++) {
+    const mine = floors(k), pier = Math.max(mine, floors(k - 1));
+    for (let f = 0; f < pier; f++) {
+      const low = f === 0 ? 1.5 : 0;             // o de baixo entra pelo chão, que não é bem plano
+      const c = at(k, 1, f * FLOOR + FLOOR / 2 - low / 2), t = Math.atan2(c.z / (C * C), c.x / (A * A));
+      P.push(paint(place(box(s, 1.1, FLOOR + low, 0.78), c.x, c.y, c.z, 1, 1, 1, 0, -t, 0), f % 2 ? "#d4c7aa" : STONE));
+      const o = at(k, 1.04, f * FLOOR + FLOOR / 2);
+      P.push(paint(place(cyl(s, FLOOR, 0.3, 0.36), o.x, o.y, o.z), STONE_DARK));
+    }
+    for (let f = 0; f < mine; f++) {
+      const y = f * FLOOR;
+      const a = at(k, 1, y), b = at(k + 1, 1, y), up = (p: B.Vector3, dy: number) => v(p.x, y + dy, p.z);
+      if (f === 3) {
+        // último andar: parede de pedra com uma janela pequena de madeira
+        P.push(span(up(a, 1.5), up(b, 1.5), 3, 0.7, STONE));
+        const m1 = up(B.Vector3.Lerp(a, b, 0.36), 1.7), m2 = up(B.Vector3.Lerp(a, b, 0.64), 1.7);
+        P.push(span(m1, m2, 0.9, 0.86, WOOD_DARK));
+      } else {
+        // arco: a verga e dois cantos inclinados
+        P.push(span(up(a, 2.75), up(b, 2.75), 0.7, 0.8, STONE));
+        const q1 = B.Vector3.Lerp(a, b, 0.14), q2 = B.Vector3.Lerp(a, b, 0.4), q3 = B.Vector3.Lerp(a, b, 0.6), q4 = B.Vector3.Lerp(a, b, 0.86);
+        P.push(beam(s, up(q1, 1.75), up(q2, 2.5), 0.5, STONE_DARK), beam(s, up(q4, 1.75), up(q3, 2.5), 0.5, STONE_DARK));
+        // varandim de madeira nos arcos de cima
+        if (f > 0) P.push(span(up(a, 0.75), up(b, 0.75), 0.16, 0.16, WOOD_DARK), span(up(a, 0.4), up(b, 0.4), 0.12, 0.12, WOOD));
+      }
+      // cornija de madeira a marcar cada andar
+      P.push(span(v(a.x * 1.01, y + FLOOR, a.z * 1.01), v(b.x * 1.01, y + FLOOR, b.z * 1.01), 0.3, 1.5, WOOD));
+    }
+    // bancadas de madeira em degraus, sobre um muro de pedra à volta da arena
+    for (let i = 0; i < 5; i++) {
+      const r = 0.6 + i * 0.075, h = 1.3 + i * 0.85, door = isDoor(k);
+      if (door && i < 2) continue;               // aqui a entrada é a céu aberto; mais acima passa por baixo das bancadas
+      P.push(span(at(k, r, h - 0.1), at(k + 1, r, h - 0.1), 0.2, 1.25, i % 2 ? WOOD : WOOD_LIGHT));
+      const tall = door ? 0.65 : h + 1;
+      P.push(span(at(k, r - 0.036, h - 0.2 - tall / 2), at(k + 1, r - 0.036, h - 0.2 - tall / 2), tall, 0.16, i ? WOOD_DARK : STONE));
+    }
+  }
+  // muros de pedra de cada lado das entradas, a acompanhar os degraus
+  for (const end of [-1, 1]) for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const r = 0.6 + i * 0.075, h = 1.15 + i * 0.85, wide = C * r * Math.sin(Math.PI / 12) + 0.15 - DOOR;
+    P.push(paint(place(box(s, A * 0.075 + 0.1, h + 1, wide), end * A * r, h / 2 - 0.5, side * (DOOR + wide / 2)), i % 2 ? STONE : STONE_DARK));
+  }
+  // arena em tábuas
+  floorOval(s, root, mat, ground, A * 0.565, C * 0.565, [WOOD_LIGHT, "#d8ab70", "#c4935a"]);
+  merge("coliseu", P, mat).parent = root;
+  return {
+    look: 5,
+    solid(x, z) {
+      const r = Math.hypot(x / A, z / C);
+      return r > 0.52 && r < 1.07 && Math.abs(z) > DOOR - 0.35;
+    },
+  };
+}
+
+// ---------- Gigante viking ----------
+function viking(s: B.Scene, root: B.TransformNode, mat: B.Material): Model {
+  const SKIN = "#e3ab82", BEARD = "#c4622a", TUNIC = "#3d5f7d", FUR = "#6b4a30", FUR_LIGHT = "#8a6543", IRON = "#9aa3ab", GOLD = "#e0b13a", BONE = "#f3e6c8";
+  // laje de pedra, para as botas assentarem mesmo com o chão inclinado
+  merge("vikingLaje", [paint(place(cyl(s, 2, 7.4, 8.6, 9), 0, -0.75, 0), "#8f877e")], mat).parent = root;
+  const all = joint(s, root, 0, 0.25, 0);
+  all.rotation.y = Math.PI;
+  const P: B.Mesh[] = [];
+  for (const x of [-1, 1]) {
+    P.push(paint(place(box(s, 1.7, 0.9, 2.5), x * 1.15, 0.45, 0.35), FUR));
+    P.push(paint(place(cyl(s, 2.2, 1.6, 1.45, 7), x * 1.15, 1.7, 0), FUR));
+    P.push(paint(place(cyl(s, 0.5, 1.95, 1.95, 7), x * 1.15, 2.7, 0), FUR_LIGHT));
+    P.push(paint(place(cyl(s, 1.9, 1.6, 1.4, 7), x * 1.1, 3.7, 0), "#5a4a3a"));
+  }
+  merge("vikingPernas", P.splice(0), mat).parent = all;
+  // tronco: túnica, cinto e pele aos ombros
+  const chest = joint(s, all, 0, 4.2, 0);
+  P.push(paint(place(cyl(s, 1.6, 3.7, 4.5, 9), 0, 0.5, 0, 1, 1, 0.74), TUNIC));
+  P.push(paint(place(cyl(s, 3.4, 4.5, 3.8, 9), 0, 2.9, 0, 1, 1, 0.72), TUNIC));
+  P.push(paint(place(cyl(s, 0.55, 4, 4, 9), 0, 1.35, 0, 1, 1, 0.76), "#4a2f1c"));
+  P.push(paint(place(box(s, 0.95, 0.8, 0.2), 0, 1.35, 1.5), GOLD));
+  P.push(paint(place(box(s, 0.5, 0.4, 0.24), 0, 1.35, 1.52), "#4a2f1c"));
+  P.push(paint(place(cyl(s, 5.6, 3.9, 5.2, 7), 0, 1.9, -1.15, 1, 1, 0.35, 0.08), "#8c2f2a"));   // capa
+  for (let i = 0; i < 13; i++) {
+    const a = (i / 13) * Math.PI * 2;
+    P.push(paint(place(ico(s, 0.85), Math.sin(a) * 1.95, 4.5 - Math.cos(a) * 0.15, Math.cos(a) * 1.15, 1, 0.72, 1, 0, i), i % 2 ? FUR : FUR_LIGHT));
+  }
+  merge("vikingTronco", P.splice(0), mat).parent = chest;
+  // cabeça: elmo com cornos, barba e tranças
+  const head = joint(s, chest, 0, 5.1, 0.15);
+  P.push(paint(place(ico(s, 1.45), 0, 1.2, 0, 1, 1.05, 0.95), SKIN));
+  P.push(paint(place(ico(s, 1.5), 0, 0.85, -0.35, 1.02, 1.15, 0.85), BEARD));                      // cabelo
+  P.push(paint(place(ico(s, 0.33), 0, 1.15, 1.45, 1, 0.9, 0.9), "#d69670"));
+  P.push(paint(place(ico(s, 1.2), 0, 0.15, 0.6, 1.1, 0.95, 0.85), BEARD));
+  P.push(paint(place(cyl(s, 2, 1.5, 0.2, 6), 0, -0.95, 0.95, 1, 1, 0.7, -0.15), BEARD));
+  P.push(paint(place(cyl(s, 0.22, 0.75, 0.75, 6), 0, -1.35, 1.05, 1, 1, 0.8, -0.15), GOLD));
+  for (const x of [-1, 1]) {
+    P.push(paint(place(ico(s, 0.2), x * 0.5, 1.42, 1.2), "#2a1a14"));
+    P.push(paint(place(ico(s, 0.07, 0), x * 0.5 + 0.07, 1.52, 1.38), "#ffffff"));
+    P.push(paint(place(box(s, 0.75, 0.24, 0.3), x * 0.52, 1.8, 1.25, 1, 1, 1, 0, 0, x * 0.16), BEARD));
+    P.push(paint(place(ico(s, 0.5), x * 0.5, 0.78, 1.3, 1.25, 0.5, 0.6, 0, 0, x * -0.3), "#d9773a"));       // bigode
+    P.push(paint(place(cyl(s, 2.4, 0.5, 0.3, 6), x * 1.3, -0.4, 0.35, 1, 1, 1, 0, 0, x * 0.12), BEARD));     // tranças
+    P.push(paint(place(cyl(s, 0.2, 0.5, 0.5, 6), x * 1.42, -1.35, 0.35), GOLD));
+    // corno em três gomos, a curvar para cima
+    P.push(paint(place(cyl(s, 0.4, 0.8, 0.85, 7), x * 1.5, 2.3, 0, 1, 1, 1, 0, 0, x * -1.3), GOLD));
+    P.push(paint(place(cyl(s, 1, 0.52, 0.7, 7), x * 2.05, 2.5, 0, 1, 1, 1, 0, 0, x * -1.15), BONE));
+    P.push(paint(place(cyl(s, 1, 0.34, 0.52, 7), x * 2.65, 3.05, 0, 1, 1, 1, 0, 0, x * -0.5), BONE));
+    P.push(paint(place(cyl(s, 1.1, 0, 0.34, 7), x * 2.83, 4, 0, 1, 1, 1, 0, 0, x * 0.1), BONE));
+  }
+  P.push(paint(place(cyl(s, 1.15, 0.7, 3, 9), 0, 2.75, 0), IRON));
+  P.push(paint(place(cyl(s, 0.45, 3.1, 3.1, 9), 0, 2.05, 0), "#6f7880"));
+  P.push(paint(place(box(s, 0.34, 1.2, 0.2), 0, 1.75, 1.52), "#6f7880"));
+  merge("vikingCabeca", P.splice(0), mat).parent = head;
+  // braços: no direito um machado, no esquerdo um escudo de madeira
+  const arm = (x: number) => {
+    const a = joint(s, chest, x * 2.35, 4.05, 0);
+    P.push(paint(place(cyl(s, 1.9, 1.15, 1.3, 7), x * 0.25, -0.8, 0), TUNIC));
+    P.push(paint(place(cyl(s, 1.9, 0.85, 1, 7), x * 0.35, -2.4, 0.1), SKIN));
+    P.push(paint(place(cyl(s, 0.75, 1.1, 1.05, 7), x * 0.36, -2.85, 0.1), "#4a2f1c"));
+    P.push(paint(place(ico(s, 0.65), x * 0.38, -3.55, 0.15), SKIN));
+    return a;
+  };
+  const right = arm(-1);
+  P.push(paint(place(cyl(s, 7.6, 0.32, 0.36), -0.4, -3.55, 1, 1, 1, 1, Math.PI / 2), WOOD_DARK));
+  for (const k of [-1, 1]) {
+    // lâmina: triângulo com o bico no cabo
+    const blade = paint(place(cyl(s, 0.28, 3, 3, 3), 0, 0, 0, 1, 1, 1, 0, k > 0 ? Math.PI : 0), IRON);
+    P.push(paint(place(blade, -0.4, -3.55 + k * 1.15, 3.95, 1, 1, 1, 0, 0, Math.PI / 2), IRON));
+  }
+  P.push(paint(place(box(s, 0.55, 0.9, 0.8), -0.4, -3.55, 3.95), "#6f7880"));
+  merge("vikingBracoMachado", P.splice(0), mat).parent = right;
+  const left = arm(1);
+  const disc = (h: number, d: number, off: number, hex: string) => paint(place(cyl(s, h, d, d, 12), 0.95 + off, -2.7, 0.3, 1, 1, 1, 0, 0, Math.PI / 2), hex);
+  P.push(disc(0.3, 4.4, 0, "#5b3a20"), disc(0.34, 3.9, 0.05, "#c23b2e"), disc(0.6, 1.15, 0.12, IRON));
+  for (const a of [0, Math.PI / 2]) P.push(paint(place(box(s, 0.4, 3.9, 0.5), 1.02, -2.7, 0.3, 1, 1, 1, a), "#f0dfb8"));
+  merge("vikingBracoEscudo", P.splice(0), mat).parent = left;
+  return {
+    look: 8,
+    solid: (x, z) => Math.hypot(x, z) < 3.9,
+    animate(time, dt, px, pz, since) {
+      const breath = Math.sin(time * 1.3);
+      chest.position.y = 4.2 + breath * 0.05;
+      if (since >= 0) face(all, px, pz, dt * 1.6);
+      // ao ser descoberto levanta o machado e ruge; depois fica só a olhar
+      const cheer = since >= 0 && since < 5 ? Math.min(1, since * 1.6, (5 - since) * 1.2) : 0;
+      right.rotation.x = -0.12 - breath * 0.03 - cheer * (2.1 + Math.sin(time * 7) * 0.22);
+      right.rotation.z = -0.12 - cheer * 0.25;
+      left.rotation.x = -0.1 + breath * 0.03 - cheer * 0.5;
+      left.rotation.z = 0.14;
+      head.rotation.x = -cheer * 0.25 + (since >= 0 ? 0.22 : 0.05);
+      head.rotation.y = since < 0 ? Math.sin(time * 0.5) * 0.45 : 0;
+    },
+  };
+}
+
+// ---------- Pai Natal ----------
+function santa(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground): Model {
+  const RED = "#c8302b", WHITE = "#f7f4ee", GREEN = "#2f7d46", GOLD = "#f2c230";
+  const GIFTS = [RED, GREEN, "#2b6fb3", GOLD, "#8a4bb0"];
+  const P: B.Mesh[] = [];
+  const low = (x: number, z: number) => ground(root.position.x + x, root.position.z + z) - root.position.y;
+  const gift = (x: number, y: number, z: number, size: number, n: number, turn = 0) => {
+    P.push(paint(place(box(s, size, size, size), x, y + size / 2, z, 1, 1, 1, 0, turn), GIFTS[n % 5]));
+    const bow = GIFTS[n % 5] === GOLD ? RED : GOLD;
+    P.push(paint(place(box(s, size * 1.03, size * 1.03, size * 0.18), x, y + size / 2, z, 1, 1, 1, 0, turn), bow));
+    P.push(paint(place(ico(s, size * 0.17, 0), x, y + size * 1.08, z), bow));
+  };
+
+  floorOval(s, root, mat, ground, 10.5, 8.5, ["#f4f7f8", "#eef3f5", "#f8fafa"]);  // neve à volta da casa
+
+  // cabana de troncos com neve no telhado
+  const hx = -5.2, hz = -3.6, hy = low(hx, hz);
+  for (let i = 0; i < 7; i++) {
+    const y = hy - 0.6 + i * 0.6;
+    for (const k of [-1, 1]) {
+      P.push(paint(place(cyl(s, 5.4, 0.64, 0.64), hx, y, hz + k * 2, 1, 1, 1, 0, 0, Math.PI / 2), i % 2 ? "#8a5a34" : "#96653b"));
+      P.push(paint(place(cyl(s, 4.6, 0.64, 0.64), hx + k * 2.35, y, hz, 1, 1, 1, Math.PI / 2), i % 2 ? "#96653b" : "#8a5a34"));
+    }
+  }
+  for (const k of [-1, 1]) {
+    P.push(paint(place(cyl(s, 0.4, 4.6, 4.6, 3), hx + k * 2.3, hy + 4.15, hz, 1, 1, 1, 0, 0, Math.PI / 2), "#8a5a34"));  // empena
+    P.push(paint(place(box(s, 6.4, 0.5, 3.7), hx, hy + 4.65, hz + k * 1.42, 1, 1, 1, k * 0.72), WHITE));
+  }
+  P.push(paint(place(box(s, 0.8, 1.9, 0.8), hx - 1.5, hy + 5.8, hz - 1), STONE_DARK));
+  P.push(paint(place(box(s, 0.95, 0.25, 0.95), hx - 1.5, hy + 6.85, hz - 1), WHITE));
+  P.push(paint(place(box(s, 1.4, 2.5, 0.2), hx - 0.9, hy + 1.2, hz + 2.33), "#a8322c"));
+  P.push(paint(place(ico(s, 0.1, 0), hx - 0.45, hy + 1.2, hz + 2.48), GOLD));
+  P.push(paint(place(box(s, 1.2, 1.1, 0.2), hx + 1.2, hy + 1.9, hz + 2.33), WHITE), paint(place(box(s, 0.95, 0.85, 0.24), hx + 1.2, hy + 1.9, hz + 2.34), "#ffd978"));
+
+  // pinheiro de Natal
+  const tx = 4.6, tz = -3.2, ty = low(tx, tz);
+  P.push(paint(place(cyl(s, 1.6, 0.6, 0.7), tx, ty + 0.4, tz), "#7a5233"));
+  for (const [y, d, h] of [[2.2, 4.6, 2.6], [3.9, 3.7, 2.4], [5.4, 2.7, 2.2], [6.8, 1.7, 1.9]]) {
+    P.push(paint(place(cyl(s, h, 0.1, d, 8), tx, ty + y, tz), "#2c6e42"));
+    const n = Math.round(d * 2);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + y;
+      P.push(paint(place(ico(s, 0.2), tx + Math.cos(a) * d * 0.45, ty + y - h * 0.4, tz + Math.sin(a) * d * 0.45), GIFTS[i % 5]));
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    P.push(paint(place(cyl(s, 0.75, 0, 0.4, 4), tx - Math.sin(a) * 0.33, ty + 8.05 + Math.cos(a) * 0.33, tz, 1, 1, 0.6, 0, 0, a), GOLD));
+  }
+  [[3.2, -1.5, 0.8], [4.3, -0.9, 0.6], [5.5, -1.1, 0.95], [2.4, -2.7, 0.6]].forEach(([x, z, d], i) => gift(x, low(x, z) - 0.05, z, d, i, i * 0.7));
+
+  // trenó carregado de prendas
+  const sx = -3.6, sz = 2.2, sy = low(sx, sz);
+  for (const k of [-1, 1]) {
+    P.push(beam(s, v(sx + k * 0.85, sy + 0.12, sz - 1.7), v(sx + k * 0.85, sy + 0.12, sz + 1.6), 0.16, GOLD));
+    P.push(beam(s, v(sx + k * 0.85, sy + 0.12, sz + 1.6), v(sx + k * 0.85, sy + 0.85, sz + 2.2), 0.16, GOLD));
+    for (const z of [-1, 0.9]) P.push(beam(s, v(sx + k * 0.85, sy + 0.12, sz + z), v(sx + k * 0.8, sy + 0.7, sz + z), 0.13, GOLD));
+    P.push(paint(place(box(s, 0.16, 0.95, 3), sx + k * 0.95, sy + 1.05, sz - 0.1), RED));
+  }
+  P.push(paint(place(box(s, 1.9, 0.16, 3), sx, sy + 0.68, sz - 0.1), WOOD_DARK));
+  P.push(paint(place(box(s, 2.05, 1.6, 0.18), sx, sy + 1.4, sz - 1.6), RED), paint(place(box(s, 2.05, 0.7, 0.18), sx, sy + 1, sz + 1.4), RED));
+  P.push(paint(place(ico(s, 0.95), sx, sy + 1.45, sz - 0.8, 0.9, 1.1, 0.75), "#8a6543"));
+  gift(sx - 0.35, sy + 0.75, sz + 0.5, 0.85, 2, 0.2); gift(sx + 0.45, sy + 0.75, sz + 0.75, 0.6, 3, 0.5); gift(sx + 0.3, sy + 1.4, sz + 0.35, 0.6, 1, 0.9);
+  merge("natalCenario", P.splice(0), mat).parent = root;
+
+  // o próprio
+  const all = joint(s, root, 0, low(0, 0), 0);
+  for (const x of [-1, 1]) {
+    P.push(paint(place(box(s, 0.6, 0.45, 0.95), x * 0.42, 0.22, 0.12), "#23202a"));
+    P.push(paint(place(cyl(s, 0.85, 0.66, 0.56), x * 0.42, 0.8, 0), RED));
+  }
+  P.push(paint(place(ico(s, 1.12), 0, 1.95, 0, 1, 1.02, 0.92), RED));
+  P.push(paint(place(cyl(s, 0.28, 2.3, 2.36, 10), 0, 1.02, 0, 1, 1, 0.88), WHITE));
+  P.push(paint(place(cyl(s, 0.28, 2.24, 2.24, 10), 0, 1.8, 0, 1, 1, 0.95), "#23202a"));
+  P.push(paint(place(box(s, 0.46, 0.4, 0.14), 0, 1.8, 1.06), GOLD));
+  P.push(paint(place(box(s, 0.26, 0.9, 0.12), 0, 2.4, 0.92, 1, 1, 1, -0.45), WHITE));
+  merge("natalCorpo", P.splice(0), mat).parent = all;
+  const head = joint(s, all, 0, 2.95, 0.05);
+  P.push(paint(place(ico(s, 0.72), 0, 0.42, 0), "#eab48f"));
+  P.push(paint(place(ico(s, 0.7), 0, -0.02, 0.3, 1.05, 0.95, 0.72), WHITE));
+  P.push(paint(place(cyl(s, 0.8, 0.85, 0.1, 6), 0, -0.6, 0.5, 1, 1, 0.6, -0.15), WHITE));
+  P.push(paint(place(ico(s, 0.15), 0, 0.42, 0.73), "#dd7f68"));
+  for (const x of [-1, 1]) {
+    P.push(paint(place(ico(s, 0.09), x * 0.24, 0.58, 0.63), "#2a1a14"));
+    P.push(paint(place(ico(s, 0.03, 0), x * 0.24 + 0.03, 0.62, 0.71), "#ffffff"));
+    P.push(paint(place(ico(s, 0.13), x * 0.4, 0.36, 0.56, 1, 0.7, 0.5), "#e98b78"));
+    P.push(paint(place(ico(s, 0.22), x * 0.2, 0.25, 0.7, 1.25, 0.5, 0.6, 0, 0, x * -0.25), WHITE));
+    P.push(paint(place(box(s, 0.28, 0.09, 0.1), x * 0.25, 0.77, 0.62, 1, 1, 1, 0, 0, x * -0.15), WHITE));
+  }
+  P.push(paint(place(cyl(s, 0.3, 1.5, 1.52, 9), 0, 0.92, -0.02), WHITE));
+  P.push(paint(place(cyl(s, 0.75, 0.75, 1.36, 8), 0, 1.35, -0.05), RED));
+  P.push(paint(place(cyl(s, 0.85, 0.16, 0.72, 7), 0.26, 1.88, -0.12, 1, 1, 1, -0.15, 0, -0.75), RED));
+  P.push(paint(place(ico(s, 0.22), 0.66, 2.12, -0.2), WHITE));
+  merge("natalCabeca", P.splice(0), mat).parent = head;
+  const arms = [-1, 1].map(x => {
+    const a = joint(s, all, x * 0.92, 2.55, 0);
+    P.push(paint(place(cyl(s, 1.05, 0.52, 0.44, 7), x * 0.08, -0.45, 0), RED));
+    P.push(paint(place(cyl(s, 0.22, 0.58, 0.58, 7), x * 0.1, -1, 0), WHITE));
+    P.push(paint(place(ico(s, 0.27), x * 0.1, -1.25, 0), GREEN));
+    merge("natalBraco", P.splice(0), mat).parent = a;
+    return a;
+  });
+  return {
+    look: 2.6,
+    solid: (x, z) => Math.hypot(x, z) < 1.7 || Math.hypot(x - tx, z - tz) < 1.8
+      || (Math.abs(x - hx) < 3.1 && Math.abs(z - hz) < 2.8) || (Math.abs(x - sx) < 1.4 && Math.abs(z - sz) < 2.2),
+    animate(time, dt, px, pz, since) {
+      face(all, px, pz, dt * 2.5);
+      const wave = Math.hypot(px, pz) < 45 ? 1 : 0, happy = since >= 0 && since < 5 ? 1 : 0;
+      arms[0].rotation.z = -0.35; arms[0].rotation.x = Math.sin(time * 1.6) * 0.05;
+      arms[1].rotation.z = wave ? 2.45 + Math.sin(time * 7) * 0.3 : 0.35;
+      all.scaling.y = 1 + Math.sin(time * (happy ? 9 : 2)) * (happy ? 0.03 : 0.01);  // ho ho ho
+      head.rotation.z = Math.sin(time * 1.4) * 0.05;
+    },
+  };
+}
+
+// ---------- Onde estão ----------
+const SPOTS: Spot[] = [
+  { id: "viking", lat: 62.4, lon: 10.5, found: 18, clear: 6, build: viking },
+  { id: "natal", lat: 66.5, lon: 25.73, found: 13, clear: 9, build: santa },
+  { id: "eiffel", lat: 48.86, lon: 2.35, found: 18, clear: 9, build: eiffel },
+  { id: "coliseu", lat: 41.9, lon: 12.5, found: 23, clear: 18, build: colosseum },
+];
+const VIEW = 300;       // mais longe do que isto o nevoeiro já os esconde
+const PARTY = 5;        // segundos em que a câmara mostra o que se descobriu
+
+export function buildLandmarks(scene: B.Scene, europe: Terrain, ground: Ground, seen: Set<string>) {
+  const mat = new B.StandardMaterial("marcos", scene);
+  mat.specularColor = B.Color3.Black();
+  mat.backFaceCulling = false;
+  const list = SPOTS.map(spot => {
+    const { x, z } = europe.fromLatLon(spot.lat, spot.lon);
+    const root = new B.TransformNode("marco_" + spot.id, scene);
+    root.position.set(x, ground(x, z), z);
+    root.setEnabled(false);
+    return {
+      spot, x, z, root,
+      model: null as Model | null,                       // só se constrói quando alguém lá chega perto
+      since: seen.has(spot.id) ? Infinity : -1,
+    };
+  });
+  type Landmark = (typeof list)[number];
+  let party: { mark: Landmark; center: B.Vector3 } | null = null;
+  return {
+    list: list.map(({ spot, x, z }) => ({ id: spot.id, x, z, clear: spot.clear })),
+    // o marco por descobrir que está mesmo ali, se houver
+    near: (px: number, pz: number) => list.find(l => l.since < 0 && Math.hypot(px - l.x, pz - l.z) < l.spot.found)?.spot.id ?? null,
+    find(id: ChallengeId) {
+      const mark = list.find(l => l.spot.id === id);
+      if (!mark) return;
+      mark.since = 0;
+      party = { mark, center: mark.root.position.add(v(0, mark.model?.look ?? 3, 0)) };
+    },
+    // para onde olha a câmara enquanto dura a festa da descoberta
+    get showing() { return party && party.mark.since < PARTY ? party.center : null; },
+    // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
+    blocks: (x0: number, z0: number, x1: number, z1: number) =>
+      list.some(l => l.model && Math.hypot(x1 - l.x, z1 - l.z) < 30 && l.model.solid(x1 - l.x, z1 - l.z) && !l.model.solid(x0 - l.x, z0 - l.z)),
+    occupied: (px: number, pz: number) => list.some(l => Math.hypot(px - l.x, pz - l.z) < l.spot.clear),
+    animate(time: number, dt: number, px: number, pz: number) {
+      for (const l of list) {
+        const on = Math.hypot(px - l.x, pz - l.z) < VIEW;
+        if (on !== l.root.isEnabled()) l.root.setEnabled(on);
+        if (!on) continue;
+        l.model ??= l.spot.build(scene, l.root, mat, ground);
+        if (l.since >= 0) l.since += dt;
+        l.model.animate?.(time, dt, px - l.x, pz - l.z, l.since);
+      }
+    },
+  };
+}

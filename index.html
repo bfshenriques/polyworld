@@ -26,7 +26,7 @@
     </dl>
     <div id="desafio">
       <svg id="desafio-seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 21 12 16.5 4 21z"/></svg>
-      <p><b id="desafio-titulo">Encontra o dragão</b><span id="desafio-dica"></span></p>
+      <p><b id="desafio-titulo">Açores</b><span id="desafio-dica"></span></p>
     </div>
   </section>
 
@@ -48,6 +48,7 @@
 
   <div id="botoes">
     <button id="fabricar" type="button">Fabricar</button>
+    <button id="desafios-abrir" type="button">Desafios</button>
     <button id="fogo" type="button" hidden>Voltar à fogueira</button>
     <button id="bandeiras-abrir" type="button" hidden>Bandeiras</button>
   </div>
@@ -78,6 +79,12 @@
   <section id="bandeiras" class="painel" hidden aria-label="Bandeiras">
     <header><h2>Bandeiras</h2><button id="bandeiras-fechar" type="button">Fechar</button></header>
     <ul id="bandeiras-lista"></ul>
+  </section>
+
+  <section id="desafios" class="painel" hidden aria-label="Desafios">
+    <header><h2>Desafios</h2><button id="desafios-fechar" type="button">Fechar</button></header>
+    <p id="desafios-conta"></p>
+    <ul id="desafios-lista"></ul>
   </section>
 
   <div id="obra" class="barra" hidden>
