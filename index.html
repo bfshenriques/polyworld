@@ -61,6 +61,7 @@
     <button id="desafios-abrir" type="button">Desafios</button>
     <button id="fogo" type="button" data-icon="fogueira" hidden>Voltar à fogueira</button>
     <button id="bandeiras-abrir" type="button" data-icon="bandeira" hidden>Bandeiras</button>
+    <button id="animais-abrir" type="button" data-icon="animais" hidden>Animais</button>
     <button id="carroca" type="button" hidden>Subir à carroça</button>
     <button id="foguetao" type="button" data-icon="foguetao" hidden>Voltar ao foguetão</button>
   </div>
@@ -101,7 +102,7 @@
       <button id="cair" type="button">Recomeçar o jogo</button>
     </div>
     <div id="opcoes-certeza" hidden>
-      <p><strong>Apagar tudo?</strong> Perdes as casas<span id="perde-bandeiras" hidden>, as bandeiras</span><span id="perde-animal" hidden>, o teu animal</span>, as ferramentas e os materiais. Não dá para voltar atrás.</p>
+      <p><strong>Apagar tudo?</strong> Perdes as casas<span id="perde-bandeiras" hidden>, as bandeiras</span><span id="perde-animal" hidden>, os teus animais</span>, as ferramentas e os materiais. Não dá para voltar atrás.</p>
       <button id="cair-nao" type="button" class="sim">Não, continuar a jogar</button>
       <button id="cair-sim" type="button">Sim, apagar tudo</button>
     </div>
@@ -110,6 +111,11 @@
   <section id="bandeiras" class="painel" hidden aria-label="Bandeiras">
     <header><h2>Bandeiras</h2><button id="bandeiras-fechar" type="button">Fechar</button></header>
     <ul id="bandeiras-lista"></ul>
+  </section>
+
+  <section id="animais" class="painel" hidden aria-label="Animais">
+    <header><h2>Animais</h2><button id="animais-fechar" type="button">Fechar</button></header>
+    <div id="animais-lista"></div>
   </section>
 
   <section id="desafios" class="painel" hidden aria-label="Desafios">
@@ -132,9 +138,13 @@
     <p>O foguetão só dá para uma viagem. Partir agora?</p>
     <div><button id="partida-sim" type="button" class="sim">Partir para a Lua</button><button id="partida-nao" type="button">Ainda não</button></div>
   </div>
+  <div id="cerca" class="barra" hidden>
+    <p>Queres transformar isto numa cerca para animais? A abertura fica com um portão.</p>
+    <div><button id="cerca-sim" type="button" class="sim">Sim, fazer cerca</button><button id="cerca-nao" type="button">Agora não</button></div>
+  </div>
   <div id="sel" class="barra" hidden>
     <p id="sel-txt"></p>
-    <div><button id="sel-tirar" type="button">Retirar</button><button id="sel-fechar" type="button">Fechar</button></div>
+    <div><button id="sel-cerca" type="button" class="sim" hidden>Fazer cerca</button><button id="sel-tirar" type="button">Retirar</button><button id="sel-fechar" type="button">Fechar</button></div>
   </div>
 
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>

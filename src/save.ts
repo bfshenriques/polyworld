@@ -10,6 +10,8 @@
 
 import type { Piece } from "./building";
 import type { AnimalSave } from "./cart";
+import type { SpeciesId } from "./animals";
+import type { PenSave } from "./pens";
 import type { FlagSave } from "./flags";
 import type { Faces } from "./face-ui";
 
@@ -38,7 +40,10 @@ export interface PlayerSave {
   vistos?: string[];         // marcos já descobertos, pelos ids de challenges.ts (o dragão fica em "dragao")
   bandeiras?: FlagSave[];    // bandeiras plantadas (falta nos jogos mais antigos)
   foguetao?: { x: number; z: number } | null; // o foguetão por usar (falta nos jogos mais antigos)
-  animal?: AnimalSave;       // o animal domado (falta nos jogos mais antigos); a carroça está nas ferramentas
+  animal?: AnimalSave;       // o animal que puxa a carroça (falta nos jogos mais antigos); a carroça está nas ferramentas
+  seguem?: SpeciesId[];      // os outros animais domados que seguem o jogador
+  cercas?: PenSave[];        // as cercas: que quadrados ocupam, que animais têm e a comida por recolher
+  habilidades?: string[];    // o que já se aprendeu, pelos ids de skills.ts
   atualizado: number;        // Date.now()
 }
 

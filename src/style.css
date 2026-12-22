@@ -115,7 +115,7 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 #fechar,.painel button{min-height:44px;padding:0 14px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;font:700 14px "Nunito",system-ui,sans-serif;cursor:pointer;color:var(--ink)}
 /* separadores: dividem a largura e, quando já não couberem, deslizam para o lado */
 #temas{flex:none;display:flex;gap:6px;overflow-x:auto;border-bottom:3px solid var(--accent)}
-#temas button{flex:1 0 84px;min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;padding:6px 4px;border:0;border-radius:12px 12px 0 0;background:#ece6d6;color:#4b475c;font:700 14px "Fredoka",system-ui,sans-serif;cursor:pointer}
+#temas button{flex:1 0 auto;min-height:60px;display:grid;justify-items:center;align-content:center;gap:2px;padding:6px 5px;border:0;border-radius:12px 12px 0 0;background:#ece6d6;color:#4b475c;font:700 14px "Fredoka",system-ui,sans-serif;cursor:pointer}
 #temas button[aria-selected=true]{background:var(--accent);color:#fff}
 #temas button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 #temas svg{width:28px;height:28px;background:#fffcf4;border-radius:8px;padding:2px}
@@ -173,6 +173,20 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 #bandeiras-lista div{grid-column:2;display:flex;align-items:center;gap:8px}
 #bandeiras-lista button{flex:none;width:auto;margin:0}
 #bandeiras-lista span{flex:1;font-size:14px;color:#4b475c}
+
+/* inventário de animais */
+#animais h3{margin:14px 0 0;padding-top:12px;border-top:1px solid #ece6d6;font:700 18px "Fredoka",system-ui,sans-serif}
+#animais h3:first-child{margin-top:0;padding-top:0;border:0}
+#animais-lista>p{margin:2px 0 6px;font-size:14px;color:#4b475c}
+#animais ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#animais li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-height:56px;padding:6px 8px 6px 14px;border-radius:14px;background:#ece6d6}
+#animais li p{flex:1 1 120px;margin:0;line-height:1.25}
+#animais li b,#animais li span{display:block}
+#animais li b{font:700 17px "Fredoka",system-ui,sans-serif}
+#animais li span{font-size:14px;color:#4b475c}
+#animais li div{display:flex;gap:6px;margin-left:auto}
+#animais li button{width:auto;min-height:44px;margin:0;padding:0 10px;font-size:14px}
+#animais button:disabled{opacity:.45;cursor:default}
 
 /* mapa-mundo: em ecrãs pequenos fica maior do que a janela e arrasta-se */
 #mapa{width:min(1000px,calc(100vw - 24px));overflow:hidden}
