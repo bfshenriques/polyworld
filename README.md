@@ -36,10 +36,10 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
 | `src/noise.ts` | Números pseudo-aleatórios repetíveis |
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
-| `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos e Tortuga): nomes, natureza e animais |
+| `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
-| `src/island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
+| `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
@@ -67,7 +67,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver". De propósito, não diz onde fica cada coisa.
 - Além do dragão, há quatro marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris e o Coliseu de madeira e pedra em Roma. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
-- Nas ilhas há mais seis: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes e o tesouro dos piratas.
+- Nas ilhas há mais dezoito: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
 - A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
@@ -162,8 +162,10 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 ## Ilhas com relevo próprio
 
-- São catorze: as oito dos Açores que não são o Pico, Madeira, Tenerife, Santorini, Páscoa, Galápagos e Tortuga. Têm o dobro do detalhe do resto do planeta e, quase todas, são maiores do que na realidade (`scale`, em `tools/build_islands.py`).
+- São vinte e seis: as oito dos Açores que não são o Pico, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga, Berlengas, Malta, Skye, Stromboli, Liberdade, Havai, Fernando de Noronha, Santiago, Zanzibar, Komodo, Miyajima e Bora Bora. Têm o dobro do detalhe do resto do planeta e, quase todas, são maiores do que na realidade (`scale`, em `tools/build_islands.py`).
 - **Encaixe:** cada uma ocupa um retângulo de células do planeta, que fica vazio por baixo. O script avisa que terra substitui e para se duas se taparem. Perto da Madeira, as Desertas desapareceram.
+- **Ilhas mudadas de sítio:** `move` afasta uma ilha para caber no mar, `erase` tira a verdadeira do planeta e `sea` tira da caixa o que é continente. Komodo e Miyajima ficam mais a sul do que na realidade, e a da Liberdade fica no mar em frente a Nova Iorque.
+- **Liberdade:** a verdadeira é pequena demais para os dados do relevo, por isso é uma oval inventada (`oval`).
 - **Lagoas:** as das Sete Cidades (azul e verde), do Fogo, das Furnas, das Flores e do Corvo estão à altitude delas e um pouco maiores do que a sério.
 - **Natureza e animais:** nos Açores é a mesma do Pico; nas outras, `zones` e `herds` em `src/islands.ts`.
 - **Gravação:** os blocos gravam-se com o id da ilha como prefixo (`flores_`, `madeira_`).
@@ -181,7 +183,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 - Resto do planeta: os mesmos Terrain Tiles e linha de costa, o gelo da Gronelândia e da Antártida do ETOPO10, e os climas de Köppen-Geiger do pacote [kgcpy](https://pypi.org/project/kgcpy/). Regenera-se com `tools/build_world.py`, sempre depois da Europa; o que precisa está no cimo do ficheiro.
 
-- Outras ilhas: os mesmos Terrain Tiles, com a forma e o relevo reais, menos os terreiros dos marcos e o tamanho das lagoas. Regenera-se com `python3 tools/build_islands.py` (numpy, scipy e pillow), sempre depois do resto do planeta.
+- Outras ilhas: os mesmos Terrain Tiles, com a forma e o relevo reais, menos os terreiros dos marcos, o tamanho das lagoas e a Ilha da Liberdade, que é inventada. Regenera-se com `python3 tools/build_islands.py` (numpy, scipy e pillow), sempre depois do resto do planeta.
 
 Para regenerar o continente (Portugal):
 
@@ -196,6 +198,6 @@ O próximo salto de qualidade é usar dados com mais detalhe (SRTM ou Copernicus
 ## Ideias para os próximos passos
 
 - Mais desafios e marcos espalhados pelo mundo.
-- Mais ilhas com relevo próprio: Berlengas, Malta, Skye, Stromboli, Havai, Zanzibar, Komodo e outras.
+- Mais ilhas com relevo próprio.
 - Ciclo de dia e noite.
 - Personagens mais detalhadas: modelos 3D (por exemplo gerados a partir de uma imagem e acabados no Blender), exportados em glTF.

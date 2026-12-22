@@ -14,6 +14,18 @@ export const CHALLENGES = [
   { id: "moai", name: "Estátuas moai", found: "Encontraste as estátuas moai!" },
   { id: "tartarugas", name: "Tartarugas gigantes", found: "Encontraste as tartarugas gigantes!" },
   { id: "tesouro", name: "Tesouro dos piratas", found: "Encontraste o tesouro dos piratas!" },
+  { id: "berlengas", name: "Forte no mar", found: "Encontraste o forte das Berlengas!" },
+  { id: "cavaleiros", name: "Cavaleiros de Malta", found: "Encontraste os cavaleiros de Malta!" },
+  { id: "monstro", name: "Monstro do lago", found: "Encontraste o monstro do lago!" },
+  { id: "stromboli", name: "Vulcão em erupção", found: "Subiste ao Stromboli em erupção!" },
+  { id: "liberdade", name: "Estátua da Liberdade", found: "Encontraste a Estátua da Liberdade!" },
+  { id: "surf", name: "Onda gigante", found: "Encontraste a onda gigante do Havai!" },
+  { id: "golfinhos", name: "Golfinhos", found: "Encontraste os golfinhos!" },
+  { id: "cidadevelha", name: "Cidade Velha", found: "Encontraste a Cidade Velha!" },
+  { id: "especiarias", name: "Mercado das especiarias", found: "Encontraste o mercado das especiarias!" },
+  { id: "komodo", name: "Dragões-de-komodo", found: "Encontraste os dragões-de-komodo!" },
+  { id: "torii", name: "Portal vermelho", found: "Encontraste o portal vermelho!" },
+  { id: "lagoa", name: "Cabanas na lagoa", found: "Encontraste as cabanas de Bora Bora!" },
 ] as const;
 export type ChallengeId = (typeof CHALLENGES)[number]["id"];
 

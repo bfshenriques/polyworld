@@ -5,6 +5,7 @@ import * as B from "@babylonjs/core";
 import type { ChallengeId } from "./challenges";
 import { box, cyl, ico, merge, paint, place } from "./characters";
 import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, teideCrater } from "./island-landmarks";
+import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model } from "./landmark-parts";
 
@@ -394,6 +395,18 @@ const SPOTS: Spot[] = [
   { id: "moai", island: "pascoa", lat: -27.122, lon: -109.285, found: 14, clear: 9, build: moaiRow },
   { id: "tartarugas", island: "galapagos", lat: -0.7, lon: -90.33, found: 13, clear: 11, build: giantTortoises },
   { id: "tesouro", island: "tortuga", lat: 20.022, lon: -72.74, found: 7, clear: 6, build: pirateCove },
+  { id: "berlengas", island: "berlengas", lat: 39.4148, lon: -9.5073, found: 10, clear: 5, build: berlengaFort },
+  { id: "cavaleiros", island: "malta", lat: 35.885, lon: 14.49, found: 13, clear: 8, build: knightsGate },
+  { id: "monstro", island: "skye", lat: 57.3, lon: -6.3, found: 14, clear: 11, build: lochMonster },
+  { id: "stromboli", island: "stromboli", lat: 38.7925, lon: 15.212, found: 6, clear: 4, build: stromboliEruption },
+  { id: "liberdade", island: "liberdade", lat: 40.69, lon: -74.045, found: 13, clear: 6, build: libertyStatue },
+  { id: "surf", island: "havai", lat: 19.7, lon: -155.04, found: 12, clear: 10, build: bigWave },
+  { id: "golfinhos", island: "noronha", lat: -3.849, lon: -32.424, found: 11, clear: 9, build: jumpingDolphins },
+  { id: "cidadevelha", island: "santiago", lat: 14.935, lon: -23.6, found: 12, clear: 11, build: oldTown },
+  { id: "especiarias", island: "zanzibar", lat: -6.16, lon: 39.24, found: 11, clear: 10, build: spiceMarket },
+  { id: "komodo", island: "komodo", lat: -8.562, lon: 119.468, found: 12, clear: 10, build: komodoDragons },
+  { id: "torii", island: "miyajima", lat: 34.298, lon: 132.325, found: 11, clear: 5, build: seaTorii },
+  { id: "lagoa", island: "borabora", lat: -16.495, lon: -151.757, found: 11, clear: 9, build: lagoonHuts },
 ];
 const VIEW = 300;       // mais longe do que isto o nevoeiro já os esconde
 const PARTY = 5;        // segundos em que a câmara mostra o que se descobriu

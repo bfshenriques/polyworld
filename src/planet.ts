@@ -32,6 +32,7 @@ export class Planet extends Region {
   private readonly tiles: (Tile | undefined)[] = [];
   private readonly coming = new Map<number, Promise<void>>();
   private clock = 0;
+  private readonly blanks: [c0: number, r0: number, c1: number, r1: number][] = [];
   onLoad: () => void = () => {};
   constructor(private readonly pf: PlanetFile, private readonly eu: Europe,
     private readonly get: (file: string) => Promise<ArrayBuffer>) {
@@ -80,21 +81,25 @@ export class Planet extends Region {
     this.coming.set(i, p);
     return p;
   }
-  // onde há uma ilha com relevo próprio, aqui fica só mar
+  // o que passou a mar, porque há lá uma ilha com relevo próprio
   private clearHoles(i: number, code: Uint8Array, lakes: Uint8Array | null) {
     const s = this.size, tc = (i % this.pf.cols) * s, tr = Math.floor(i / this.pf.cols) * s;
-    for (const [c0, r0, c1, r1] of this.holes)
-      for (let r = Math.max(0, r0 - tr); r <= Math.min(s - 1, r1 - tr); r++)
-        for (let c = Math.max(0, c0 - tc); c <= Math.min(s - 1, c1 - tc); c++) {
+    for (const [c0, r0, c1, r1] of this.blanks)
+      for (let r = Math.max(0, r0 - tr); r < Math.min(s, r1 - tr); r++)
+        for (let c = Math.max(0, c0 - tc); c < Math.min(s, c1 - tc); c++) {
           const k = r * s + c;
           code[k] = 0;
           if (lakes) lakes[k >> 3] &= ~(1 << (k & 7));
         }
   }
-  // Abre um buraco para uma ilha. Chama-se antes de se pedirem pedaços.
+  // Estas duas chamam-se antes de se pedirem pedaços
   cut(c0: number, r0: number, cols: number, rows: number) {
-    this.holes.push([c0, r0, c0 + cols, r0 + rows]);
+    super.cut(c0, r0, cols, rows);
     this.eu.cut(c0 - this.pf.offC, r0 - this.pf.offR, cols, rows);
+  }
+  blank(c0: number, r0: number, cols: number, rows: number) {
+    this.blanks.push([c0, r0, c0 + cols, r0 + rows]);
+    this.eu.blank(c0 - this.pf.offC, r0 - this.pf.offR, cols, rows);
   }
   private forget() {
     const live = this.tiles.flatMap((t, i) => (t ? [{ i, used: t.used }] : []));

@@ -33,7 +33,7 @@ export function floorOval(s: B.Scene, root: B.TransformNode, mat: B.Material, gr
       const n = pos.length / 3;
       for (const [x, e] of [[x0, j], [x1, j], [x1, j + 1], [x0, j + 1]]) {
         const z = reach(x) * ((2 * e) / N - 1);
-        pos.push(x, ground(root.position.x + x, root.position.z + z) - root.position.y + 0.025, z);
+        pos.push(x, ground(root.position.x + x, root.position.z + z) - root.position.y + 0.05, z);
         col.push(tone.r, tone.g, tone.b, 1);
       }
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3);

@@ -7,6 +7,7 @@ import { Terrain, type TerrainFile } from "./terrain";
 
 export interface IslandFile extends TerrainFile {
   col: number; row: number; cols: number; rows: number;     // as células do planeta que ocupa
+  erase?: [col: number, row: number, cells: number][];      // terra do planeta que sai, porque a ilha não ficou por cima dela
   lakes?: { name: string; color: "azul" | "verde"; cells: number[] }[];
 }
 export interface IslandsFile { fine: number; islands: Record<string, IslandFile> }
@@ -40,6 +41,20 @@ const INFO: Record<string, Info> = {
   galapagos: { name: "Ilhas Galápagos", zones: [[180, "deserto"], [99999, "tropical"]], herds: [],
     towns: [["da ilha de Santa Cruz", -0.65, -90.35], ["da ilha Isabela", -0.8, -91.1], ["da ilha Isabela", -0.1, -91.3], ["da ilha Fernandina", -0.37, -91.52], ["da ilha de Santiago", -0.26, -90.7], ["da ilha de São Cristóvão", -0.83, -89.45],
       ["da ilha Floreana", -1.29, -90.43], ["da ilha Espanhola", -1.38, -89.68], ["da ilha Pinta", 0.59, -90.75], ["da ilha Marchena", 0.33, -90.47], ["da ilha Genovesa", 0.32, -89.95]] },
+  berlengas: { name: "Berlengas", zones: [[99999, "mediterraneo"]], herds: [], towns: [["do forte", 39.4148, -9.5073]] },
+  malta: { name: "Malta", zones: [[99999, "mediterraneo"]], herds: [["burro", 1], ["ovelha", 1]], towns: [["de Valeta", 35.885, 14.49], ["de Mdina", 35.885, 14.4], ["da ilha de Gozo", 36.05, 14.25]] },
+  skye: { name: "Ilha de Skye, Escócia", zones: [[99999, "temperado"]], herds: [["ovelha", 3], ["veado", 2], ["boi", 1]], towns: [["do lago do monstro", 57.3, -6.3], ["de Portree", 57.41, -6.2], ["de Dunvegan", 57.44, -6.58], ["de Armadale", 57.07, -5.9]] },
+  stromboli: { name: "Stromboli, Itália", zones: [[99999, "mediterraneo"]], herds: [], towns: [["da vila de Stromboli", 38.803, 15.235], ["do vulcão", 38.7925, 15.212], ["de Ginostra", 38.784, 15.193]] },
+  liberdade: { name: "Ilha da Liberdade, Nova Iorque", zones: [[99999, "temperado"]], herds: [], towns: [["da Estátua da Liberdade", 40.69, -74.045]] },
+  havai: { name: "Ilha do Havai", zones: [[1100, "tropical"], [2300, "savana"], [99999, "deserto"]], snow: 3700, herds: [["boi", 2], ["porco", 2], ["cavalo", 1]],
+    towns: [["de Hilo", 19.7, -155.04], ["de Kona", 19.64, -155.98], ["do vulcão Kilauea", 19.41, -155.28], ["do Mauna Loa", 19.47, -155.6], ["do Mauna Kea", 19.82, -155.47], ["de Waimea", 20.02, -155.67]] },
+  noronha: { name: "Fernando de Noronha, Brasil", zones: [[99999, "tropical"]], herds: [], towns: [["da baía dos Golfinhos", -3.849, -32.424], ["da ponta da Sapata", -3.873, -32.465]] },
+  santiago: { name: "Ilha de Santiago, Cabo Verde", zones: [[350, "savana"], [99999, "temperado"]], herds: [["burro", 2], ["boi", 1], ["porco", 1]],
+    towns: [["da Cidade Velha", 14.935, -23.6], ["da Praia", 14.93, -23.51], ["do Tarrafal", 15.27, -23.74], ["da Assomada", 15.1, -23.67]] },
+  zanzibar: { name: "Zanzibar, Tanzânia", zones: [[99999, "tropical"]], herds: [["boi", 2], ["burro", 1]], towns: [["da Cidade de Pedra", -6.16, 39.24], ["de Nungwi", -5.74, 39.3], ["de Paje", -6.26, 39.53]] },
+  komodo: { name: "Ilha de Komodo, Indonésia", zones: [[99999, "savana"]], herds: [["veado", 2], ["porco", 1]], towns: [["do vale dos dragões", -8.562, 119.468], ["do sul da ilha", -8.7, 119.43]] },
+  miyajima: { name: "Miyajima, Japão", zones: [[99999, "temperado"]], herds: [["veado", 1]], towns: [["do portal vermelho", 34.298, 132.325], ["do monte Misen", 34.275, 132.32]] },
+  borabora: { name: "Bora Bora, Polinésia Francesa", zones: [[99999, "tropical"]], herds: [], towns: [["da lagoa", -16.495, -151.757], ["do monte Otemanu", -16.507, -151.733]] },
   tortuga: { name: "Ilha da Tortuga, Haiti", zones: [[99999, "tropical"]], herds: [["porco", 3], ["burro", 1]], towns: [["de Basse-Terre", 20.022, -72.74], ["da Pointe Ouest", 20.07, -72.93]] },
 };
 
@@ -86,6 +101,7 @@ export class Island extends Terrain {
 export function buildIslands(f: IslandsFile, planet: Planet) {
   return Object.entries(f.islands).map(([id, file]) => {
     planet.cut(file.col, file.row, file.cols, file.rows);
+    file.erase?.forEach(([c, r, n]) => planet.blank(c, r, n, 1));
     return new Island(id, file, f.fine, planet);
   });
 }
