@@ -31,6 +31,7 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
+| `src/animals.ts` | Animais: espécies, modelos e manadas |
 | `src/features.ts` | Funcionalidades que se ligam e desligam com `true` ou `false` |
 | `src/flags.ts` | Bandeiras: o modelo no mapa e a lista para viajar até elas |
 | `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
@@ -52,6 +53,14 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 - No separador *Viagem*, a **Bandeira** (4 madeira e 1 pedra) fica plantada à frente do boneco. Só em terra.
 - O botão "Bandeiras", que aparece com a primeira, abre a lista: mudar o nome, "Viajar" até lá, ou "Retirar" (pede um segundo toque e devolve 2 madeira).
 - **Ligar e desligar:** `bandeiras` em `src/features.ts`. Com `false` desaparecem do menu, do mapa e do ecrã, mas as que já estavam plantadas continuam no jogo gravado e voltam com `true`.
+
+## Animais
+
+- Oito espécies, em manadas: cavalo, boi, burro, ovelha, porco preto, veado, rena e camelo. Cada uma é uma ficha em `SPECIES`, em `src/animals.ts` (tamanhos, cores, orelhas, chifres).
+- **Onde vivem:** `mixAt` diz o que há em cada região. Burros em Trás-os-Montes, porcos pretos no Alentejo, bois nos Açores, renas no Ártico, camelos no deserto.
+- **O que fazem:** pastam e andam à volta do seu sítio. Os mansos param a olhar para o jogador; os veados e as renas fogem. Não entram no mar nem atravessam paredes.
+- As manadas são geradas à medida que se anda (até 65 km), sempre nos mesmos sítios, e não se gravam.
+- **Ligar e desligar:** `animais` em `src/features.ts`.
 
 ## Construir em madeira
 
