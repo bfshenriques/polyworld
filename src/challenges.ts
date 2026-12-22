@@ -9,6 +9,7 @@ export const CHALLENGES = [
   { id: "natal", name: "Pai Natal", found: "Encontraste o Pai Natal!" },
   { id: "eiffel", name: "Torre Eiffel", found: "Encontraste a Torre Eiffel!" },
   { id: "coliseu", name: "Coliseu", found: "Encontraste o Coliseu!" },
+  { id: "trex", name: "Bando de T-Rex", found: "Encontraste o bando de T-Rex!" },
 ] as const;
 export type ChallengeId = (typeof CHALLENGES)[number]["id"];
 

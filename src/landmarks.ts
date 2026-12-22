@@ -1,5 +1,5 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
-// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os das ilhas estão em island-landmarks.ts.
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os das ilhas estão em island-landmarks.ts e os T-Rex em trex.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
@@ -9,6 +9,7 @@ import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, t
 import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model } from "./landmark-parts";
+import { rexPack } from "./trex";
 
 interface Spot {
   id: string; lat: number; lon: number;
@@ -387,6 +388,7 @@ const SPOTS: Spot[] = [
   { id: "natal", lat: 66.5, lon: 25.73, found: 13, clear: 9, build: santa },
   { id: "eiffel", lat: 48.86, lon: 2.35, found: 18, clear: 9, build: eiffel },
   { id: "coliseu", lat: 41.9, lon: 12.5, found: 23, clear: 18, build: colosseum },
+  { id: "trex", lat: 47.5, lon: -106.7, found: 24, clear: 17, build: rexPack },
   // nas ilhas, o sítio é o de um terreiro plano ("pads" em tools/build_islands.py)
   { id: "santana", island: "madeira", lat: 32.782, lon: -16.885, found: 13, clear: 7, build: santanaHouses },
   { id: "teide", island: "tenerife", lat: 28.2751, lon: -16.639, found: 6, clear: 4, build: teideCrater },
@@ -417,7 +419,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
   const list = SPOTS.map(spot => {
     const { x, z } = (spot.island ? world.island(spot.island) : world.europe).fromLatLon(spot.lat, spot.lon);
     const root = new B.TransformNode("marco_" + spot.id, scene);
-    root.position.set(x, ground(x, z), z);
+    root.position.set(x, 0, z);
     root.setEnabled(false);
     return {
       spot, x, z, root,
@@ -431,12 +433,13 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
   return {
     list: list.map(({ spot, x, z }) => ({ id: spot.id, x, z, clear: spot.clear })),
     // o desafio por descobrir que está mesmo ali, se houver
-    near: (px: number, pz: number) => list.find(l => l.quest && l.since < 0 && Math.hypot(px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
+    near: (px: number, pz: number) => list.find(l => l.quest && l.model && l.since < 0 && Math.hypot(px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
     find(id: ChallengeId) {
       const mark = list.find(l => l.spot.id === id);
       if (!mark) return;
       mark.since = 0;
-      party = { mark, center: mark.root.position.add(v(0, mark.model?.look ?? 3, 0)) };
+      const { x, z } = mark.model?.star?.() ?? { x: 0, z: 0 };
+      party = { mark, center: mark.root.position.add(v(x, mark.model?.look ?? 3, z)) };
     },
     // para onde olha a câmara enquanto dura a festa da descoberta
     get showing() { return party && party.mark.since < PARTY ? party.center : null; },
@@ -449,7 +452,13 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
         const on = Math.hypot(px - l.x, pz - l.z) < VIEW;
         if (on !== l.root.isEnabled()) l.root.setEnabled(on);
         if (!on) continue;
-        l.model ??= l.spot.build(scene, l.root, mat, ground);
+        if (!l.model) {
+          // longe da Europa o relevo chega aos pedaços: só se assenta o marco quando já se conhece o chão dele
+          const { x, z, spot: { clear } } = l;
+          if (![[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => world.ready(x + i * clear, z + j * clear))) continue;
+          l.root.position.y = ground(x, z);
+          l.model = l.spot.build(scene, l.root, mat, ground);
+        }
         if (l.since >= 0) l.since += dt;
         else if (!l.quest && Math.hypot(px - l.x, pz - l.z) < l.spot.found) l.since = 0;
         l.model.animate?.(time, dt, px - l.x, pz - l.z, l.since);
