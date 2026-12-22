@@ -37,13 +37,6 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `public/acores.json`, `tools/build_island.py` | Relevo da ilha do Pico e o script que o gera |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
 
-## Os Açores e o dragão
-
-- A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
-- O dragão está a dormir num de 6 esconderijos, sorteado em cada jogo novo. Na ilha, o cartão diz se se está frio, morno, quente ou a ferver. Ao chegar perto ele acorda e o desafio fica cumprido.
-- O esconderijo e o desafio cumprido gravam-se no registo do jogador (campo `dragao`). Os jogos gravados antes disto continuam a abrir.
-- Para outra ilha: gerar uma grelha como a do Pico e juntá-la à lista de ilhas do `World`, com um `id` próprio (é o prefixo dos blocos gravados).
-
 ## Construir em madeira
 
 No menu **Fabricar** há a secção *Construir em madeira*:
@@ -62,6 +55,13 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - A posição grava a cada 3 segundos quando o boneco se mexe, e logo ao mudar de separador ou fechar a página. O inventário e o mundo gravam assim que mudam.
 - "Recomeçar" apaga tudo e volta à escolha da personagem.
 - O progresso fica só neste browser e neste dispositivo.
+
+## Os Açores e o dragão
+
+- A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
+- O dragão está a dormir num de 6 esconderijos, sorteado em cada jogo novo. Na ilha, o cartão diz se se está frio, morno, quente ou a ferver. Ao chegar perto ele acorda e o desafio fica cumprido.
+- O esconderijo e o desafio cumprido gravam-se no registo do jogador (campo `dragao`). Os jogos gravados antes disto continuam a abrir.
+- Para outra ilha: gerar uma grelha como a do Pico e juntá-la à lista de ilhas do `World`, com um `id` próprio (é o prefixo dos blocos gravados).
 
 ## Dados do relevo
 
