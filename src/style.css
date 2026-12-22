@@ -13,6 +13,15 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 #hud dl{margin:0;display:grid;grid-template-columns:auto auto auto;gap:4px 14px}
 #hud dt{font-size:12px;color:#6b6880}
 #hud dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+#desafio{display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid #e2dccb}
+#desafio svg{flex:none;width:30px;height:30px;fill:var(--accent)}
+#desafio p{margin:0;font-size:14px;line-height:1.25}
+#desafio b,#desafio span{display:block}
+#desafio span{color:#4b475c}
+#desafio[data-calor=frio] span,#desafio[data-calor=morno] span,#desafio[data-calor=quente] span,#desafio[data-calor=ferver] span{width:max-content;margin-top:3px;padding:2px 10px;border-radius:999px;font-weight:800;color:#fff;background:#2b6f9e}
+#desafio[data-calor=morno] span{background:#8a6414}
+#desafio[data-calor=quente] span{background:#b84e12}
+#desafio[data-calor=ferver] span{background:#b3211b}
 #aviso{position:absolute;left:50%;top:calc(50% - 120px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
 #joy{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:rgba(255,252,244,.35);border:3px solid rgba(255,252,244,.8);display:none;place-items:center;touch-action:none}
 #knob{width:52px;height:52px;border-radius:50%;background:var(--card);box-shadow:0 4px 0 rgba(30,27,42,.25);pointer-events:none}

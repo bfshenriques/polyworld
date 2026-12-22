@@ -28,6 +28,7 @@ export interface PlayerSave {
   percorrido: number;        // km
   inventario: { res: Record<string, number>; tools: string[] };
   fogueira: { x: number; z: number } | null;
+  dragao?: { sitio: number; encontrado: boolean }; // desafio dos Açores (falta nos jogos mais antigos)
   atualizado: number;        // Date.now()
 }
 
