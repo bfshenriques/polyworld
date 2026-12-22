@@ -8,6 +8,7 @@
 // continua a funcionar, só não guarda nada.
 
 import type { Piece } from "./building";
+import type { FlagSave } from "./flags";
 
 const DB_NAME = "polyworld";
 const DB_VERSION = 1;
@@ -29,6 +30,7 @@ export interface PlayerSave {
   inventario: { res: Record<string, number>; tools: string[] };
   fogueira: { x: number; z: number } | null;
   dragao?: { sitio: number; encontrado: boolean }; // desafio dos Açores (falta nos jogos mais antigos)
+  bandeiras?: FlagSave[];    // bandeiras plantadas (falta nos jogos mais antigos)
   atualizado: number;        // Date.now()
 }
 

@@ -31,6 +31,8 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
+| `src/features.ts` | Funcionalidades que se ligam e desligam com `true` ou `false` |
+| `src/flags.ts` | Bandeiras: o modelo no mapa e a lista para viajar até elas |
 | `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
 | `src/vegetation.ts` | Árvores e rochas: pinhais e carvalhais no Norte, montado de sobreiros no Alentejo, rochas nas serras |
 | `src/style.css`, `src/shell.html` | Aspeto e elementos do ecrã |
@@ -45,6 +47,12 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 
 O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
 
+## Bandeiras
+
+- No separador *Viagem*, a **Bandeira** (4 madeira e 1 pedra) fica plantada à frente do boneco. Só em terra.
+- O botão "Bandeiras", que aparece com a primeira, abre a lista: mudar o nome, "Viajar" até lá, ou "Retirar" (pede um segundo toque e devolve 2 madeira).
+- **Ligar e desligar:** `bandeiras` em `src/features.ts`. Com `false` desaparecem do menu, do mapa e do ecrã, mas as que já estavam plantadas continuam no jogo gravado e voltam com `true`.
+
 ## Construir em madeira
 
 No menu **Fabricar**, no separador *Casas*:
@@ -58,7 +66,7 @@ No menu **Fabricar**, no separador *Casas*:
 
 O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso ao recarregar a página continua-se onde se estava, sem passar pela escolha da personagem.
 
-- Armazém `jogador`: nome, personagem escolhida, posição, direção, km percorridos, inventário, ferramentas e onde está a fogueira.
+- Armazém `jogador`: nome, personagem escolhida, posição, direção, km percorridos, inventário, ferramentas, onde está a fogueira e as bandeiras.
 - Armazém `mundo`: um registo por bloco (chunk) do mapa onde se apanhou ou construiu alguma coisa, com a lista do que já foi cortado ou apanhado e as peças construídas. Os blocos intactos não se guardam, porque a floresta é gerada sempre igual.
 - A posição grava a cada 3 segundos quando o boneco se mexe, e logo ao mudar de separador ou fechar a página. O inventário e o mundo gravam assim que mudam.
 - "Recomeçar o jogo" está nas Opções (roda dentada no cartão do canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.

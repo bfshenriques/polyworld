@@ -49,6 +49,7 @@
   <div id="botoes">
     <button id="fabricar" type="button">Fabricar</button>
     <button id="fogo" type="button" hidden>Voltar à fogueira</button>
+    <button id="bandeiras-abrir" type="button" hidden>Bandeiras</button>
   </div>
   <div id="aviso" hidden></div>
 
@@ -68,10 +69,15 @@
       <button id="cair" type="button">Recomeçar o jogo</button>
     </div>
     <div id="opcoes-certeza" hidden>
-      <p><strong>Apagar tudo?</strong> Perdes as casas, as ferramentas e os materiais. Não dá para voltar atrás.</p>
+      <p><strong>Apagar tudo?</strong> Perdes as casas<span id="perde-bandeiras" hidden>, as bandeiras</span>, as ferramentas e os materiais. Não dá para voltar atrás.</p>
       <button id="cair-nao" type="button" class="sim">Não, continuar a jogar</button>
       <button id="cair-sim" type="button">Sim, apagar tudo</button>
     </div>
+  </section>
+
+  <section id="bandeiras" class="painel" hidden aria-label="Bandeiras">
+    <header><h2>Bandeiras</h2><button id="bandeiras-fechar" type="button">Fechar</button></header>
+    <ul id="bandeiras-lista"></ul>
   </section>
 
   <div id="obra" class="barra" hidden>

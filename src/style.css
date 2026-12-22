@@ -107,6 +107,16 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 .barra button:disabled{opacity:.5;cursor:default}
 body.a-escolher .barra{display:none!important}
 
+/* lista de bandeiras */
+#bandeiras-lista{list-style:none;margin:0;padding:0 0 4px;flex:1;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:12px}
+#bandeiras-lista li{display:grid;grid-template-columns:16px 1fr;gap:8px 10px;border-top:1px solid #ece6d6;padding:12px 4px 0 0}
+#bandeiras-lista i{border-radius:6px}
+#bandeiras-lista input{font:700 16px "Nunito",system-ui,sans-serif;min-height:44px;width:100%;border:2px solid #d8d3c4;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink)}
+#bandeiras-lista input:focus-visible{outline:3px solid var(--sea);outline-offset:-2px}
+#bandeiras-lista div{grid-column:2;display:flex;align-items:center;gap:8px}
+#bandeiras-lista button{flex:none;width:auto;margin:0}
+#bandeiras-lista span{flex:1;font-size:14px;color:#4b475c}
+
 @media (pointer:coarse){
   .barra{bottom:calc(250px + env(safe-area-inset-bottom,0px))}
   #inv{bottom:calc(158px + env(safe-area-inset-bottom,0px))}

@@ -10,6 +10,8 @@ import { Terrain, World, SEABED, type TerrainFile } from "./terrain";
 import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
+import { FEATURES } from "./features";
+import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const SPEED = 9;           // km por segundo de jogo
@@ -286,8 +288,8 @@ async function start() {
       if (k === "escape") { stopPlacing(); return; }
     }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
-    if (!e.repeat && k === "c") { showOptions(false); craftUI.toggle(); }
-    if (k === "escape") { craftUI.close(); showOptions(false); select(null); }
+    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); craftUI.toggle(); }
+    if (k === "escape") { craftUI.close(); showOptions(false); flagsUI?.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -303,19 +305,23 @@ async function start() {
   const craftUI = mountInventoryUI(inv, signal, (rc: Recipe) => {
     if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
     else say(`Fizeste: ${rc.name}!`);
-  }, BLUEPRINTS, id => startPlacing(id));
+  }, FEATURES.bandeiras ? [FLAG_OPTION, ...BLUEPRINTS] : BLUEPRINTS, id => (id === FLAG_OPTION.id ? plantFlag() : startPlacing(id)));
   // Painel de opções: abre sempre no início, nunca já na confirmação
   const showOptions = (v: boolean) => {
     $("opcoes").hidden = !v;
     $("opcoes-inicio").hidden = false;
     $("opcoes-certeza").hidden = true;
   };
-  $("fabricar").addEventListener("click", () => showOptions(false), { signal });
-  $("fogo").addEventListener("click", () => {
-    if (!fire) return;
-    pos.set(fire.x + 1.5, terrain.heightAt(fire.x + 1.5, fire.z) + 6, fire.z);
+  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); }, { signal });
+  // viajar depressa: o boneco cai do céu no sítio
+  const jumpTo = (x: number, z: number) => {
+    pos.set(x, terrain.heightAt(x, z) + 6, z);
     fallV = 0; airborne = 1;
     camera.target.copyFrom(pos); settle();
+  };
+  $("fogo").addEventListener("click", () => {
+    if (!fire) return;
+    jumpTo(fire.x + 1.5, fire.z);
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
@@ -345,7 +351,7 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen() || !$("opcoes").hidden || placing) return;
+    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || placing) return;
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     const it = target.item;
     if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
@@ -557,6 +563,46 @@ async function start() {
     else select(null);
   });
 
+  // ---------- Bandeiras ----------
+  // A lista vem do jogo gravado e volta a gravar-se mesmo com as bandeiras desligadas, para não se perderem
+  const flags: FlagSave[] = [...(saved?.bandeiras ?? [])];
+  const flagModels = new FlagModels(scene, groundY);
+  if (FEATURES.bandeiras) flags.forEach(f => flagModels.add(f));
+  $("perde-bandeiras").hidden = !FEATURES.bandeiras;
+  const flagsUI = !FEATURES.bandeiras ? null : mountFlagsUI(flags, signal, {
+    open: () => { craftUI.close(); showOptions(false); stopPlacing(); select(null); },
+    distance: f => Math.hypot(f.x - pos.x, f.z - pos.z),
+    rename: () => saveSoon(),
+    travel: f => {
+      // cai ao lado da bandeira, em terra e do mesmo lado das paredes que ela
+      const spots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [f.x + Math.cos(i * 0.785) * 1.5, f.z + Math.sin(i * 0.785) * 1.5]);
+      const [x, z] = spots.find(([sx, sz]) => terrain.isLand(sx, sz) && !builds.blocks(f.x, f.z, sx, sz, 0.45)) ?? [f.x, f.z];
+      jumpTo(x, z);
+      say(`Chegaste à bandeira: ${f.nome}`);
+    },
+    remove: f => {
+      flags.splice(flags.indexOf(f), 1);
+      flagModels.remove(f);
+      flagsUI?.refresh();
+      inv.add("madeira", 2);
+      say("Retiraste a bandeira: +2 madeira");
+    },
+  });
+  function plantFlag() {
+    let x = pos.x + Math.sin(heading) * 1.6, z = pos.z + Math.cos(heading) * 1.6;
+    if (!terrain.isLand(x, z) || builds.blocks(pos.x, pos.z, x, z, 0.45)) { x = pos.x; z = pos.z; }
+    if (airborne || !terrain.isLand(x, z)) { say("As bandeiras plantam-se em terra firme."); return; }
+    if (flags.some(f => Math.hypot(f.x - x, f.z - z) < 3)) { say("Já tens uma bandeira aqui."); return; }
+    if (!inv.pay(FLAG_OPTION.cost)) return;
+    for (const it of veg.inside(x - 0.6, z - 0.6, x + 0.6, z + 0.6)) if (it.kind !== "nascente") take(it);
+    const f: FlagSave = { x, z, nome: whereIs(x, z).replace(/^Em /, ""), cor: nextColor(flags) };
+    flags.push(f);
+    flagModels.add(f);
+    flagsUI?.refresh();
+    saveSoon();
+    say(`Bandeira plantada: ${f.nome}`);
+  }
+
   // ---------- Gravar e retomar ----------
   let ended = false;          // depois de "Recomeçar" já não se grava nada desta ronda
   let saveTimer = 0;
@@ -565,6 +611,7 @@ async function start() {
     pos: { x: pos.x, y: pos.y, z: pos.z }, direcao: heading, percorrido: distance,
     inventario: inv.toJSON(), fogueira: fire ? { x: fire.x, z: fire.z } : null,
     dragao: { sitio: dragonSpot, encontrado: dragon.awake },
+    bandeiras: flags,
     atualizado: Date.now(),
   });
   const saveNow = () => {
@@ -704,6 +751,7 @@ async function start() {
     updateQuest();
     crater.animate(performance.now() / 1000);
     dragon.animate(performance.now() / 1000, dt, pos.x, pos.z);
+    flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;
     if (targetT <= 0) { targetT = 0.12; findTarget(); }
@@ -723,6 +771,7 @@ async function start() {
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.25;
+      flagsUI?.updateDistances();
       hudPlace.textContent = whereIs(pos.x, pos.z);
       const ll = terrain.latLon(pos.x, pos.z);
       hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° N  ${Math.abs(ll.lon).toFixed(2)}° ${ll.lon < 0 ? "O" : "E"}` : "Mar alto";
@@ -742,7 +791,7 @@ async function start() {
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
   const yes = $<HTMLButtonElement>("cair-sim");
   let yesTimer = 0;
-  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); showOptions($("opcoes").hidden); }, { signal });
+  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); showOptions($("opcoes").hidden); }, { signal });
   $("opcoes-fechar").addEventListener("click", () => showOptions(false), { signal });
   $("cair").addEventListener("click", () => {
     $("opcoes-inicio").hidden = true; $("opcoes-certeza").hidden = false;
@@ -761,7 +810,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "bandeiras-abrir", "bandeiras", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });
