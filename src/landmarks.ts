@@ -8,7 +8,7 @@ import { box, cyl, ico, merge, paint, place } from "./characters";
 import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, teideCrater } from "./island-landmarks";
 import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
 import type { World } from "./terrain";
-import { beam, face, floorOval, joint, v, type Ground, type Model } from "./landmark-parts";
+import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
 import { rexPack } from "./trex";
 
 interface Spot {
@@ -429,6 +429,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     };
   });
   type Landmark = (typeof list)[number];
+  let lent: number | null = null;                        // o T-Rex que anda com o jogador
   let party: { mark: Landmark; center: B.Vector3 } | null = null;
   return {
     list: list.map(({ spot, x, z }) => ({ id: spot.id, x, z, clear: spot.clear })),
@@ -441,6 +442,14 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
       const { x, z } = mark.model?.star?.() ?? { x: 0, z: 0 };
       party = { mark, center: mark.root.position.add(v(x, mark.model?.look ?? 3, z)) };
     },
+    rexNear(px: number, pz: number, reach: number): Mountable | null {
+      for (const l of list) {
+        const r = l.model?.pack && Math.hypot(px - l.x, pz - l.z) < 40 ? l.model.pack.nearest(px - l.x, pz - l.z, reach) : null;
+        if (r) return { ...r, x: r.x + l.x, z: r.z + l.z };
+      }
+      return null;
+    },
+    lendRex(which: number | null) { lent = which; for (const l of list) l.model?.pack?.lend(lent); },
     // para onde olha a câmara enquanto dura a festa da descoberta
     get showing() { return party && party.mark.since < PARTY ? party.center : null; },
     // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
@@ -458,6 +467,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
           if (![[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => world.ready(x + i * clear, z + j * clear))) continue;
           l.root.position.y = ground(x, z);
           l.model = l.spot.build(scene, l.root, mat, ground);
+          l.model.pack?.lend(lent);
         }
         if (l.since >= 0) l.since += dt;
         else if (!l.quest && Math.hypot(px - l.x, pz - l.z) < l.spot.found) l.since = 0;

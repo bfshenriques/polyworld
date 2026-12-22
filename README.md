@@ -49,10 +49,11 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/head.ts` | Faz a cara, o cabelo e a barba do boneco em triângulos, a partir do que se encontrou na foto |
 | `src/face-ui.ts` | Os botões para escolher a foto, pôr ou tirar a barba e voltar à cara de origem |
 | `public/cara/` | Os dois modelos que encontram a cara e o cabelo (MediaPipe, da Google, licença Apache 2.0) |
-| `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
+| `src/building.ts` | Construção em madeira e em pedra: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/animals.ts` | Animais: espécies, modelos e manadas |
 | `src/cart.ts` | O animal que puxa a carroça, e a carroça |
 | `src/flock.ts` | Os outros animais domados, que seguem o jogador em fila |
+| `src/riding.ts` | Montar o cavalo ou o T-Rex |
 | `src/pens.ts` | Cercas: detetar o espaço fechado, os animais lá dentro e a comida que dão |
 | `src/animals-ui.ts` | O inventário de animais |
 | `src/skills.ts` | Habilidades: o que se aprende e quanto custa |
@@ -104,7 +105,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver". De propósito, não diz onde fica cada coisa.
 - Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
-- Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal.
+- Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
 - A **Volta à Lua** cumpre-se quando o foguetão volta a pousar (ver "Foguetão").
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
 - A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
@@ -137,8 +138,21 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 ## Habilidades
 
-- Aprendem-se uma vez, em troca de material, no separador *Habilidades*. Por agora só há a **Pecuária** (20 madeira e 10 comida).
+- Aprendem-se uma vez, em troca de material, no separador *Habilidades*:
+  - **Pecuária** (20 madeira e 10 comida): ver "Cercas".
+  - **Mineiro** (30 pedra e 10 metal): as rochas da serra passam a dar 10 pedra e 6 metal, e as outras 4 pedra e 1 metal. O metal pede sempre uma picareta. Os números estão em `rockYield`, em `src/skills.ts`.
+  - **Pedreiro** (40 pedra e 10 madeira): ver "Construir em pedra".
+  - **Montar** (20 comida e 5 madeira): ver "Montar".
 - **Para outra habilidade ou para mudar o custo:** uma linha em `SKILLS`, em `src/skills.ts`, e `skills.has("id")` onde ela fizer falta. Grava-se no registo do jogador (campo `habilidades`).
+
+## Montar
+
+- Com um cavalo domado aparece o botão "Montar" (ou G). É mais rápido do que a carroça. Se era ele que a puxava, a carroça volta quando se desce.
+- **T-Rex:** ao pé do bando do Montana, o botão de ação monta um dos três grandes. O lugar dele na roda fica vazio e o desafio do bando continua igual. A partir daí segue o jogador para todo o lado, sem contar para os 5 animais. Só há um de cada vez, e "Soltar", no botão "Animais", devolve-o ao bando.
+- O T-Rex não abranda nas subidas, mas não cabe nas portas nem nos portões. Nenhum dos dois anda na água.
+- Com um cavalo e um T-Rex, o botão propõe o último em que se montou; o outro escolhe-se no botão "Animais".
+- Grava-se no registo do jogador (campo `montada`).
+- **Ligar e desligar:** `montar` em `src/features.ts`. Precisa das carroças ligadas.
 
 ## Cercas
 
@@ -159,6 +173,13 @@ No menu **Fabricar**, no separador *Casas*:
 - **Tocar numa parede** mostra setas amarelas: para cima (outro andar), para cada lado (continua a parede) e para a frente (faz um canto na ponta onde se tocou). Cada seta custa 2 madeira e a parede nova fica escolhida, para se continuar. "Retirar" desfaz e devolve 1 madeira.
 - **Casa pequena** (24 madeira) e **Casa grande** (60 madeira e 8 pedra, dois andares) já vêm montadas, com porta e telhado.
 - As paredes estão numa grelha de 2,2 por 2 unidades, não se atravessam (as portas sim) e o que estiver no sítio da obra (árvores, rochas) desaparece.
+
+## Construir em pedra
+
+- Só aparece no separador *Casas* a quem for pedreiro: **Muro de pedra** (2 pedra), **Casa de pedra** (24 pedra e 6 madeira), **Torre** (60 pedra, três andares) e **Castelo** (160 pedra).
+- Põe-se e aumenta-se como a madeira. A partir de um muro, as setas acrescentam muros (2 pedra), e "Retirar" devolve pedra.
+- O castelo só se põe num sítio plano (`flat`, em `BLUEPRINTS`). Com pecuária, tocar num muro do pátio deixa fazer lá dentro uma cerca, sem mudar os muros.
+- As peças de pedra gravam-se com `m: "pedra"`.
 
 
 
@@ -198,7 +219,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 ## Avião, barco rápido e mapa
 
-- Fazem-se no separador *Viagem*: o **Barco rápido** com 25 madeira e 1 metal, o **Avião** com 30 madeira, 5 pedra e 3 metal. O metal vem das rochas da serra (acima dos 600 m), com uma picareta: cada uma dá 5 pedra e 3 metal. As outras rochas dão 2 pedra.
+- Fazem-se no separador *Viagem*: o **Barco rápido** com 25 madeira e 1 metal, o **Avião** com 30 madeira, 5 pedra e 3 metal. O metal vem das rochas da serra (acima dos 600 m), com uma picareta: cada uma dá 5 pedra e 3 metal. As outras rochas dão 2 pedra. Um mineiro tira mais (ver "Habilidades").
 - **Mapa** (ou M): toca-se no sítio e em "Voar para lá", e o avião vai sozinho e aterra. Lisboa a Nova Iorque são uns 25 segundos, a Sydney cerca de um minuto.
 - **O mapa desenha-se por onde se passa** (`src/explored.ts`): 100 km para cada lado do caminho (`SIGHT`), a pé, de barco ou de avião. O resto é papel quadriculado, sem nomes. Pode-se voar para um sítio por descobrir, mas o mapa não diz o que lá está.
 - Os botões + e −, ou a roda do rato, aproximam e afastam. O mapa abre com tudo o que já se conhece à vista.

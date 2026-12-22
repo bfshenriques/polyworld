@@ -31,13 +31,14 @@ interface Species {
   spots?: string;                               // cor das malhas
   shy?: boolean;                                // foge do jogador
   pull?: Pull;
+  ride?: number;                                // pode montar-se: vezes a velocidade a pé
   gives?: { food: number; what: string };       // pode domar-se; dentro de uma cerca, comida por minuto
 }
 export const SPECIES: Record<SpeciesId, Species> = {
   cavalo: {
     name: "Cavalo", size: 1, body: [0.72, 0.78, 1.75], leg: 0.98, legW: 0.2, neck: 0.85, lean: 0.62, head: [0.3, 0.34, 0.72],
     coat: "#9a5a30", limbs: "#7d4626", muzzle: "#6b3c22", dark: "#2c1c16", ears: 0.2, extra: "crina", herd: [2, 4],
-    pull: { speed: 2.6, what: "é o mais rápido" }, gives: { food: 3, what: "leite de égua" },
+    pull: { speed: 2.6, what: "é o mais rápido" }, ride: 3.2, gives: { food: 3, what: "leite de égua" },
   },
   boi: {
     name: "Boi", size: 1, body: [0.95, 0.95, 1.9], leg: 0.72, legW: 0.25, neck: 0.45, lean: 1.05, head: [0.44, 0.44, 0.66],

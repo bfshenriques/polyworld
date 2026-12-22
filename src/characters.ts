@@ -108,11 +108,17 @@ function fromPart(s: B.Scene, part: Part, soft: number): Piece {
   return m;
 }
 
+// Como vai sentado: no banco da carroça (ou no avião), num cavalo ou no lombo largo de um T-Rex
+export type Seat = "banco" | "cavalo" | "trex";
+const SIT: Record<Seat, { fwd: number; out: number; arms: number }> = {
+  banco: { fwd: -1.45, out: 0, arms: -0.85 }, cavalo: { fwd: -0.55, out: 0.62, arms: -0.8 }, trex: { fwd: -1, out: 0.75, arms: -0.9 },
+};
+
 export interface Character {
   root: B.TransformNode;
   setLook(def: CharacterDef, face?: Face): void;     // muda de personagem, com a cabeça da foto ou, sem ela, a de origem
   shadow: B.Mesh;
-  animate(walkT: number, moving: number, time: number, seated?: boolean): void;
+  animate(walkT: number, moving: number, time: number, seat?: Seat | null): void;
   dispose(): void;
 }
 
@@ -261,11 +267,13 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
         next.dispose();
       }
     },
-    animate(walkT, moving, time, seated = false) {
-      if (seated) {
-        // sentado na carroça, com as rédeas na mão
-        legs[0].rotation.x = legs[1].rotation.x = -1.45;
-        arms[0].rotation.x = arms[1].rotation.x = -0.85 + Math.sin(time * 5) * 0.06 * moving;
+    animate(walkT, moving, time, seat = null) {
+      const sit = seat && SIT[seat];
+      legs[0].rotation.z = -(sit ? sit.out : 0); legs[1].rotation.z = sit ? sit.out : 0;
+      if (sit) {
+        // sentado, com as rédeas na mão
+        legs[0].rotation.x = legs[1].rotation.x = sit.fwd;
+        arms[0].rotation.x = arms[1].rotation.x = sit.arms + Math.sin(time * 5) * 0.06 * moving;
         arms[0].rotation.z = 0.12; arms[1].rotation.z = -0.12;
         body.position.y = Math.abs(Math.sin(time * 9)) * 0.05 * moving;
         return;

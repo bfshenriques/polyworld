@@ -87,9 +87,9 @@ export function findEnclosure(builds: Builds, p: Piece, taken: (i: number, j: nu
   }
   return best && done(best.cells, best.gap);
 }
-// Uma parede pode passar a cerca ou a portão se não segurar um andar de cima nem o telhado de uma casa
+// Uma parede de madeira pode passar a cerca ou a portão se não segurar um andar de cima nem o telhado de uma casa
 export function canChange(builds: Builds, w: Piece) {
-  if (w.t !== "parede" || builds.has(`${w.o},${w.i},${w.j},1`)) return false;
+  if (w.t !== "parede" || w.m || builds.has(`${w.o},${w.i},${w.j},1`)) return false;
   return !builds.all().some(q => q.t === "telhado" && sides(w).some(([i, j]) => i >= q.i && i < q.i + (q.w ?? 1) && j >= q.j && j < q.j + (q.d ?? 1)));
 }
 

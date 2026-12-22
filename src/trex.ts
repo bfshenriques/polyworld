@@ -1,5 +1,6 @@
 // O bando de T-Rex do Montana, em Hell Creek, onde se encontraram fósseis deles a sério.
 // Andam em roda à volta de um esqueleto. Param a olhar para quem chega perto e rugem quando são descobertos.
+// Quem sabe montar pode levar um dos grandes (TameRex): o lugar dele na roda fica vazio até ser solto.
 import * as B from "@babylonjs/core";
 import { box, cyl, ico, merge, paint, place } from "./characters";
 import { beam, joint, v, type Ground, type Model } from "./landmark-parts";
@@ -164,16 +165,27 @@ export function rexPack(s: B.Scene, root: B.TransformNode, mat: B.Material, grou
     return { ...m, i, k, r, at, x: Math.cos(at) * r, z: Math.sin(at) * r, heading: -at, step: i * 1.7, roar: 0 };
   });
   let ring = 0, go = 1;             // quanto já rodaram, e se andam (1) ou estão parados (0)
+  let lent: number | null = null;   // o que anda com o jogador
+  const here = () => pack.filter(p => p.i !== lent);
   return {
     look: 4.5,
     star: () => pack[0],             // a chefe: num telemóvel não cabem todos no ecrã
     solid: (x, z) => Math.hypot(x, z) < 1.7 || Math.hypot(x, z - 2.4) < 1.2 || Math.hypot(x + 3.2, z + 1.6) < 1.5 || Math.hypot(x - 3.3, z + 1.5) < 1.5
-      || Math.hypot(x - 2.6, z + 3.3) < 1 || Math.hypot(x - 3.7, z - 1.2) < 0.8 || pack.some(p => Math.hypot(x - p.x, z - p.z) < 1.3 * p.k),
+      || Math.hypot(x - 2.6, z + 3.3) < 1 || Math.hypot(x - 3.7, z - 1.2) < 0.8 || here().some(p => Math.hypot(x - p.x, z - p.z) < 1.3 * p.k),
+    pack: {
+      // o mais próximo que aguenta com uma pessoa: a cria não
+      nearest(x, z, reach) {
+        const far = (p: { x: number; z: number; k: number }) => Math.hypot(x - p.x, z - p.z) - 1.3 * p.k;
+        const [best] = here().filter(p => p.k > 1 && far(p) < reach).sort((a, b) => far(a) - far(b));
+        return best ? { which: best.i, x: best.x, z: best.z, heading: best.heading } : null;
+      },
+      lend(which) { lent = which; for (const p of pack) p.all.setEnabled(p.i !== lent); },
+    },
     animate(time, dt, px, pz, since) {
       const party = since >= 0 && since < 5;
-      const near = pack.map(p => party || Math.hypot(px - p.x, pz - p.z) < 4 + 4 * p.k);
+      const near = pack.map(p => p.i !== lent && (party || Math.hypot(px - p.x, pz - p.z) < 4 + 4 * p.k));
       // andam todos ao mesmo tempo, para nunca chocarem, e só depois de voltarem a olhar para o caminho
-      const ready = !near.includes(true) && pack.every(p => Math.abs(turnTo(p.heading, -(p.at + ring))) < 0.3);
+      const ready = !near.includes(true) && here().every(p => Math.abs(turnTo(p.heading, -(p.at + ring))) < 0.3);
       go = smooth(go, ready ? 1 : 0, dt * 2.5);
       ring += TURN * go * dt;
       for (const p of pack) {
@@ -186,25 +198,71 @@ export function rexPack(s: B.Scene, root: B.TransformNode, mat: B.Material, grou
 
         // a passada acompanha o caminho andado, para os pés não patinarem; ao virar-se no sítio também mexe os pés
         const turning = Math.min(1, Math.abs(off) * 1.5) * (1 - go), pace = Math.max(go, turning * 0.5);
-        p.step += (TURN * p.r * go + turning * 1.5 * p.k) * dt * Math.PI / 2 / (SWING * LEG * p.k);
-        p.legs.forEach((l, i) => {
-          const w = p.step + i * Math.PI, lift = Math.max(0, -Math.cos(w)) * pace;
-          l.hip.rotation.x = Math.sin(w) * SWING * pace - lift * 0.3;
-          l.shin.rotation.x = lift * 0.75;
-          l.foot.rotation.x = -l.hip.rotation.x - l.shin.rotation.x + lift * 0.45;
-        });
+        p.step += (TURN * p.r * go + turning * 1.5 * p.k) * dt * stride(p.k);
 
         // rugem um a seguir ao outro quando são descobertos, e de vez em quando a quem fica por perto
         const now = party ? since > 0.4 + p.i * 0.45 && since < 3.6 + p.i * 0.3 : watch && Math.sin(time * 0.7 + p.i * 2) > 0.8;
         p.roar = smooth(p.roar, now ? 1 : 0, dt * 5);
-        const breath = Math.sin(time * 1.5 + p.i), sway = Math.sin(p.step) * pace;
-        p.body.position.y = 3.1 + breath * 0.03 - Math.abs(sway) * 0.08;
-        p.body.rotation.set(-p.roar * 0.2, 0, sway * 0.04);
-        p.head.rotation.set(0.12 - p.roar * 0.3 + breath * 0.02, watch ? 0 : Math.sin(time * 0.5 + p.i * 2) * 0.3, p.roar * Math.sin(time * 16) * 0.05);
-        p.jaw.rotation.x = 0.06 + p.roar * 0.62 + Math.max(0, breath) * 0.04;
-        p.arms.forEach((arm, i) => (arm.rotation.x = Math.sin(time * 2 + i + p.i) * 0.12 - p.roar * 0.5));
-        p.tail.forEach((t, i) => (t.rotation.set(i ? -0.05 : 0.08, Math.sin(time * 1.3 + p.i - i * 0.6) * (0.08 + 0.04 * pace), 0)));
+        pose(p, time, p.i, p.step, pace, p.roar, watch ? 0 : Math.sin(time * 0.5 + p.i * 2) * 0.3);
       }
     },
   };
+}
+
+// passada por cada unidade andada
+const stride = (k: number) => Math.PI / 2 / (SWING * LEG * k);
+// Põe um T-Rex a andar, a respirar e a rugir. "i" desencontra uns dos outros; "look": para que lado vira a cabeça
+function pose(p: ReturnType<typeof rex>, time: number, i: number, step: number, pace: number, roar: number, look: number) {
+  p.legs.forEach((l, side) => {
+    const w = step + side * Math.PI, lift = Math.max(0, -Math.cos(w)) * pace;
+    l.hip.rotation.x = Math.sin(w) * SWING * pace - lift * 0.3;
+    l.shin.rotation.x = lift * 0.75;
+    l.foot.rotation.x = -l.hip.rotation.x - l.shin.rotation.x + lift * 0.45;
+  });
+  const breath = Math.sin(time * 1.5 + i), sway = Math.sin(step) * pace;
+  p.body.position.y = 3.1 + breath * 0.03 - Math.abs(sway) * 0.08;
+  p.body.rotation.set(-roar * 0.2, 0, sway * 0.04);
+  p.head.rotation.set(0.12 - roar * 0.3 + breath * 0.02, look, roar * Math.sin(time * 16) * 0.05);
+  p.jaw.rotation.x = 0.06 + roar * 0.62 + Math.max(0, breath) * 0.04;
+  p.arms.forEach((arm, side) => (arm.rotation.x = Math.sin(time * 2 + side + i) * 0.12 - roar * 0.5));
+  p.tail.forEach((t, n) => (t.rotation.set(n ? -0.05 : 0.08, Math.sin(time * 1.3 + i - n * 0.6) * (0.08 + 0.04 * pace), 0)));
+}
+
+export const isRex = (which: unknown): which is number => typeof which === "number" && PACK[which]?.[0] > 1;
+// O T-Rex que saiu do bando para andar com o jogador, com uma sela vermelha
+export class TameRex {
+  readonly root: B.TransformNode;
+  private readonly model: ReturnType<typeof rex>;
+  private readonly k: number;
+  private readonly mat: B.StandardMaterial;
+  private step = 0; private pace = 0; private roar = 0; private roarFor = 0;
+  constructor(s: B.Scene, readonly which: number) {
+    const [k, , , look] = PACK[which];
+    this.k = k;
+    this.mat = new B.StandardMaterial("trexManso", s);
+    this.mat.specularColor = B.Color3.Black();
+    this.root = new B.TransformNode("trexManso", s);
+    this.model = rex(s, this.root, this.mat, look);
+    this.model.all.scaling.setAll(k);
+    merge("trexSela", [
+      paint(place(ico(s, 1, 2), 0, 0.28, 0, 1.0, 1.07, 0.55), "#c8372d"),
+      paint(place(box(s, 0.9, 0.16, 0.8), 0, 1.36, 0), "#6e4a28"),
+      paint(place(box(s, 0.8, 0.34, 0.14), 0, 1.5, -0.42), "#8a5a34"),
+    ], this.mat).parent = this.model.body;
+  }
+  shout() { this.roarFor = 1.6; }
+  // "speed": unidades por segundo
+  animate(speed: number, dt: number, time: number) {
+    this.pace = smooth(this.pace, speed > 0.3 ? 1 : 0, dt * 6);
+    this.step += Math.min(13, speed * stride(this.k)) * dt;
+    this.roarFor -= dt;
+    this.roar = smooth(this.roar, this.roarFor > 0 ? 1 : 0, dt * 6);
+    pose(this.model, time, this.which, this.step, this.pace, this.roar, this.pace > 0.5 ? 0 : Math.sin(time * 0.5) * 0.3);
+  }
+  // o sítio da sela, no mundo
+  saddle() {
+    this.root.computeWorldMatrix(true); this.model.all.computeWorldMatrix(true);
+    return B.Vector3.TransformCoordinates(v(0, 1.5, 0), this.model.body.computeWorldMatrix(true));
+  }
+  dispose() { this.root.dispose(); this.mat.dispose(); }
 }

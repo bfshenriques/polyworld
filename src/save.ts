@@ -12,6 +12,7 @@ import type { Piece } from "./building";
 import type { AnimalSave } from "./cart";
 import type { SpeciesId } from "./animals";
 import type { PenSave } from "./pens";
+import type { RideSave } from "./riding";
 import type { FlagSave } from "./flags";
 import type { Faces } from "./face-ui";
 
@@ -43,6 +44,7 @@ export interface PlayerSave {
   animal?: AnimalSave;       // o animal que puxa a carroça (falta nos jogos mais antigos); a carroça está nas ferramentas
   seguem?: SpeciesId[];      // os outros animais domados que seguem o jogador
   cercas?: PenSave[];        // as cercas: que quadrados ocupam, que animais têm e a comida por recolher
+  montada?: RideSave;        // o T-Rex que anda com o jogador e em que animal vai montado
   habilidades?: string[];    // o que já se aprendeu, pelos ids de skills.ts
   atualizado: number;        // Date.now()
 }
