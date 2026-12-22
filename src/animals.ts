@@ -235,6 +235,7 @@ const BLOCK = 10;        // células por bloco: em cada um há, no máximo, uma 
 const CHANCE = 0.65;
 const VIEW = 65;         // km a que as manadas aparecem
 const FORGET = 85;       // km a que são deitadas fora
+const MAX_SLOPE = 1.1;   // quanto o chão pode subir por cada unidade andada
 const MAX_ALT = 1500;    // metros: mais acima só há rocha
 
 export interface Beast {
@@ -252,6 +253,13 @@ export class Herds {
   private lastX = 1e9; private lastZ = 1e9;
   constructor(private readonly world: World, private readonly models: AnimalModels, private readonly foot: Footing,
     private readonly avoid: { x: number; z: number; r: number }) {}
+
+  // Não sobem paredes de rocha: só andam onde a encosta deixa
+  private free(x0: number, z0: number, x1: number, z1: number) {
+    const h = this.foot.height;
+    return this.foot.free(x0, z0, x1, z1)
+      && Math.hypot(h(x1 + 0.8, z1) - h(x1 - 0.8, z1), h(x1, z1 + 0.8) - h(x1, z1 - 0.8)) < 1.6 * MAX_SLOPE;
+  }
 
   private spawn(t: Terrain, c0: number, r0: number, key: string): Beast[] {
     let h = 7;
@@ -275,7 +283,7 @@ export class Herds {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rand(), d = n > 1 ? 1.8 + rand() * 2.4 : 0;
       const bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d, heading = rand() * Math.PI * 2;
-      if (this.gone.has(`${key}#${i}`) || !this.foot.free(x, z, bx, bz)) continue;
+      if (this.gone.has(`${key}#${i}`) || !this.free(x, z, bx, bz)) continue;
       out.push(this.beast(this.models.create(id), bx, bz, heading, `${key}#${i}`));
     }
     return out;
@@ -309,7 +317,7 @@ export class Herds {
     if (d.shy && far < 10) {
       const away = Math.atan2(b.x - px, b.z - pz);
       // se for dar ao mar ou a uma parede, tenta desviar-se
-      want = [0, 0.8, -0.8, 1.6, -1.6].map(o => away + o).find(w => this.foot.free(b.x, b.z, b.x + Math.sin(w) * 2, b.z + Math.cos(w) * 2)) ?? away;
+      want = [0, 0.8, -0.8, 1.6, -1.6].map(o => away + o).find(w => this.free(b.x, b.z, b.x + Math.sin(w) * 2, b.z + Math.cos(w) * 2)) ?? away;
       speed = 11; b.wait = 1;
       b.homeX = b.toX = b.x; b.homeZ = b.toZ = b.z;
     } else if (!d.shy && far < 1.7) {
@@ -335,7 +343,7 @@ export class Herds {
     b.heading = turn(b.heading, want, dt * (speed > 2 ? 8 : 3));
     if (speed) {
       const nx = b.x + Math.sin(b.heading) * speed * dt, nz = b.z + Math.cos(b.heading) * speed * dt;
-      if (this.foot.free(b.x, b.z, nx, nz)) { b.x = nx; b.z = nz; b.walkT += dt * (speed > 2 ? 14 : 5); }
+      if (this.free(b.x, b.z, nx, nz)) { b.x = nx; b.z = nz; b.walkT += dt * (speed > 2 ? 14 : 5); }
       else { speed = 0; b.wait = 1; b.toX = b.x; b.toZ = b.z; }
     }
     b.pace += ((speed > 2 ? 2 : speed ? 1 : 0) - b.pace) * Math.min(1, dt * 6);

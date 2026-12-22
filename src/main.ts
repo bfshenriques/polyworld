@@ -2,11 +2,11 @@
 // Mundo: 1 unidade = 1 km na horizontal; a altura é exagerada (EXAG, em terrain.ts) para se ver o relevo.
 import * as B from "@babylonjs/core";
 import { buildVegetation, CHUNK } from "./vegetation";
-import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, wallGround, type Piece } from "./building";
+import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, reseat, wallGround, type Piece } from "./building";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
-import { Terrain, World, SEABED, type TerrainFile } from "./terrain";
+import { Terrain, World, EXAG, SEABED, type TerrainFile } from "./terrain";
 import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
@@ -173,8 +173,9 @@ async function start() {
   sun.intensity = 0.95;
   sun.diffuse = B.Color3.FromHexString("#fff1d6");
 
+  const focus = new B.Vector3();   // o peito do boneco
   const ground3d = buildGround(terrain.all, scene);
-  const veg = buildVegetation(terrain.all, scene, key => chunks.get(key)?.removidos ?? []);
+  const veg = buildVegetation(terrain.all, scene, focus, key => chunks.get(key)?.removidos ?? []);
   // ao cair ou mudar de sítio, tudo o que está à volta é feito logo
   const settle = () => { ground3d.update(pos, true); veg.update(pos, true); };
 
@@ -251,6 +252,23 @@ async function start() {
   camera.maxZ = 2500;
   camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
   camera.attachControl(canvas, true);
+
+  // A câmara nunca fica dentro de um monte nem com um monte à frente do boneco: sobe o que for preciso
+  // e, passado o monte, volta ao ângulo que o jogador escolheu.
+  let wantBeta = camera.beta, setBeta = camera.beta;
+  const clearView = (dt: number) => {
+    wantBeta = Math.min(camera.upperBetaLimit!, Math.max(camera.lowerBetaLimit!, wantBeta + camera.beta - setBeta));
+    const t = camera.target, flat = camera.radius * Math.sin(wantBeta);
+    let free = wantBeta;
+    for (let i = 1; i <= 16; i++) {
+      const d = (flat * i) / 16;
+      const over = terrain.heightAt(t.x + Math.cos(camera.alpha) * d, t.z + Math.sin(camera.alpha) * d) + Math.min(1.5, d * 0.2) - t.y;
+      free = Math.min(free, Math.atan2(d, over));
+    }
+    free = Math.max(camera.lowerBetaLimit!, free);
+    camera.beta += (free - camera.beta) * Math.min(1, dt * (free < camera.beta ? 8 : 2));
+    setBeta = camera.beta;
+  };
 
   // Estado do jogador
   const pos = new B.Vector3();
@@ -399,8 +417,8 @@ async function start() {
   actionBtn.addEventListener("click", act, { signal });
 
   // ---------- Construção ----------
-  const builds = new Builds(scene);
   const groundY = (x: number, z: number) => terrain.heightAt(x, z);
+  const builds = new Builds(scene, groundY);
   const onLandPiece = (p: Piece) => corners(p).every(([x, z]) => terrain.isLand(x, z));
   // o que já se descobriu (o dragão tem o seu próprio registo) e os marcos no mapa
   const seen = new Set<string>(saved?.vistos ?? []);
@@ -423,12 +441,13 @@ async function start() {
   };
   // o que estiver no sítio da obra (árvores, rochas, arbustos) sai do mapa, sem dar material
   const clearGround = (pieces: Piece[]) => {
-    for (const p of pieces) if (p.l === 0) for (const it of veg.inside(...footprint(p))) if (it.kind !== "nascente") take(it);
+    for (const p of pieces) if (p.l === 0 || p.t === "telhado") for (const it of veg.inside(...footprint(p, 0.8))) if (it.kind !== "nascente") take(it);
   };
   const saveBuilds = (keys: Iterable<string>) => {
     for (const k of new Set(keys)) {
       const rec = chunkRec(k);
       rec.construcoes = builds.all().filter(p => pieceChunk(p) === k);
+      rec.relevo = EXAG;
       writeChunk(rec);
     }
   };
@@ -472,7 +491,7 @@ async function start() {
     placing.sig = sig; placing.ok = ok;
     placing.node?.dispose();
     const node = new B.TransformNode("sombraObra", scene);
-    for (const p of pieces) buildPiece(p, scene, ok ? ghostMats : badMats, false).parent = node;
+    for (const p of pieces) buildPiece(p, scene, ok ? ghostMats : badMats, false, groundY).parent = node;
     placing.node = node;
     obraTxt.textContent = `${placing.bp.name}: ` + (!afford ? "falta material." : !land ? "tem de ficar em terra."
       : clash ? "já há uma construção aí." : touch ? "anda e roda até ficar onde queres." : "anda e roda (R) até ficar onde queres.");
@@ -762,9 +781,21 @@ async function start() {
 
   if (saved) {
     inv.load(saved.inventario);
-    for (const c of await loadWorld()) {
-      chunks.set(c.chunk, c);
-      for (const p of c.construcoes ?? []) builds.add(p);
+    for (const c of await loadWorld()) chunks.set(c.chunk, c);
+    const built = [...chunks.values()].filter(c => c.construcoes?.length);
+    const pieces = built.flatMap(c => c.construcoes!);
+    const old = built.filter(c => (c.relevo ?? 6) !== EXAG);
+    if (old.length) {
+      const was = old[0].relevo ?? 6;
+      // da altura antiga tira-se a altitude em metros, e dela a altura que esse chão tem agora
+      const raise = (y: number, x: number, z: number) => (terrain.patchAt(x, z) ?? terrain.main).y(Math.max(0, (y - 0.04) / was * 1000));
+      reseat(old.flatMap(c => c.construcoes!), raise, groundY);
+      for (const c of old) { c.relevo = EXAG; void saveChunk(c); }
+    }
+    for (const p of pieces) {
+      builds.add(p);
+      // as árvores são mais altas do que as casas: nenhuma pode ficar lá dentro
+      if (p.t === "telhado") veg.clear(...footprint(p, 0.8), false);
     }
     if (team && inv.has("carroca")) team.addCart();
     if (team && saved.animal && SPECIES[saved.animal.especie]?.pull) team.restore(saved.animal.especie, saved.pos.x, saved.pos.z, saved.direcao || 0, saved.animal.naCarroca);
@@ -852,6 +883,7 @@ async function start() {
     if (seat) player.root.position.copyFrom(seat.at);
     else player.root.position.set(pos.x, pos.y, pos.z);
     player.root.rotation.set(seat ? seat.pitch : 0, heading, 0);
+    focus.copyFrom(player.root.position); focus.y += 1.2;
     player.animate(walkT, moving, performance.now() / 1000, !!seat);
     player.shadow.setEnabled(!seat);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
@@ -875,6 +907,7 @@ async function start() {
     const look = reveal ?? pos.add(new B.Vector3(0, 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
+    clearView(dt);
 
     // grava a posição de vez em quando, se o boneco se mexeu
     saveT -= dt;

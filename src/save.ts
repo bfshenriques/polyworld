@@ -41,6 +41,7 @@ export interface ChunkSave {
   chunk: string;             // "linha_coluna" do canto do bloco na grelha
   removidos: number[];       // índices das coisas deste bloco que já foram apanhadas
   construcoes?: Piece[];     // paredes, portas e telhados construídos neste bloco
+  relevo?: number;           // exagero vertical com que foram assentes (falta nos jogos mais antigos: era 6)
 }
 
 let dbP: Promise<IDBDatabase | null> | null = null;

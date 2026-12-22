@@ -2,7 +2,7 @@
 // o nevoeiro tapa o resto, por isso não se nota onde o terreno acaba.
 import * as B from "@babylonjs/core";
 import { Europe, ZONE_COLORS, type Zone } from "./europe";
-import type { Terrain } from "./terrain";
+import { EXAG, type Terrain } from "./terrain";
 
 const BLOCK = 32;     // células por bloco
 const VIEW = 330;     // distância a que se fazem os blocos
@@ -61,7 +61,8 @@ function buildBlock(t: Terrain, c0: number, r0: number, scene: B.Scene, mat: B.M
     const ux = pos[a + 3] - pos[a], uy = pos[a + 4] - pos[a + 1], uz = pos[a + 5] - pos[a + 2];
     const vx = pos[a + 6] - pos[a], vy = pos[a + 7] - pos[a + 1], vz = pos[a + 8] - pos[a + 2];
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const flatness = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
+    // (medida com o relevo a 6x, para que aumentar a altura não transforme os montes todos em rocha)
+    const flatness = Math.abs(ny) / (Math.hypot(nx * 6 / EXAG, ny, nz * 6 / EXAG) || 1);
     let base: B.Color3;
     if (sea) base = SEA_FLOOR;
     else if (zone) base = europeColor(zone, avg, ms.some(v => v < 0), snow);
