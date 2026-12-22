@@ -1,6 +1,7 @@
 // Gravação do progresso neste browser, com IndexedDB.
 // Dois armazéns:
-//   "jogador": um só registo com o nome, a personagem, a posição, o inventário e a fogueira
+//   "jogador": um registo com o nome, a personagem, a posição, o inventário e a fogueira,
+//              e outro com a parte do mapa por onde já se passou
 //   "mundo":   um registo por bloco (chunk) do mapa que mudou, com o que lá foi apanhado
 //              e o que lá foi construído.
 //              Os blocos que ninguém tocou não se guardam: são gerados sempre iguais.
@@ -16,6 +17,7 @@ const DB_VERSION = 1;
 const PLAYER = "jogador";
 const WORLD = "mundo";
 const PLAYER_KEY = "atual";
+const EXPLORED_KEY = "explorado";
 // Sobe este número se o formato mudar de forma que os jogos antigos deixem de fazer sentido
 export const SAVE_FORMAT = 1;
 
@@ -93,6 +95,15 @@ export async function loadPlayer(mapa: string): Promise<PlayerSave | null> {
 
 export function savePlayer(p: PlayerSave) {
   return run(PLAYER, "readwrite", s => { s.put(p, PLAYER_KEY); });
+}
+
+// A parte do mapa por onde já se passou (explored.ts). Falta nos jogos mais antigos.
+export function loadExplored() {
+  return run<Uint8Array | undefined>(PLAYER, "readonly", s => s.get(EXPLORED_KEY));
+}
+
+export function saveExplored(bits: Uint8Array) {
+  return run(PLAYER, "readwrite", s => { s.put(bits, EXPLORED_KEY); });
 }
 
 export async function loadWorld(): Promise<ChunkSave[]> {

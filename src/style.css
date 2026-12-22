@@ -127,15 +127,27 @@ body.a-escolher .barra{display:none!important}
 
 /* mapa-mundo: em ecrãs pequenos fica maior do que a janela e arrasta-se */
 #mapa{width:min(1000px,calc(100vw - 24px));overflow:hidden}
-#mapa-rolo{flex:1 1 auto;min-height:0;overflow:auto;border-radius:12px;background:#4fa3c1;touch-action:pan-x pan-y}
-#mapa-mundo{position:relative;width:max(100%,900px);cursor:pointer;user-select:none}
+#mapa-rolo{flex:1 1 auto;min-height:0;overflow:auto;border-radius:12px;background:#e9dfc6;touch-action:pan-x pan-y}
+/* o que está por descobrir é papel quadriculado; o mapa desenha-se por cima */
+#mapa-mundo{position:relative;width:calc(max(100%,900px)*var(--zoom,1));cursor:pointer;user-select:none;
+  background:linear-gradient(#d6c9a8 1px,transparent 1px) 0 0/100% calc(100%/12),linear-gradient(90deg,#d6c9a8 1px,transparent 1px) 0 0/calc(100%/24) 100%}
 #mapa-img{display:block;width:100%;aspect-ratio:1728/896}
-#mapa-mundo i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;pointer-events:none}
-#mapa-mundo .eu{width:18px;height:18px;background:#d8232f;box-shadow:0 0 0 4px rgba(216,35,47,.35)}
-#mapa-mundo .bandeira{width:12px;height:12px;background:#7a4bb0}
-#mapa-mundo .destino{width:18px;height:18px;background:#1e1b2a;box-shadow:0 0 0 4px rgba(30,27,42,.3)}
+#mapa i{border-radius:50%;border:2px solid #fff}
+#mapa-mundo i{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+#mapa .eu{width:18px;height:18px;background:#d8232f;box-shadow:0 0 0 4px rgba(216,35,47,.35)}
+#mapa .bandeira{width:12px;height:12px;background:#7a4bb0}
+#mapa .destino{width:18px;height:18px;background:#1e1b2a;box-shadow:0 0 0 4px rgba(30,27,42,.3)}
 #mapa footer{flex:none;display:flex;align-items:center;gap:12px;min-height:56px;padding-top:10px}
-#mapa footer p{flex:1;margin:0;font-weight:700}
+#mapa footer div{flex:1}
+#mapa footer p{margin:0;font-weight:700}
+#mapa #mapa-legenda{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;font-size:14px;color:#4b475c}
+#mapa-legenda span{display:flex;align-items:center;gap:8px}
+#mapa-legenda span[hidden]{display:none}
+#mapa-legenda i{flex:none}
+#mapa-mais,#mapa-menos{min-width:44px;font-size:20px}
+#mapa header{gap:8px}
+#mapa-menos{margin-left:auto}
+#mapa header button:disabled{opacity:.4}
 #mapa footer button{flex:none}
 
 /* lista de desafios */
