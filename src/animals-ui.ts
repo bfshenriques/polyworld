@@ -2,7 +2,7 @@
 import { SPECIES, type SpeciesId } from "./animals";
 import type { Pen } from "./pens";
 
-export interface FollowerRow { id: SpeciesId; pulls: boolean; canPull: boolean; ref: unknown }   // ref: só para o main.ts saber qual é
+export interface FollowerRow { id: SpeciesId; pulls: boolean; ridden: boolean; canPull: boolean; canRide: boolean; ref: unknown }   // ref: só para o main.ts saber qual é
 
 export function mountAnimalsUI(signal: AbortSignal, on: {
   open: () => void;
@@ -10,6 +10,9 @@ export function mountAnimalsUI(signal: AbortSignal, on: {
   pens: () => { pen: Pen; place: string; far: number; capacity: number; rate: number; full: boolean }[];
   nearPen: () => boolean;            // há uma cerca com lugar aqui ao pé?
   leave: (f: FollowerRow) => void; release: (f: FollowerRow) => void; pull: (f: FollowerRow) => void;
+  ride: (f: FollowerRow) => void;
+  rex: () => { ridden: boolean; canRide: boolean } | null;      // o T-Rex do jogador, se tiver um
+  rideRex: () => void; releaseRex: () => void;
   bring: (pen: Pen, id: SpeciesId) => void;
 }) {
   const $ = (id: string) => document.getElementById(id)!;
@@ -29,22 +32,32 @@ export function mountAnimalsUI(signal: AbortSignal, on: {
     return li;
   };
   const refresh = () => {
-    const mine = on.followers(), pens = on.pens();
-    button.hidden = !mine.length && !pens.length;
+    const mine = on.followers(), pens = on.pens(), rex = on.rex();
+    button.hidden = !mine.length && !pens.length && !rex;
     if (button.hidden) panel.hidden = true;
     if (panel.hidden) return;
     const out: HTMLElement[] = [el("h3", `Contigo: ${mine.length} de ${on.max}`)];
     if (!mine.length) out.push(el("p", "Nenhum animal te segue. Aproxima-te de um e doma-o com 2 comida."));
     const list = el("ul");
-    for (const f of mine) {
-      // soltar pede um segundo toque, para não se perder um animal sem querer
+    // soltar pede um segundo toque, para não se perder um animal sem querer
+    const freeBtn = (run: () => void) => {
       let sure = false;
       const free = btn("Soltar", () => {
-        if (sure) { on.release(f); return; }
+        if (sure) { run(); return; }
         sure = true; free.textContent = "A sério?";
         window.setTimeout(() => { sure = false; free.textContent = "Soltar"; }, 3000);
       });
+      return free;
+    };
+    const ride = (run: () => void) => btn("Montar", () => { show(false); run(); });
+    if (rex) list.append(row("T-Rex", rex.ridden ? "Vais montado nele" : "Não conta para os " + on.max, [
+      ...(rex.canRide ? [ride(on.rideRex)] : []), ...(rex.ridden ? [] : [freeBtn(on.releaseRex)]),
+    ]));
+    for (const f of mine) {
+      if (f.ridden) { list.append(row(SPECIES[f.id].name, "Vais montado nele", [])); continue; }
+      const free = freeBtn(() => on.release(f));
       list.append(row(SPECIES[f.id].name, f.pulls ? "Puxa a carroça" : "", [
+        ...(f.canRide ? [ride(() => on.ride(f))] : []),
         ...(f.canPull ? [btn("Pôr a puxar", () => on.pull(f))] : []), free,
         ...(on.nearPen() ? [btn("Pôr na cerca", () => on.leave(f), "sim")] : []),
       ]));

@@ -2,7 +2,7 @@
 // Mundo: 1 unidade = 1 km na horizontal; a altura é exagerada (EXAG, em terrain.ts) para se ver o relevo.
 import * as B from "@babylonjs/core";
 import { buildVegetation, CHUNK } from "./vegetation";
-import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, reseat, wallGround, type Piece } from "./building";
+import { Builds, BLUEPRINTS, type Blueprint, isFlat, pieceName, pieceRes, wallCost, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, reseat, wallGround, type Piece } from "./building";
 import { showBehind } from "./silhouette";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
@@ -14,6 +14,7 @@ import { Terrain, World, EXAG, SEABED, type TerrainFile } from "./terrain";
 import { Europe, type EuropeFile } from "./europe";
 import { Explored } from "./explored";
 import { Planet, type PlanetFile } from "./planet";
+import { isRex } from "./trex";
 import { nearestPlace, waterName, WORLD_PLACES } from "./places";
 import { buildBoat, Flight, type Destination } from "./plane";
 import { mountMapUI } from "./map";
@@ -24,13 +25,15 @@ import { AnimalModels, Herds, SPECIES, theSpecies, turn, type Beast, type Specie
 import { mountAnimalsUI, type FollowerRow } from "./animals-ui";
 import { Flock, MAX_FOLLOWERS, type Follower } from "./flock";
 import { canChange, findEnclosure, Pens, type Enclosure, type Pen } from "./pens";
-import { Skills, SKILLS } from "./skills";
+import { Riding, type SteedId } from "./riding";
+import { rockYield, Skills, SKILLS } from "./skills";
 import { TAME_COST, Team } from "./cart";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
 import { Rocket, ROCKET_OPTION } from "./rocket";
 import { buildSpace } from "./space";
 import { buildLandmarks } from "./landmarks";
+import type { Mountable } from "./landmark-parts";
 import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
 import { loadFaces, loadPlayer, saveFaces, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
@@ -358,6 +361,7 @@ async function start() {
     if (!e.repeat && k === "h") screenUI.toggleAll();
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
+    if (!e.repeat && k === "g" && !rideBtn.hidden) toggleRide();
     if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); select(null); }
     keys.add(k);
   }, { signal });
@@ -383,12 +387,12 @@ async function start() {
     ...(FEATURES.bandeiras ? [FLAG_OPTION] : []),
     // surpresa: só aparece no menu quando já há materiais que cheguem (e não há outro à espera)
     ...(FEATURES.foguetao ? [{ ...ROCKET_OPTION, shown: () => inv.canPay(ROCKET_OPTION.cost) && !rocketSite }] : []),
-    ...BLUEPRINTS,
+    ...BLUEPRINTS.map(b => ({ ...b, shown: () => !b.needs || skills.has(b.needs) })),
     ...skills.options(),
   ], id => (SKILLS.some(k => k.id === id) ? learn(id) : id === FLAG_OPTION.id ? plantFlag() : id === ROCKET_OPTION.id ? placeRocket() : startPlacing(id)));
   function learn(id: string) {
     const msg = skills.learn(id, inv);
-    if (msg) { saveNow(); say(msg, true); }
+    if (msg) { refreshCart(); saveNow(); say(msg, true); }
   }
   // Painel de opções: abre sempre no início, nunca já na confirmação
   const showOptions = (v: boolean) => {
@@ -406,8 +410,7 @@ async function start() {
     await arrive(x, z);
     if (ended || rocket.flying) return;
     flight.stop(); refreshFlight();
-    team?.leaveBehind(); flock?.leaveBehind(); // os animais vão lá ter
-    refreshCart();
+    leaveAnimals();   // vão lá ter
     pos.set(x, terrain.heightAt(x, z) + 6, z);
     fallV = 0; airborne = 1;
     camera.target.copyFrom(pos); settle();
@@ -418,7 +421,7 @@ async function start() {
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
-  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | null;
+  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | null;
   let target: Target = null;
   const actionBtn = $<HTMLButtonElement>("acao"), rocketBtn = $("foguetao"), launchBar = $("partida");
   const touch = matchMedia("(pointer:coarse)").matches;
@@ -432,9 +435,11 @@ async function start() {
   const findTarget = () => {
     const onLand = terrain.isLand(pos.x, pos.z);
     const it = onLand && !airborne ? veg.nearest(pos.x, pos.z, REACH) : null;
-    const beast = onLand && !airborne && team && !team.riding ? herds!.nearestTame(pos.x, pos.z, 3.4) : null;
+    const beast = onLand && !airborne && team && !team.riding && !riding?.on ? herds!.nearestTame(pos.x, pos.z, 3.4) : null;
     const pen = onLand && !airborne && pens && toLeave().length ? pens.at(pos.x, pos.z, 1.5) : null;
+    const rex = onLand && !airborne && riding && !riding.on && !riding.hasRex && !team!.riding && skills.has("montar") ? landmarks.rexNear(pos.x, pos.z, 3) : null;
     if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
+    else if (rex) target = { rex };
     else if (pen) target = { pen };
     // um animal é maior do que uma árvore: conta como estando mais perto
     else if (beast && (!it || Math.hypot(beast.x - pos.x, beast.z - pos.z) - 1.5 < Math.hypot(it.x - pos.x, it.z - pos.z))) target = { beast };
@@ -444,11 +449,11 @@ async function start() {
     const byRocket = !!target && "rocket" in target;
     if (!byRocket) askLaunch(false);
     rocketBtn.hidden = !rocketSite || byRocket;
-    const label = !target ? "" : "rocket" in target ? "Entrar no foguetão" : "coast" in target ? "Encher água"
+    const label = !target ? "" : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
       : "beast" in target ? `Domar ${speciesName(target.beast.a.id)}` : "pen" in target ? (toLeave().length > 1 ? "Deixar os animais aqui" : "Deixar o animal aqui") : LABEL[target.item.kind];
     actionBtn.hidden = !target || !!placing || !launchBar.hidden;
     if (!target) return;
-    const icon: IconId = "rocket" in target ? "foguetao" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
+    const icon: IconId = "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
       : ACTION_ICON[target.item.kind] ?? "machado";
     setButton(actionBtn, icon, label, touch ? "" : "E");
   };
@@ -462,6 +467,7 @@ async function start() {
   const act = () => {
     if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
     if ("rocket" in target) { askLaunch(true); return; }
+    if ("rex" in target) { rideRexFromPack(target.rex); return; }
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     if ("beast" in target) { tame(target.beast); return; }
     if ("pen" in target) { leaveInPen(target.pen, toLeave()); return; }
@@ -475,16 +481,16 @@ async function start() {
     if (it.hp > 0) { say(isRock ? "Toc! Mais umas pancadas…" : "Toc! Mais uns golpes…"); return; }
     take(it);
     if (it.kind === "cato") { inv.add("agua", 2); say("+2 água, de dentro do cato"); findTarget(); return; }
-    // as rochas da serra dão mais pedra do que as outras, e metal a quem tiver picareta
-    const base = it.mountain ? 5 : 2, metal = 3;
+    // as rochas da serra dão mais do que as outras, e um mineiro tira mais de todas
+    const { pedra: base, metal } = rockYield(it.mountain, skills.has("mineiro"));
     // com um boi e a carroça traz-se mais de cada vez
     const extra = team?.ready ? team.pull?.load : undefined;
     const wood = 3 + (extra?.madeira ?? 0), stone = base + (extra?.pedra ?? 0);
     if (!isRock) { inv.add("madeira", wood); say(`+${wood} madeira`); }
     else {
       inv.add("pedra", stone);
-      if (it.mountain && inv.has("picareta")) { inv.add("metal", metal); say(`+${stone} pedra e +${metal} metal`); }
-      else if (it.mountain) say(`+${stone} pedra. Esta rocha tem metal: precisas de uma picareta.`);
+      if (metal && inv.has("picareta")) { inv.add("metal", metal); say(`+${stone} pedra e +${metal} metal`); }
+      else if (metal) say(`+${stone} pedra. Esta rocha tem metal: precisas de uma picareta.`);
       else say(`+${stone} pedra`);
     }
     findTarget();
@@ -530,7 +536,7 @@ async function start() {
   // Pôr uma obra: aparece uma sombra transparente à frente do boneco, que o segue até se confirmar
   const ghostMats = makeMats(scene, true);
   const badMats = makeMats(scene, true);
-  for (const m of [...badMats.planks, badMats.dark, badMats.roof]) m.diffuseColor = B.Color3.FromHexString("#e0442f");
+  for (const m of [...badMats.planks, badMats.dark, badMats.roof, badMats.stone]) m.diffuseColor = B.Color3.FromHexString("#e0442f");
   let placing: { bp: Blueprint; spin: number; pieces: Piece[]; sig: string; node: B.TransformNode | null; ok: boolean } | null = null;
   const obraBar = $("obra"), obraTxt = $("obra-txt"), obraOk = $<HTMLButtonElement>("obra-ok");
   function startPlacing(id: string) {
@@ -557,10 +563,11 @@ async function start() {
   function updatePlacing() {
     if (!placing) return;
     const pieces = layout(placing.bp, Math.floor(pos.x / CELL), Math.floor(pos.z / CELL), facingOf(heading), placing.spin, groundY);
+    const flat = !placing.bp.flat || isFlat(pieces, groundY);
     const clash = pieces.some(p => builds.has(pieceKey(p)) || byLandmark(p) || pens?.crossed(p));
     const land = pieces.every(onLandPiece);
     const afford = inv.canPay(placing.bp.cost);
-    const ok = !clash && land && afford && !airborne;
+    const ok = !clash && land && flat && afford && !airborne;
     placing.pieces = pieces;
     const sig = pieces.map(pieceKey).join(";") + ok;
     if (sig === placing.sig) return;
@@ -569,7 +576,7 @@ async function start() {
     const node = new B.TransformNode("sombraObra", scene);
     for (const p of pieces) buildPiece(p, scene, ok ? ghostMats : badMats, false, groundY).parent = node;
     placing.node = node;
-    obraTxt.textContent = `${placing.bp.name}: ` + (!afford ? "falta material." : !land ? "tem de ficar em terra."
+    obraTxt.textContent = `${placing.bp.name}: ` + (!afford ? "falta material." : !land ? "tem de ficar em terra." : !flat ? "precisa de um sítio mais plano."
       : clash ? "já há uma construção aí." : touch ? "anda e roda até ficar onde queres." : "anda e roda (R) até ficar onde queres.");
     obraOk.disabled = !ok;
   }
@@ -579,13 +586,18 @@ async function start() {
     updatePlacing();
     if (!placing.ok || !inv.pay(placing.bp.cost)) return;
     clearGround(placing.pieces);
+    if (placing.bp.stone && placing.pieces.length > 1) {   // e também o que ficaria no pátio
+      const at = placing.pieces.map(p => footprint(p));
+      const [x0, z0] = [0, 1].map(k => Math.min(...at.map(f => f[k]))), [x1, z1] = [2, 3].map(k => Math.max(...at.map(f => f[k])));
+      for (const it of veg.inside(x0, z0, x1, z1)) if (it.kind !== "nascente") take(it);
+    }
     for (const p of placing.pieces) builds.add(p);
     saveBuilds(placing.pieces.map(pieceChunk));
     const walls = placing.pieces;
-    const msg = placing.bp.id === "parede" ? "Parede posta. Toca nela para acrescentar mais." : `${placing.bp.name} construída!`;
+    const { id, name: what } = placing.bp, single = walls.length === 1;
     stopPlacing();
-    say(msg);
-    lookForPen(walls[0]);
+    say(id === "parede" ? "Parede posta. Toca nela para acrescentar mais." : id === "muro" ? "Muro posto. Toca nele para acrescentar mais." : `${what} ${id === "castelo" ? "construído" : "construída"}!`, !single && id === "castelo");
+    if (single) lookForPen(walls[0]);
   }
   $("obra-rodar").addEventListener("click", spinPlacing, { signal });
   $("obra-ok").addEventListener("click", confirmPlacing, { signal });
@@ -625,7 +637,7 @@ async function start() {
     const arrows = new B.TransformNode("setas", scene);
     const opts: Piece[] = [];
     const isFence = p.t === "cerca" || p.t === "portao";
-    if (p.t !== "telhado") {
+    if (p.t !== "telhado" && p.t !== "ameias") {
       const [[ax, az], [bx, bz]] = corners(p);
       const cx = (ax + bx) / 2, cz = (az + bz) / 2;
       const u = p.o === "x" ? new B.Vector3(1, 0, 0) : new B.Vector3(0, 0, 1);
@@ -654,8 +666,9 @@ async function start() {
     }
     selected = { key, arrows, opts };
     highlight(key, true);
-    const what = p.t === "telhado" ? "Telhado" : p.t === "porta" ? "Porta" : p.t === "cerca" ? "Cerca" : p.t === "portao" ? "Portão" : "Parede";
-    selTxt.textContent = p.t === "telhado" ? "Telhado." : opts.length ? `${what}: toca numa seta para acrescentar uma parede (2 madeira).` : `${what}: não há onde acrescentar.`;
+    const what = pieceName(p);
+    selTxt.textContent = p.t === "telhado" || p.t === "ameias" ? `${what}.`
+      : opts.length ? `${what}: toca numa seta para acrescentar ${p.m ? "um muro (2 pedra)" : "uma parede (2 madeira)"}.` : `${what}: não há onde acrescentar.`;
     // quem disse que não, ou só aprendeu depois, ainda pode fazer a cerca a partir daqui
     $("sel-cerca").hidden = !enclosureOf(p);
     selBar.hidden = false;
@@ -668,7 +681,7 @@ async function start() {
   const addFromArrow = (n: number) => {
     const np = selected?.opts[n];
     if (!np) return;
-    if (!inv.pay(WALL_COST)) { say("Precisas de 2 madeira para mais uma parede."); return; }
+    if (!inv.pay(wallCost(np))) { say(np.m ? "Precisas de 2 pedra para mais um muro." : "Precisas de 2 madeira para mais uma parede."); return; }
     clearGround([np]);
     builds.add(np);
     saveBuilds([pieceChunk(np)]);
@@ -689,11 +702,12 @@ async function start() {
     selBar.hidden = true;
     if (!p) return;
     const back = p.t === "telhado" ? 4 : p.t === "portao" ? 0 : 1;   // o portão foi de graça
-    inv.add("madeira", back);
+    const res = pieceRes(p);
+    inv.add(res, back);
     for (const pen of open) { inv.add("comida", pens!.collect(pen)); pens!.dissolve(pen); }
     animalsUI?.refresh();
     saveBuilds([pieceChunk(p)]);
-    say((back ? `Retiraste a peça: +${back} madeira.` : "Retiraste o portão.") + (open.length ? " Deixou de ser uma cerca." : ""));
+    say((back ? `Retiraste a peça: +${back} ${res}.` : "Retiraste o portão.") + (open.length ? " Deixou de ser uma cerca." : ""));
   }, { signal });
   $("sel-fechar").addEventListener("click", () => select(null), { signal });
   scene.onPointerObservable.add(pi => {
@@ -775,6 +789,7 @@ async function start() {
     animal: team ? team.save() : saved?.animal,
     seguem: flock ? flock.save() : saved?.seguem,
     cercas: pens ? pens.save() : saved?.cercas,
+    montada: riding ? riding.save() : saved?.montada && { ...saved.montada, montado: null },
     habilidades: skills.toJSON(),
     atualizado: Date.now(),
   });
@@ -817,13 +832,20 @@ async function start() {
   // dentro de uma cerca os animais não passam o portão
   const penFree: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6, true);
   const pens = team && FEATURES.cercas ? new Pens(animals, { height: groundY, free: penFree }) : null;
-  const cartBtn = $("carroca");
+  // o cavalo ou o T-Rex em que o jogador vai montado. O T-Rex não cabe nas portas nem nos portões.
+  const rexFree: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 1.3, "tudo") && !rocket.near(x1, z1, 1.6)
+    && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1);
+  const riding = team && FEATURES.montar ? new Riding(scene, { height: groundY, free: teamFree }, { height: groundY, free: rexFree }, 1.07 * def.size * PLAYER_SCALE) : null;
+  const cartBtn = $("carroca"), rideBtn = $("montar");
   $("perde-animal").hidden = !team;
   function refreshCart() {
-    cartBtn.hidden = !team?.ready;
+    cartBtn.hidden = !team?.ready || !!riding?.on;
     setButton(cartBtn, team?.riding ? "descer" : "subir", team?.riding ? "Descer" : "Subir à carroça");
+    const steed = riding?.on ?? nextSteed();
+    rideBtn.hidden = !steed || !!team?.riding;
+    if (steed) setButton(rideBtn, riding!.on ? (steed === "trex" ? "apearTrex" : "apear") : steed, riding!.on ? "Descer" : steed === "trex" ? "Montar o T-Rex" : "Montar o cavalo");
   }
-  const following = () => (team?.animal ? 1 : 0) + (flock?.list.length ?? 0);
+  const following = () => (team?.animal ? 1 : 0) + (flock?.list.length ?? 0) + (riding?.horse ? 1 : 0);
   function tame(b: Beast) {
     if (!team || !flock || !herds) return;
     const the = capital(theSpecies(b.a.id));
@@ -834,7 +856,8 @@ async function start() {
     if (puller) team.setAnimal(b.a, b.x, b.z, b.heading);
     else flock.add(b.a, b.x, b.z, b.heading);
     herdChanged();
-    say(`${the} vai seguir-te! ` + (!puller ? `Levas ${following()} de ${MAX_FOLLOWERS} animais.` : team.ready ? `Na carroça, ${pull.what}.` : "Faz uma carroça (em Fabricar, Viagem) para ser puxada."));
+    say(`${the} vai seguir-te! ` + (!puller ? `Levas ${following()} de ${MAX_FOLLOWERS} animais.` : team.ready ? `Na carroça, ${pull.what}.` : "Faz uma carroça (em Fabricar, Viagem) para ser puxada.")
+      + (riding && b.a.id === "cavalo" && skills.has("montar") ? " E podes montá-lo." : ""));
   }
   function herdChanged() { refreshCart(); findTarget(); animalsUI?.refresh(); saveSoon(); }
 
@@ -884,10 +907,12 @@ async function start() {
   }, { signal });
 
   // Os que se deixam na cerca com o botão de ação: todos, menos o que puxa a carroça
-  const toLeave = (): FollowerRow[] => followers().filter(f => !f.pulls);
+  const toLeave = (): FollowerRow[] => followers().filter(f => !f.pulls && !f.ridden);
+  const canRide = (id: SpeciesId) => !!riding && !riding.on && !team!.riding && skills.has("montar") && !!SPECIES[id].ride;
   const followers = (): FollowerRow[] => [
-    ...(team?.animal ? [{ id: team.animal.id, pulls: !!team.ready, canPull: false, ref: null }] : []),
-    ...(flock?.list ?? []).map(f => ({ id: f.a.id, pulls: false, canPull: !!team?.hasCart && !!SPECIES[f.a.id].pull, ref: f })),
+    ...(riding?.horse ? [{ id: riding.horse.id, pulls: false, ridden: true, canPull: false, canRide: false, ref: null }] : []),
+    ...(team?.animal ? [{ id: team.animal.id, pulls: !!team.ready, ridden: false, canPull: false, canRide: canRide(team.animal.id), ref: null }] : []),
+    ...(flock?.list ?? []).map(f => ({ id: f.a.id, pulls: false, ridden: false, canPull: !!team?.hasCart && !!SPECIES[f.a.id].pull, canRide: canRide(f.a.id), ref: f })),
   ];
   // tira um animal da fila (ref null: o que puxa a carroça) e diz onde ele está
   function detach(row: FollowerRow) {
@@ -898,6 +923,7 @@ async function start() {
     return f.away ? { a: f.a, x: pos.x, z: pos.z, heading } : f;
   }
   const busyRiding = (row: FollowerRow) => {
+    if (row.ridden) { say("Desce primeiro do cavalo."); return true; }
     if (!team?.riding || row.ref) return false;
     say("Desce primeiro da carroça.");
     return true;
@@ -912,9 +938,78 @@ async function start() {
     say(`${go.length > 1 ? `${go.length} animais ficaram` : `${capital(theSpecies(go[0].id))} ficou`} na cerca. Dá ${pens.rate(pen)} comida por minuto.`
       + (go.length < rows.length ? " Os outros já não cabem." : ""));
   }
+
+  // ---------- Montar ----------
+  // O que o botão propõe: o último em que se montou, se ainda cá estiver
+  function nextSteed(): SteedId | null {
+    if (!riding || !skills.has("montar")) return null;
+    const horse = followers().some(f => SPECIES[f.id].ride);
+    return riding.hasRex && (riding.last === "trex" || !horse) ? "trex" : horse ? "cavalo" : null;
+  }
+  function rideHorse(row?: FollowerRow) {
+    row ??= followers().find(f => f.canRide);
+    if (!row || !canStartRide()) return;
+    const pulled = !row.ref, { a, x, z, heading: h } = detach(row);
+    riding!.mountHorse(a, pulled);
+    if (Math.hypot(x - pos.x, z - pos.z) < 16 && teamFree(pos.x, pos.z, x, z)) { pos.set(x, groundY(x, z), z); heading = h; }
+    stopPlacing(); herdChanged();
+  }
+  function rideRex() {
+    if (!canStartRide()) return;
+    const at = riding!.mountRex(pos.x, pos.z, heading);
+    if (!at) { say("Não há espaço para o T-Rex aqui."); return; }
+    pos.set(at.x, groundY(at.x, at.z), at.z);
+    heading = at.heading;
+    stopPlacing(); herdChanged();
+  }
+  function rideRexFromPack(r: Mountable) {
+    if (!riding?.addRex(r.which, r.x, r.z, r.heading)) return;
+    landmarks.lendRex(r.which);
+    rideRex();
+    saveNow();
+    say("Montaste um T-Rex! Agora vai contigo para todo o lado.", true);
+  }
+  function canStartRide() {
+    if (!riding || riding.on || team!.riding || airborne) return false;
+    if (terrain.isLand(pos.x, pos.z)) return true;
+    say("Volta para terra para montares.");
+    return false;
+  }
+  function getOff() {
+    if (!riding?.on) return;
+    const { x, z, horse } = riding.dismount(pos.x, pos.z, heading);
+    if (horse) {
+      if (riding.pulled && !team!.animal) team!.setAnimal(horse, pos.x, pos.z, heading);
+      else flock!.add(horse, pos.x, pos.z, heading);
+    }
+    pos.set(x, groundY(x, z), z);
+    stopPlacing(); herdChanged();
+  }
+  function toggleRide() {
+    if (riding?.on) getOff();
+    else if (nextSteed() === "trex") rideRex();
+    else rideHorse();
+  }
+  rideBtn.addEventListener("click", toggleRide, { signal });
+  // ao viajar depressa ou a voar, os animais ficam para trás e aparecem onde se chegar
+  function leaveAnimals() {
+    getOff();
+    team?.leaveBehind(); flock?.leaveBehind(); riding?.leaveBehind();
+    refreshCart();
+  }
+
   const animalsUI = !team || !flock ? null : mountAnimalsUI(signal, {
     open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); stopPlacing(); select(null); offerPen(null); },
     followers, max: MAX_FOLLOWERS,
+    ride: rideHorse,
+    rex: () => (riding?.hasRex ? { ridden: riding.on === "trex", canRide: !riding.on && !team.riding } : null),
+    rideRex,
+    releaseRex: () => {
+      if (riding!.on === "trex") { say("Desce primeiro do T-Rex."); return; }
+      riding!.dropRex(); landmarks.lendRex(null);
+      herdChanged();
+      say("O T-Rex voltou para o bando.");
+    },
     pens: () => (pens?.list ?? []).map(pen => ({
       pen, place: whereIs(pen.x, pen.z).replace(/^Em /, "em ").replace(/^(\d)/, "a $1"), far: Math.hypot(terrain.gap(pos.x, pen.x), pen.z - pos.z),
       capacity: pens!.capacity(pen), rate: pens!.rate(pen), full: pens!.isFull(pen),
@@ -994,7 +1089,7 @@ async function start() {
   function fly(dest: Destination | null) {
     if (!hasPlane()) return;
     stopPlacing(); select(null);
-    if (!flight.active) { team?.leaveBehind(); flock?.leaveBehind(); refreshCart(); walkRadius = camera.radius; }
+    if (!flight.active) { leaveAnimals(); walkRadius = camera.radius; }
     if (dest) void terrain.planet.need(dest.x, dest.z, 500);
     flight.takeOff(pos, heading, dest);
     airborne = 1; fallV = 0;
@@ -1017,6 +1112,7 @@ async function start() {
   // quem recarregar a página a meio volta a encontrá-lo por usar.
   function askLaunch(v: boolean) {
     if (v && team?.riding) { say("Desce primeiro da carroça."); return; }
+    if (v && riding?.on) { say(`Desce primeiro d${riding.name}.`); return; }
     launchBar.hidden = !v;
     if (v) actionBtn.hidden = true;
   }
@@ -1145,6 +1241,14 @@ async function start() {
     if (team && saved.animal && SPECIES[saved.animal.especie]?.pull) team.restore(saved.animal.especie, saved.pos.x, saved.pos.z, saved.direcao || 0, saved.animal.naCarroca);
     if (flock) flock.restore((saved.seguem ?? []).filter(id => SPECIES[id]?.gives));
     if (pens) pens.restore(saved.cercas ?? []);
+    const was = saved.montada;
+    if (riding && was && isRex(was.trex) && riding.addRex(was.trex, saved.pos.x, saved.pos.z, saved.direcao || 0, true)) landmarks.lendRex(was.trex);
+    if (flock && was?.montado === "cavalo") {
+      const horse = animals.create("cavalo");
+      horse.setHarness(true);
+      if (riding) riding.mountHorse(horse, was.puxava);
+      else flock.add(horse, 0, 0, 0, true);
+    } else if (riding?.hasRex && was?.montado === "trex") riding.on = "trex";
     refreshCart(); animalsUI?.refresh();
     if (saved.foguetao && FEATURES.foguetao) rocket.put(saved.foguetao);
     await arrive(saved.pos.x, saved.pos.z);
@@ -1180,6 +1284,7 @@ async function start() {
     if (keys.has("d") || keys.has("arrowright")) ix += 1;
     const mag = Math.min(1, Math.hypot(ix, iy));
     const run = keys.has("shift") ? 2 : 1;
+    let went = 0;                 // a que velocidade se andou, em unidades por segundo
 
     // o relevo vai-se pedindo com avanço, na direção em que se anda
     needT -= dt;
@@ -1212,9 +1317,10 @@ async function start() {
       const dir = fwd.scale(iy).add(right.scale(ix)).normalize();
       let step = SPEED * run * mag * dt;
       const target = Math.atan2(dir.x, dir.z);
-      const pull = team?.riding ? team.pull : null;
+      const cart = !!team?.riding, steed = !!riding?.on;
+      const pull = cart ? team!.pull : steed ? { speed: riding!.speed, climbs: riding!.climbs } : null;
       if (pull) {
-        // a carroça vira aos poucos e só anda para a frente
+        // a carroça e os animais montados viram aos poucos e só andam para a frente
         heading = turn(heading, target, dt * 4);
         step = SPEED * pull.speed * (run > 1 ? 1.4 : 1) * mag * Math.max(0.05, Math.cos(target - heading)) * dt;
         dir.set(Math.sin(heading), 0, Math.cos(heading));
@@ -1224,7 +1330,7 @@ async function start() {
       const inMap = terrain.inMap(nx, nz);
       const walled = builds.blocks(pos.x, pos.z, nx, nz, 0.45) // as paredes não se atravessam
         || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz) || rocket.blocks(pos.x, pos.z, nx, nz);
-      const front = pull ? team!.front(nx, nz, heading) : null;
+      const front = cart ? team!.front(nx, nz, heading) : steed ? riding!.front(nx, nz, heading) : null;
       if (inMap && !terrain.ready(nx, nz)) {
         if (performance.now() - seaWarned > 4000) { seaWarned = performance.now(); say("Este bocado do mundo ainda está a chegar…"); }
       }
@@ -1232,16 +1338,17 @@ async function start() {
       else if (front && inMap && !(terrain.isLand(nx, nz) && terrain.isLand(front.x, front.z))) {
         if (performance.now() - seaWarned > 4000) {
           seaWarned = performance.now();
-          say("A carroça não anda na água. Se quiseres ir de jangada, desce primeiro.");
+          say(`${cart ? "A carroça" : capital(riding!.name)} não anda na água. Se quiseres ir de jangada, desce primeiro.`);
         }
       }
-      else if (front && !teamFree(pos.x, pos.z, front.x, front.z)) { /* o animal tem uma parede ou um marco à frente */ }
+      else if (front && !(cart ? teamFree(pos.x, pos.z, front.x, front.z) : riding!.fits(pos.x, pos.z, front.x, front.z))) { /* o animal tem uma parede ou um marco à frente */ }
       else if (inMap && (terrain.isLand(nx, nz) || canSail())) {
         // subir custa: abranda em encostas
         const rise = terrain.heightAt(nx, nz) - terrain.heightAt(pos.x, pos.z);
         const slow = rise > 0 && !pull?.climbs ? 1 / (1 + (rise / step) * 1.2) : 1;
         pos.x += dir.x * step * slow; pos.z += dir.z * step * slow;
         distance += step * slow;
+        went = step * slow / dt;
         walkT += dt * 12 * mag * run;
       } else if (performance.now() - seaWarned > 4000) {
         seaWarned = performance.now();
@@ -1252,7 +1359,7 @@ async function start() {
 
     // passou a borda do mapa: aparece do outro lado, com tudo à volta igual
     const lap = terrain.lap(pos.x);
-    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); settle(); }
+    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); riding?.shift(lap); settle(); }
 
     const onSea = !terrain.isLand(pos.x, pos.z);
     const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
@@ -1268,8 +1375,11 @@ async function start() {
     }
 
     const moving = mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0;
-    const seat = team?.update(pos.x, pos.z, heading, moving, !onSea && !airborne, dt, performance.now() / 1000);
+    const cartSeat = team?.update(pos.x, pos.z, heading, moving, !onSea && !airborne, dt, performance.now() / 1000);
     flock?.update(pos.x, pos.z, team!.tail, !onSea && !airborne, dt, performance.now() / 1000);
+    const behind = team ? team.tail + flock!.list.length * 2.2 + 2.5 : 0;
+    const rideSeat = riding?.update(pos.x, pos.z, heading, went, behind, !onSea && !airborne, dt, performance.now() / 1000);
+    const seat = cartSeat ?? rideSeat;
     // com a página escondida o jogo para, e as cercas também
     pens?.update(pos.x, pos.z, dt, Math.min(1, (performance.now() - penT) / 1000), performance.now() / 1000);
     penT = performance.now();
@@ -1279,7 +1389,7 @@ async function start() {
     else if (seat) player.root.position.copyFrom(seat.at);
     else player.root.position.set(pos.x, pos.y, pos.z);
     player.root.rotation.set(seat ? seat.pitch : 0, heading, pilot?.bank ?? 0);
-    player.animate(walkT, moving, performance.now() / 1000, !!seat || !!pilot);
+    player.animate(walkT, moving, performance.now() / 1000, seat && riding?.on ? riding.seat : seat || pilot ? "banco" : null);
     player.shadow.setEnabled(!seat && !pilot);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
     ground3d.update(pos, false, flight.active ? 3 : 1);
@@ -1299,7 +1409,7 @@ async function start() {
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
     // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
     const reveal = dragon.waking ? dragon.center : landmarks.showing;
-    const look = reveal ?? pos.add(new B.Vector3(0, 1, 0));
+    const look = reveal ?? pos.add(new B.Vector3(0, riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
     clearView(dt);
@@ -1348,7 +1458,7 @@ async function start() {
   // Fecha o painel e mostra o boneco de perto, virado para a câmara
   const showOff = () => {
     showOptions(false);
-    if (flight.active || team?.riding) return;
+    if (flight.active || team?.riding || riding?.on) return;
     heading = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
     const far = camera.radius, near = Math.min(far, 11);
     camera.radius = near;
@@ -1382,6 +1492,7 @@ async function start() {
     player.root.scaling.setAll(size);
     player.shadow.scaling.setAll(size);
     team?.setHip(1.07 * size);
+    riding?.setHip(1.07 * size);
     flight.size = size;
     saveName(pick, name);
     saveNow();
@@ -1414,7 +1525,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "foguetao", "partida", "desafios", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "montar", "foguetao", "partida", "desafios", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

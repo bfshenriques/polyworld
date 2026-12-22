@@ -9,6 +9,9 @@ const PAW = '<g fill="#8a5a34"><ellipse cx="5" cy="11" rx="2" ry="2.7"/><ellipse
 const CART = '<path d="M2 11h14v5H2z" fill="#a8743f"/><path d="M16 14h6" stroke="#6f4526" stroke-width="2" stroke-linecap="round"/><circle cx="8" cy="18" r="3.6" fill="#d9a86c" stroke="#6f4526" stroke-width="1.8"/>';
 const PLANE = '<path d="M12 2c1.4 0 2 1.6 2 3.5V9l8 4.5V16l-8-2v4l2.5 2v1.5L12 20.5 7.5 21.5V20l2.5-2v-4l-8 2v-2.5L10 9V5.5C10 3.6 10.6 2 12 2z" fill="#d9573b"/>';
 
+const HORSE = '<path d="M5 21c0-7 1-11.500 5-14.500L9.500 2.500 13 5c4 .6 6 3.500 8 7.500l-2.500 2.700c-2-.4-3.500-1.200-5-1.200 1.500 2.500 1.500 4.500 1 7z" fill="#a8622f"/><path d="M10 6.500C6 9.500 4 14 4 21H2.500C2.300 13 4.500 7.500 9.700 4z" fill="#3a241a"/><circle cx="14.200" cy="9" r="1.100" fill="#1a1412"/>';
+const REX = '<path d="M2 21c0-8 2-15 9-16.500 4-.8 8 .3 11 3v4.500l-9 1.200 7.500 2-1 2.800-8.500-.8c-1.500 1-2 2.300-2 3.800z" fill="#6f7a45"/><path d="M14 13.200l1 2 1-2.200 1 2 1-2.300 1 2 1-2.300" fill="#fff8e6"/><circle cx="12.500" cy="8" r="1.500" fill="#ffcf3a"/><circle cx="12.800" cy="8" r=".7" fill="#1a1412"/>';
+
 export const ICONS = {
   olho: svg(line("M2 12c2.5-4.5 6-6.5 10-6.5s7.5 2 10 6.5c-2.5 4.5-6 6.5-10 6.5S4.5 16.5 2 12z", "currentColor", 2.2) + '<circle cx="12" cy="12" r="3.2" fill="currentColor"/>'),
   olhoFechado: svg(line("M2 12c2.5-4.5 6-6.5 10-6.5s7.5 2 10 6.5c-2.5 4.5-6 6.5-10 6.5S4.5 16.5 2 12z", "currentColor", 2.2) + '<circle cx="12" cy="12" r="3.2" fill="currentColor"/>' + line("M4 20.5 20 3.5", "#fffcf4", 6) + line("M4 20.5 20 3.5", "currentColor", 2.4)),
@@ -22,6 +25,10 @@ export const ICONS = {
   bandeira: svg(line("M5.5 3v18.5", "#8a5a34", 2.4) + '<path d="M6.5 3.5 20 8 6.5 13z" fill="#7a4bb0"/>'),
   subir: svg(CART + line("M9 8.5v-6M6.3 5 9 2.3 11.7 5", "#2f6b2a", 2.2)),
   descer: svg(CART + line("M9 2v6M6.3 5.5 9 8.2l2.7-2.7", "#a1321f", 2.2)),
+  cavalo: svg(HORSE),
+  trex: svg(REX),
+  apear: svg(`<g transform="scale(.8)">${HORSE}</g>` + line("M19 9v11M15.5 17l3.5 3.5 3.5-3.5", "#a1321f", 2.4)),
+  apearTrex: svg(`<g transform="scale(.8)">${REX}</g>` + line("M19 11v9M15.5 17l3.5 3.5 3.5-3.5", "#a1321f", 2.4)),
   foguetao: svg('<path d="M8 13 4.5 17v3.5L9 18zM16 13l3.5 4v3.5L15 18z" fill="#d9573b"/><path d="M12 1.5c3.5 3 4.5 6.5 4.5 10 0 3-1 5.5-1.5 7H9c-.5-1.5-1.5-4-1.5-7 0-3.5 1-7 4.5-10z" fill="#c9d3dc"/><circle cx="12" cy="10" r="2.3" fill="#2b8fb3"/><path d="M10 19.5h4L12 23z" fill="#ffb02e"/>'),
   foto: svg('<path d="M8.5 4h7l1.5 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3z" fill="#4b475c"/><circle cx="12" cy="13" r="4.4" fill="#fffcf4"/><circle cx="12" cy="13" r="2.6" fill="#2b8fb3"/>'),
   barba: svg('<circle cx="12" cy="10" r="8" fill="#e6ad84"/><path d="M4 10.5c1.5 1.5 3 2 4.5 1.5 1.5-1 5.5-1 7 0 1.5.5 3 0 4.5-1.5 0 6-3 11.5-8 11.500S4 16.5 4 10.500z" fill="#5a3a24"/><path d="M9.5 14.500h5" stroke="#e6ad84" stroke-width="1.6" stroke-linecap="round"/><circle cx="9" cy="8" r="1.2" fill="#2a1a14"/><circle cx="15" cy="8" r="1.2" fill="#2a1a14"/>'),

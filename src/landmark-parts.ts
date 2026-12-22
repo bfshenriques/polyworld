@@ -3,11 +3,14 @@ import * as B from "@babylonjs/core";
 import { box, paint } from "./characters";
 
 export type Ground = (x: number, z: number) => number;
+export interface Mountable { which: number; x: number; z: number; heading: number }
 // O que cada construtor devolve. As coordenadas são a partir do centro do marco.
 export interface Model {
   look: number;                                  // altura para onde a câmara olha quando se descobre
   star?(): { x: number; z: number };             // para onde olha, se o mais importante não estiver no centro
   solid(x: number, z: number): boolean;          // aqui não se passa
+  // os T-Rex: o mais próximo que se pode montar, e o que está emprestado ao jogador (null: nenhum)
+  pack?: { nearest(x: number, z: number, reach: number): Mountable | null; lend(which: number | null): void };
   // "since" são os segundos desde a descoberta (Infinity se já vem de um jogo gravado, -1 se falta descobrir)
   animate?(time: number, dt: number, px: number, pz: number, since: number): void;
 }
