@@ -1,4 +1,4 @@
-// Protótipo: relevo real de Portugal em low poly e um boneco que anda por cima.
+// Protótipo: relevo real da Europa em low poly e um boneco que anda por cima.
 // Mundo: 1 unidade = 1 km na horizontal; a altura é exagerada (EXAG, em terrain.ts) para se ver o relevo.
 import * as B from "@babylonjs/core";
 import { buildVegetation, CHUNK } from "./vegetation";
@@ -7,88 +7,13 @@ import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
 import { Terrain, World, SEABED, type TerrainFile } from "./terrain";
+import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
+import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const SPEED = 9;           // km por segundo de jogo
 const PLAYER_SCALE = 0.7;  // o boneco é um gigante simpático, para se ver no mapa
-
-// ---------- Terreno ----------
-// Cores por altitude (metros): areia, prados, floresta, mato, rocha, neve
-const BANDS: [number, B.Color3][] = [
-  [-1, B.Color3.FromHexString("#2f7f8c")],
-  [45, B.Color3.FromHexString("#e9d59b")],
-  [260, B.Color3.FromHexString("#9cc55f")],
-  [700, B.Color3.FromHexString("#6fa54f")],
-  [1100, B.Color3.FromHexString("#8d8a55")],
-  [1550, B.Color3.FromHexString("#9c9086")],
-  [99999, B.Color3.FromHexString("#f4f3ee")],
-];
-// Na ilha: pasto muito verde e, no alto do vulcão, lava antiga escura em vez de neve
-const ISLAND_BANDS: [number, B.Color3][] = [
-  BANDS[0],
-  [40, B.Color3.FromHexString("#6b6262")],
-  [420, B.Color3.FromHexString("#7fc04f")],
-  [850, B.Color3.FromHexString("#5f9f48")],
-  [1250, B.Color3.FromHexString("#77754f")],
-  [1750, B.Color3.FromHexString("#66595a")],
-  [99999, B.Color3.FromHexString("#4b4148")],
-];
-const ROCK = B.Color3.FromHexString("#9a8e80");
-const ROCK_DARK = B.Color3.FromHexString("#7d7268");
-function colorFor(meters: number, jitter: number, bands = BANDS) {
-  const band = bands.find(([max]) => meters <= max) ?? bands[bands.length - 1];
-  return band[1].scale(0.93 + jitter * 0.14);
-}
-
-// Malha low poly: cada triângulo tem os seus vértices e uma só cor (facetas nítidas)
-function buildTerrainMesh(t: Terrain, scene: B.Scene) {
-  const tris = (t.w - 1) * (t.h - 1) * 2;
-  const pos = new Float32Array(tris * 9);
-  const col = new Float32Array(tris * 12);
-  let p = 0, k = 0, n = 0;
-  const vert = (c: number, r: number) => {
-    pos[p++] = t.x(c); pos[p++] = t.y(t.m(c, r)); pos[p++] = t.z(r);
-  };
-  const face = (pts: [number, number][]) => {
-    for (const [c, r] of pts) vert(c, r);
-    const ms = pts.map(([c, r]) => t.m(c, r));
-    const sea = ms.every(v => v < 0);
-    const avg = sea ? -1 : Math.max(...ms.filter(v => v >= 0)) * 0.6 + (ms.reduce((a, b) => a + Math.max(b, 0), 0) / 3) * 0.4;
-    const jitter = (Math.sin(n++ * 12.9898) * 43758.5453) % 1;
-    // inclinação da faceta: encostas íngremes ficam em rocha, como nas serras a sério
-    const a = p - 9;
-    const ux = pos[a + 3] - pos[a], uy = pos[a + 4] - pos[a + 1], uz = pos[a + 5] - pos[a + 2];
-    const vx = pos[a + 6] - pos[a], vy = pos[a + 7] - pos[a + 1], vz = pos[a + 8] - pos[a + 2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    const flatness = Math.abs(ny) / (Math.hypot(nx, ny, nz) || 1);
-    let cc = colorFor(avg, Math.abs(jitter), t.flora === "ilha" ? ISLAND_BANDS : BANDS);
-    if (!sea && t.flora !== "ilha" && avg > 220 && avg < 1550 && flatness < 0.9) {
-      cc = (flatness < 0.78 ? ROCK_DARK : ROCK).scale(0.94 + Math.abs(jitter) * 0.12);
-    }
-    for (let i = 0; i < 3; i++) { col[k++] = cc.r; col[k++] = cc.g; col[k++] = cc.b; col[k++] = 1; }
-  };
-  for (let r = 0; r < t.h - 1; r++) {
-    for (let c = 0; c < t.w - 1; c++) {
-      // mesma divisão que Terrain.heightAt
-      face([[c, r], [c + 1, r], [c, r + 1]]);
-      face([[c + 1, r + 1], [c, r + 1], [c + 1, r]]);
-    }
-  }
-  const idx = new Uint32Array(tris * 3).map((_, i) => i);
-  const normals = new Float32Array(pos.length);
-  B.VertexData.ComputeNormals(pos, idx, normals);
-  const vd = new B.VertexData();
-  vd.positions = pos; vd.indices = idx; vd.normals = normals; vd.colors = col;
-  const mesh = new B.Mesh("terreno", scene);
-  vd.applyToMesh(mesh);
-  const mat = new B.StandardMaterial("terrenoMat", scene);
-  mat.specularColor = B.Color3.Black();
-  mesh.material = mat;
-  mesh.isPickable = false;
-  mesh.freezeWorldMatrix();
-  return mesh;
-}
 
 // ---------- Lugares para o "perto de" ----------
 const PLACES: [string, number, number][] = [
@@ -121,13 +46,15 @@ function nearest(lat: number, lon: number) {
   }
   return best;
 }
-function describe(lat: number, lon: number) {
+const ALL_PLACES = [...PLACES, ...EUROPE_PLACES];
+function describe(lat: number, lon: number, atSea = false) {
   let best = PLACES[0], bd = Infinity;
-  for (const p of PLACES) {
+  for (const p of ALL_PLACES) {
     const dy = (p[1] - lat) * 111.32, dx = (p[2] - lon) * 111.32 * Math.cos(lat * Math.PI / 180);
     const d = Math.hypot(dx, dy);
     if (d < bd) { bd = d; best = p; }
   }
+  if (atSea && bd > 60) return seaName(lat, lon);
   if (bd < 4) return `Em ${best[0]}`;
   const ang = Math.atan2((lon - best[2]) * Math.cos(lat * Math.PI / 180), lat - best[1]) * 180 / Math.PI;
   const dirs = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
@@ -174,8 +101,9 @@ function saveName(i: number, v: string) { try { localStorage.setItem("terra.nome
 async function start() {
   const status = $("estado");
   document.body.classList.add("a-escolher");
-  const mapFile = (name: string) => fetch(name).then(r => r.json() as Promise<TerrainFile>);
-  const terrainFiles = Promise.all([mapFile("terrain.json"), mapFile("acores.json")]);
+  const mapFile = (name: string) => fetch(name).then(r => r.json());
+  const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile]> =
+    Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json")]);
 
   const canvas = $<HTMLCanvasElement>("mundo");
   const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
@@ -188,9 +116,9 @@ async function start() {
     input.value = n;
     input.addEventListener("input", () => saveName(i, input.value.trim() || CHARACTERS[i].defaultName));
   });
-  const terrainP = terrainFiles.then(([main, azores]) => {
+  const terrainP = terrainFiles.then(([main, azores, europe]) => {
     const mainland = new Terrain(main);
-    return new World(mainland, [new Terrain(azores, AZORES.place(mainland))]);
+    return new World(mainland, [new Terrain(azores, AZORES.place(mainland))], new Europe(europe, mainland));
   });
 
   // Cada volta do ciclo é um jogo novo: escolher personagem, jogar até "Recomeçar"
@@ -206,7 +134,7 @@ async function start() {
   // Há um jogo guardado neste browser? Então retoma-se sem passar pela escolha.
   const terrain = await terrainP;
   const azores = terrain.islands[0];
-  // só conta o continente: acrescentar ilhas não estraga os jogos já gravados
+  // só conta a grelha de Portugal: acrescentar ilhas ou a Europa não estraga os jogos já gravados
   const mapId = `${terrain.main.w}x${terrain.main.h}`;
   let saved = await loadPlayer(mapId);
   if (saved && CHARACTERS[saved.personagem]?.id !== saved.personagemId) saved = null;
@@ -234,11 +162,10 @@ async function start() {
   sun.intensity = 0.95;
   sun.diffuse = B.Color3.FromHexString("#fff1d6");
 
-  for (const t of terrain.all) buildTerrainMesh(t, scene);
-  status.textContent = "A plantar árvores…";
-  await new Promise(r => setTimeout(r, 0));
-  const veg = buildVegetation(terrain.all, scene);
-  console.log("árvores e rochas:", veg.total);
+  const ground3d = buildGround(terrain.all, scene);
+  const veg = buildVegetation(terrain.all, scene, key => chunks.get(key)?.removidos ?? []);
+  // ao cair ou mudar de sítio, tudo o que está à volta é feito logo
+  const settle = () => { ground3d.update(pos, true); veg.update(pos, true); };
 
   const water = B.MeshBuilder.CreateGround("mar", { width: 3000, height: 3000 }, scene);
   const wm = new B.StandardMaterial("marMat", scene);
@@ -251,7 +178,7 @@ async function start() {
   // fundo do mar, para a água ter a mesma cor fora das zonas com relevo
   const seabed = B.MeshBuilder.CreateGround("fundo", { width: 3000, height: 3000 }, scene);
   const bm = new B.StandardMaterial("fundoMat", scene);
-  bm.diffuseColor = BANDS[0][1];
+  bm.diffuseColor = SEA_FLOOR;
   bm.specularColor = B.Color3.Black();
   seabed.material = bm;
   seabed.position.y = SEABED - 0.25;
@@ -329,7 +256,7 @@ async function start() {
   const whereIs = (x: number, z: number) => {
     const ll = terrain.latLon(x, z);
     if (terrain.patchAt(x, z) === azores) return describeAzores(ll!.lat, ll!.lon);
-    return ll ? describe(ll.lat, ll.lon) : "Oceano Atlântico";
+    return ll ? describe(ll.lat, ll.lon, !terrain.isLand(x, z)) : "Oceano Atlântico";
   };
 
   const drop = () => {
@@ -342,7 +269,7 @@ async function start() {
       pos.set(p.x, terrain.heightAt(p.x, p.z) + 14, p.z);
       fallV = 0; airborne = 1; distance = 0;
       camera.target.copyFrom(pos);
-      veg.update(pos, true);
+      settle();
       say(`Caíste: ${describe(lat, lon)}`);
       return;
     }
@@ -388,7 +315,7 @@ async function start() {
     if (!fire) return;
     pos.set(fire.x + 1.5, terrain.heightAt(fire.x + 1.5, fire.z) + 6, fire.z);
     fallV = 0; airborne = 1;
-    camera.target.copyFrom(pos); veg.update(pos, true);
+    camera.target.copyFrom(pos); settle();
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
@@ -397,7 +324,7 @@ async function start() {
   const actionBtn = $<HTMLButtonElement>("acao");
   const touch = matchMedia("(pointer:coarse)").matches;
   const LABEL: Record<string, string> = {
-    pinheiro: "Cortar pinheiro", carvalho: "Cortar carvalho", sobreiro: "Cortar sobreiro",
+    pinheiro: "Cortar pinheiro", carvalho: "Cortar carvalho", sobreiro: "Cortar sobreiro", abeto: "Cortar abeto", betula: "Cortar bétula",
     rocha: "Partir rocha", arbusto: "Apanhar bagas", nascente: "Encher água",
   };
   const findTarget = () => {
@@ -660,7 +587,7 @@ async function start() {
   const [lairLat, lairLon, findAt] = HIDEOUTS[dragonSpot];
   const lair = azores.fromLatLon(lairLat, lairLon);
   const dragon = buildDragon(scene, lair.x, lair.z, groundY, !!saved?.dragao?.encontrado);
-  for (const it of veg.inside(lair.x - 4, lair.z - 4, lair.x + 4, lair.z + 4)) veg.remove(it);
+  veg.clear(lair.x - 4, lair.z - 4, lair.x + 4, lair.z + 4);
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
   const updateQuest = () => {
@@ -699,7 +626,6 @@ async function start() {
     inv.load(saved.inventario);
     for (const c of await loadWorld()) {
       chunks.set(c.chunk, c);
-      veg.applyRemoved(c.chunk, c.removidos ?? []);
       for (const p of c.construcoes ?? []) builds.add(p);
     }
     if (saved.fogueira) placeFire(saved.fogueira.x, saved.fogueira.z);
@@ -708,7 +634,7 @@ async function start() {
     distance = saved.percorrido || 0;
     fallV = 0; airborne = 0;
     camera.target.copyFrom(pos);
-    veg.update(pos, true);
+    settle();
     say(`Bem-vindo de volta, ${name}! ${whereIs(pos.x, pos.z)}.`);
   } else {
     drop();
@@ -747,7 +673,7 @@ async function start() {
         walkT += dt * 12 * mag * run;
       } else if (performance.now() - seaWarned > 4000) {
         seaWarned = performance.now();
-        say(inMap ? "Mar à vista. Faz uma jangada (12 madeira) para ires até aos Açores." : "Chegaste ao fim do mapa, por agora.");
+        say(inMap ? "Mar à vista. Faz uma jangada (12 madeira) para ires aos Açores e a outras terras." : "Chegaste ao fim do mapa, por agora.");
       }
       const target = Math.atan2(dir.x, dir.z);
       let d = target - heading;
@@ -770,7 +696,11 @@ async function start() {
     player.root.rotation.y = heading;
     player.animate(walkT, mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0, performance.now() / 1000);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
+    ground3d.update(pos);
     veg.update(pos);
+    // o mar acompanha o jogador, para nunca acabar
+    water.position.x = seabed.position.x = pos.x;
+    water.position.z = seabed.position.z = pos.z;
     updateQuest();
     crater.animate(performance.now() / 1000);
     dragon.animate(performance.now() / 1000, dt, pos.x, pos.z);
@@ -795,7 +725,7 @@ async function start() {
       hudT = 0.25;
       hudPlace.textContent = whereIs(pos.x, pos.z);
       const ll = terrain.latLon(pos.x, pos.z);
-      hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° N  ${Math.abs(ll.lon).toFixed(2)}° O` : "Mar alto";
+      hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° N  ${Math.abs(ll.lon).toFixed(2)}° ${ll.lon < 0 ? "O" : "E"}` : "Mar alto";
       const m = terrain.metersAt(pos.x, pos.z);
       hudAlt.textContent = `${Math.max(0, Math.round(m / 10) * 10)} m`;
       hudDist.textContent = `${distance.toFixed(0)} km`;
