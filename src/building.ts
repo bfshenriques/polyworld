@@ -2,7 +2,7 @@
 // Cada parede fica numa aresta da grelha (entre dois cantos) e num nível (0 no chão, 1 por cima, ...).
 // Tudo o que se constrói é uma lista de peças simples, fácil de gravar e de voltar a montar.
 import * as B from "@babylonjs/core";
-import type { Res } from "./crafting";
+import type { Res, Theme } from "./crafting";
 
 export const S = 2.2;      // lado de uma célula da grelha (= largura de uma parede)
 export const H = 2.0;      // altura de um nível (um pouco mais alto do que o boneco)
@@ -24,7 +24,7 @@ export const pieceKey = (p: Piece) => p.t === "telhado" ? `t,${p.i},${p.j},${p.l
 type Seg = [number, number, number, number, number, PieceType]; // ax, az, bx, bz, nível, tipo
 interface Template { segs: Seg[]; roofs?: [number, number, number, number, number][]; pivot: [number, number] }
 export interface Blueprint {
-  id: string; name: string; what: string;
+  id: string; theme: Theme; name: string; what: string;
   cost: Partial<Record<Res, number>>;
   tpl: Template;
 }
@@ -40,19 +40,19 @@ const ring = (x0: number, z0: number, x1: number, z1: number, l: number, door?: 
 
 export const BLUEPRINTS: Blueprint[] = [
   {
-    id: "parede", name: "Parede de madeira",
+    id: "parede", theme: "casas", name: "Parede de madeira",
     what: "Põe uma parede. Depois toca nela para acrescentar outras com as setas.",
     cost: { madeira: 2 },
     tpl: { segs: [[0, 2, 1, 2, 0, "parede"]], pivot: [0, 2] },
   },
   {
-    id: "casa-pequena", name: "Casa pequena",
+    id: "casa-pequena", theme: "casas", name: "Casa pequena",
     what: "Uma divisão com porta e telhado, já pronta.",
     cost: { madeira: 24 },
     tpl: { segs: ring(-1, 1, 1, 3, 0, [0, 1, 1, 1]), roofs: [[-1, 1, 1, 3, 1]], pivot: [0, 2] },
   },
   {
-    id: "casa-grande", name: "Casa grande",
+    id: "casa-grande", theme: "casas", name: "Casa grande",
     what: "Dois andares de altura, com porta e telhado.",
     cost: { madeira: 60, pedra: 8 },
     tpl: { segs: [...ring(-1, 1, 2, 4, 0, [0, 1, 1, 1]), ...ring(-1, 1, 2, 4, 1)], roofs: [[-1, 1, 2, 4, 2]], pivot: [0, 2] },
