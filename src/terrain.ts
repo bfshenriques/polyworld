@@ -1,7 +1,8 @@
 // Relevo: Portugal, as ilhas e o resto da Europa são grelhas independentes, cada uma no seu sítio do mundo.
 // Para acrescentar uma ilha basta outra grelha: o continente e os jogos gravados não mudam.
 
-export const EXAG = 6;            // exagero vertical
+export const EXAG = 12;           // exagero vertical (grava-se com o jogo: se mudar, as casas voltam a assentar no chão)
+const ISLAND_TOP = 2.2;           // km: a esta altitude as ilhas têm a mesma altura que o resto do mundo
 export const SEABED = -0.35;      // altura do fundo do mar
 
 export interface TerrainFile {
@@ -40,7 +41,12 @@ export class Terrain {
   m(c: number, r: number) { return this.meters[r * this.w + c]; }
   // a célula é desta grelha? (a Europa deixa o sítio de Portugal para a grelha dele)
   hasCell(_c: number, _r: number) { return true; }
-  y(meters: number) { return meters < 0 ? SEABED : (meters / 1000) * EXAG + 0.04; }
+  // Nas ilhas as encostas do meio sobem mais do que o cume, para o vulcão ser um cone e não uma torre
+  y(meters: number) {
+    if (meters < 0) return SEABED;
+    const km = this.flora === "ilha" ? ISLAND_TOP * (meters / 1000 / ISLAND_TOP) ** 0.72 : meters / 1000;
+    return km * EXAG + 0.04;
+  }
 
   // posição do mundo -> índices fracionários da grelha
   toGrid(x: number, z: number) {

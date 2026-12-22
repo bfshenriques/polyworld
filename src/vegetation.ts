@@ -71,6 +71,10 @@ function extras(meters: number, rand: () => number): Kind[] {
 }
 
 // ---------- Modelos ----------
+// quanto se aumenta cada árvore em relação ao modelo: largura e altura
+const TREE_SIZE: [Kind, number, number][] = [
+  ["pinheiro", 1.7, 2.1], ["carvalho", 1.7, 2.3], ["sobreiro", 1.4, 2.7], ["abeto", 1.7, 2.3], ["betula", 1.7, 2.1],
+];
 function part(mesh: B.Mesh, hex: string, y: number, sy = 1) {
   mesh.position.y = y; mesh.scaling.y = sy;
   mesh.bakeCurrentTransformIntoVertices();
@@ -128,6 +132,11 @@ function buildModels(scene: B.Scene) {
       }),
     ], true)!,
   };
+  // As árvores ficam, em média, com o dobro da altura do boneco; alargam menos do que crescem, para se ver por entre elas
+  for (const [k, wide, tall] of TREE_SIZE) {
+    models[k].scaling.set(wide, tall, wide);
+    models[k].bakeCurrentTransformIntoVertices();
+  }
   const mat = new B.StandardMaterial("vegMat", scene);
   mat.specularColor = B.Color3.Black();
   for (const k of KINDS) {
@@ -137,14 +146,48 @@ function buildModels(scene: B.Scene) {
   return models;
 }
 
+// Abre um buraco às pintinhas nas copas que ficam entre a câmara e o boneco, para nunca o perder de vista
+class SeeThrough extends B.MaterialPluginBase {
+  constructor(material: B.Material, private readonly eye: () => B.Vector3, private readonly target: B.Vector3) {
+    super(material, "verPorEntreAsArvores", 200);
+    this._enable(true);
+  }
+  getClassName() { return "SeeThrough"; }
+  getUniforms() {
+    return {
+      ubo: [{ name: "vejoDe", size: 3, type: "vec3" }, { name: "vejoAte", size: 3, type: "vec3" }],
+      fragment: "uniform vec3 vejoDe;\nuniform vec3 vejoAte;",
+    };
+  }
+  bindForSubMesh(ubo: B.UniformBuffer) {
+    ubo.updateVector3("vejoDe", this.eye());
+    ubo.updateVector3("vejoAte", this.target);
+  }
+  getCustomCode(type: string) {
+    if (type !== "fragment") return null;
+    return { CUSTOM_FRAGMENT_MAIN_BEGIN: `
+      vec3 linha = vejoAte - vejoDe;
+      float onde = dot(vPositionW - vejoDe, linha) / dot(linha, linha);
+      if (onde < 0.96) {
+        float perto = distance(vPositionW, vejoDe + linha * max(onde, 0.0)) / 2.0;
+        float pinta = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+        if (pinta > smoothstep(0.55, 1.0, perto)) discard;
+      }
+    ` };
+  }
+}
+
 // ---------- Espalhar pelo mapa ----------
 // "removedFor" diz o que já foi apanhado num bloco, segundo o jogo gravado
-export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: (key: string) => number[]) {
+// "focus" é o ponto para onde a câmara olha: as árvores à frente dele ficam transparentes
+export function buildVegetation(grounds: Terrain[], scene: B.Scene, focus: B.Vector3, removedFor: (key: string) => number[]) {
   const models = buildModels(scene);
+  new SeeThrough(models.pinheiro.material!, () => scene.activeCamera!.globalPosition, focus);
   for (const k of KINDS) models[k].setEnabled(false); // os modelos só servem de molde
   const live = new Map<string, Chunk>();
-  const cleared: [number, number, number, number][] = [];
+  const cleared: [number, number, number, number, boolean][] = [];
   const mat = new B.Matrix(), q = new B.Quaternion(), s = new B.Vector3(), p = new B.Vector3();
+  const up = new B.Vector3(), tilt = new B.Quaternion();
 
   const generate = (t: Terrain, c0: number, r0: number, x: number, z: number): Chunk => {
     const lists = Object.fromEntries(KINDS.map(k => [k, [] as number[]])) as Record<Kind, number[]>;
@@ -155,7 +198,13 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
       const size = kind === "rocha" ? 0.7 + rand() * 1.6 : kind === "nascente" ? 1 : 0.6 + rand() * 0.5;
       s.set(size, kind === "nascente" ? 1 : size * (0.85 + rand() * 0.35), size);
       B.Quaternion.RotationYawPitchRollToRef(rand() * Math.PI * 2, 0, 0, q);
-      p.set(x, t.heightAt(x, z) - (kind === "nascente" ? 0.02 : 0.05), z);
+      if (kind === "nascente") {
+        // a água acompanha a encosta, para não ficar metade enterrada
+        up.set(t.heightAt(x - 0.7, z) - t.heightAt(x + 0.7, z), 1.4, t.heightAt(x, z - 0.7) - t.heightAt(x, z + 0.7)).normalize();
+        B.Quaternion.FromUnitVectorsToRef(B.Vector3.UpReadOnly, up, tilt);
+        tilt.multiplyToRef(q, q);
+      }
+      p.set(x, t.heightAt(x, z) - (kind === "nascente" ? 0.02 : 0.15), z);
       B.Matrix.ComposeToRef(s, q, p, mat);
       found.push({ kind, x, z, mountain: kind === "rocha" && meters > 600, idx: lists[kind].length / 16 });
       lists[kind].push(...mat.asArray());
@@ -205,7 +254,7 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
       hp: f.kind === "rocha" ? 3 : 3, alive: true, chunk: key, n,
     }));
     for (const n of removedFor(key)) if (items[n]) remove(items[n]);
-    for (const [ax, az, bx, bz] of cleared) for (const it of items) if (it.x >= ax && it.x <= bx && it.z >= az && it.z <= bz) remove(it);
+    for (const [ax, az, bx, bz, water] of cleared) for (const it of items) if ((water || it.kind !== "nascente") && it.x >= ax && it.x <= bx && it.z >= az && it.z <= bz) remove(it);
     return { x, z, slots, items, on: false };
   };
   // Tira uma coisa do mapa (encolhe a instância para tamanho zero)
@@ -284,7 +333,8 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
   // Para gravar: o que já foi apanhado num bloco
   const removedIn = (key: string) => live.get(key)?.items.filter(it => !it.alive).map(it => it.n) ?? removedFor(key);
   // Um sítio onde não pode haver nada (o esconderijo do dragão). Chama-se antes de gerar os blocos.
-  const clear = (x0: number, z0: number, x1: number, z1: number) => { cleared.push([x0, z0, x1, z1]); };
+  // "water" a false deixa ficar as nascentes.
+  const clear = (x0: number, z0: number, x1: number, z1: number, water = true) => { cleared.push([x0, z0, x1, z1, water]); };
 
   // Tudo o que ainda está de pé dentro de um retângulo (para limpar o terreno antes de construir)
   const inside = (x0: number, z0: number, x1: number, z1: number): Item[] => {

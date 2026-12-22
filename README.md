@@ -92,6 +92,13 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - "Recomeçar o jogo" está nas Opções (roda dentada no cartão do canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.
 - O progresso fica só neste browser e neste dispositivo.
 
+## Alturas
+
+- **Relevo:** `EXAG`, em `src/terrain.ts`, diz quanto as montanhas são exageradas (12 vezes). Nas ilhas as encostas do meio sobem mais do que o cume, para o Pico ser um cone.
+- **Árvores:** em média têm o dobro da altura do boneco. Cada tipo afina-se em `TREE_SIZE`, em `src/vegetation.ts` (largura e altura).
+- **Ver o boneco:** a câmara sobe sozinha quando há um monte à frente, e as árvores entre ela e o boneco ficam transparentes.
+- **Casas:** assentam à altura do chão à porta e o alicerce desce até ao terreno. Cada bloco gravado diz com que `EXAG` as obras foram assentes (campo `relevo`). Se o `EXAG` mudar, voltam a assentar sozinhas ao abrir o jogo.
+
 ## A Europa
 
 - Vai da Islândia à Geórgia e do Norte de África ao Cabo Norte, na mesma escala de Portugal (1 unidade = 1 km). De Lisboa a Paris são menos de 3 minutos a direito, até Moscovo uns 8.

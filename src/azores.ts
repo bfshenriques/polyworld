@@ -107,6 +107,15 @@ export function buildDragon(scene: B.Scene, x: number, z: number, groundY: (x: n
 
   // assenta no ponto mais alto debaixo dele, para as patas não ficarem enterradas na encosta
   const y = Math.max(...[[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].map(([dx, dz]) => groundY(x + dx, z + dz)));
+  // numa encosta fica em cima de um rochedo, que desce até ao chão do lado de baixo
+  const low = Math.min(...Array.from({ length: 12 }, (_, i) => groundY(x + Math.cos(i * 0.52) * 2.4, z + Math.sin(i * 0.52) * 2.4)));
+  if (y - low > 0.4) {
+    const h = y - low + 0.6;
+    const ledge = M.CreateCylinder("rochedo", { height: h, diameterTop: 4.2, diameterBottom: 4.8 + h * 0.6, tessellation: 7 }, scene);
+    ledge.convertToFlatShadedMesh();
+    ledge.material = flat(scene, "rochedo", "#6b6262"); ledge.isPickable = false;
+    ledge.position.set(x, y + 0.03 - h / 2, z);
+  }
   const root = new B.TransformNode("dragao", scene);
   root.position.set(x, y, z);
   root.rotation.y = 0.6;

@@ -94,11 +94,36 @@ export function layout(bp: Blueprint, oi: number, oj: number, face: number, spin
     const [x0, z0] = place(ax, az), [x1, z1] = place(bx, bz);
     pieces.push({ t: "telhado", i: Math.min(x0, x1), j: Math.min(z0, z1), w: Math.abs(x1 - x0), d: Math.abs(z1 - z0), l, o: "x", y: 0 });
   }
-  // Um modelo assenta todo à mesma altura: a mais baixa do terreno debaixo dele
-  let y = Infinity;
-  for (const p of pieces) for (const [x, z] of corners(p)) y = Math.min(y, groundY(x, z));
-  for (const p of pieces) p.y = y - 0.05;
+  // Um modelo assenta todo à mesma altura: a do chão à porta, para se entrar sempre de nível.
+  // Do lado de baixo da encosta o alicerce desce até ao terreno; do lado de cima a casa fica encaixada no monte.
+  const door = pieces.find(p => p.t === "porta");
+  const y = door ? doorGround(door, groundY) : Math.min(...pieces.map(p => wallGround(p, groundY)));
+  for (const p of pieces) p.y = y;
   return pieces;
+}
+function doorGround(p: Piece, groundY: (x: number, z: number) => number) {
+  const [[ax, az], [bx, bz]] = corners(p);
+  return groundY((ax + bx) / 2, (az + bz) / 2) - 0.05;
+}
+
+// Obras gravadas quando o relevo tinha outra altura: voltam a assentar no chão.
+// "raise" dá a altura nova de um ponto que estava à altura y. As peças de uma casa têm todas o mesmo y e tocam-se nos cantos.
+export function reseat(pieces: Piece[], raise: (y: number, x: number, z: number) => number, groundY: (x: number, z: number) => number) {
+  const at = new Map<string, Piece[]>();
+  const spots = (p: Piece) => corners(p).map(([x, z]) => `${Math.round(x / S)},${Math.round(z / S)},${p.y}`);
+  for (const p of pieces) for (const s of spots(p)) at.set(s, [...(at.get(s) ?? []), p]);
+  const done = new Set<Piece>();
+  const moves: [Piece, number][] = [];
+  for (const first of pieces) {
+    if (done.has(first)) continue;
+    done.add(first);
+    const group = [first];
+    for (const p of group) for (const s of spots(p)) for (const n of at.get(s)!) if (!done.has(n)) { done.add(n); group.push(n); }
+    const door = group.find(p => p.t === "porta" && p.l === 0);
+    const y = door ? doorGround(door, groundY) : raise(first.y + 0.05, ...corners(first)[0]) - 0.05;
+    for (const p of group) moves.push([p, y]);
+  }
+  for (const [p, y] of moves) p.y = y;
 }
 
 // Cantos (no mundo) que uma peça ocupa
@@ -133,7 +158,7 @@ export function makeMats(scene: B.Scene, ghost = false): Mats {
 }
 
 // Monta a peça como um nó com caixas low poly (tábuas). As malhas levam metadata para se poderem tocar.
-export function buildPiece(p: Piece, scene: B.Scene, mats: Mats, pickable: boolean): B.TransformNode {
+export function buildPiece(p: Piece, scene: B.Scene, mats: Mats, pickable: boolean, groundY: (x: number, z: number) => number): B.TransformNode {
   const node = new B.TransformNode("peca", scene);
   const key = pieceKey(p);
   const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: B.Material) => {
@@ -166,8 +191,11 @@ export function buildPiece(p: Piece, scene: B.Scene, mats: Mats, pickable: boole
     for (const side of [-1, 1]) box(post, H, T, side * (len - post) / 2, H / 2, 0, mats.planks[0]);
     box(len, H * 0.25, T, 0, H * 0.875, 0, mats.planks[1]);
   }
-  // alicerce: só no nível do chão, para tapar a folga em terreno inclinado
-  if (p.l === 0) box(len, 0.9, T + 0.08, 0, -0.42, 0, mats.dark);
+  // alicerce: só no nível do chão, desce até ao terreno para tapar a folga nas encostas
+  if (p.l === 0) {
+    const deep = Math.max(0.9, base - wallGround(p, groundY) + 0.4);
+    box(len, deep, T + 0.08, 0, 0.03 - deep / 2, 0, mats.dark);
+  }
   if (p.o === "x") { node.position.set(p.i * S + S / 2, base, p.j * S); }
   else { node.position.set(p.i * S, base, p.j * S + S / 2); node.rotation.y = Math.PI / 2; }
   return node;
@@ -177,7 +205,7 @@ export function buildPiece(p: Piece, scene: B.Scene, mats: Mats, pickable: boole
 export class Builds {
   private pieces = new Map<string, { p: Piece; node: B.TransformNode }>();
   private mats: Mats;
-  constructor(private scene: B.Scene) { this.mats = makeMats(scene); }
+  constructor(private scene: B.Scene, private groundY: (x: number, z: number) => number) { this.mats = makeMats(scene); }
 
   has(key: string) { return this.pieces.has(key); }
   get(key: string) { return this.pieces.get(key)?.p; }
@@ -185,7 +213,7 @@ export class Builds {
   add(p: Piece) {
     const key = pieceKey(p);
     if (this.pieces.has(key)) return false;
-    this.pieces.set(key, { p, node: buildPiece(p, this.scene, this.mats, true) });
+    this.pieces.set(key, { p, node: buildPiece(p, this.scene, this.mats, true, this.groundY) });
     return true;
   }
   remove(key: string) {
