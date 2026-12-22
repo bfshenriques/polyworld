@@ -17,6 +17,7 @@ export interface TerrainFile {
 export type Flora = "ilha" | "europa" | "mundo";
 export interface Placement {
   id: string; x: number; z: number; scale: number; flora?: Flora;
+  moved?: boolean;            // não está no sítio verdadeiro, e à volta não há coordenadas
   dx?: number; dz?: number;   // tamanho da célula, para continuar a grelha de outra
 }
 
@@ -27,8 +28,9 @@ export class Terrain {
   readonly cx: number; readonly cz: number; // centro, em coordenadas do mundo
   readonly id: string;                      // prefixo dos blocos gravados ("" no continente)
   readonly flora?: Flora;
+  readonly moved: boolean;
   constructor(readonly f: TerrainFile, at: Placement = { id: "", x: 0, z: 0, scale: 1 }) {
-    this.id = at.id; this.cx = at.x; this.cz = at.z; this.flora = at.flora;
+    this.id = at.id; this.cx = at.x; this.cz = at.z; this.flora = at.flora; this.moved = !!at.moved;
     this.w = f.w; this.h = f.h;
     const midLat = ((f.lat0 + f.lat1) / 2) * Math.PI / 180;
     this.dx = at.dx ?? ((f.lon1 - f.lon0) / (f.w - 1)) * 111.32 * Math.cos(midLat) * at.scale;
@@ -49,6 +51,13 @@ export class Terrain {
   ready(_c0: number, _r0: number, _size: number) { return true; }   // já se conhece o relevo deste bloco?
   // água acima do nível do mar: tem altitude, mas não é terra
   isLake(_c: number, _r: number) { return false; }
+  lakeGreen(_c: number, _r: number) { return false; }                // lago verde em vez de azul
+  // célula encostada ao mar
+  coastal(c: number, r: number) {
+    for (let j = Math.max(0, r - 1); j <= Math.min(this.h - 1, r + 2); j++)
+      for (let i = Math.max(0, c - 1); i <= Math.min(this.lastCol, c + 2); i++) if (this.m(i, j) < 0) return true;
+    return false;
+  }
   // Nas ilhas as encostas do meio sobem mais do que o cume, para o vulcão ser um cone e não uma torre
   y(meters: number) {
     if (meters < 0) return SEABED;
@@ -123,13 +132,14 @@ export class World {
   constructor(readonly main: Terrain, readonly islands: Terrain[], readonly europe: Terrain, readonly planet: Planet) {
     this.all = [main, ...islands, europe, planet];
   }
+  island(id: string) { return this.islands.find(i => i.id === `${id}_`)!; }
   patchAt(x: number, z: number) { return this.all.find(t => t.covers(x, z)) ?? null; }
   isLand(x: number, z: number) { return this.patchAt(x, z)?.isLand(x, z) ?? false; }
   heightAt(x: number, z: number) { return this.patchAt(x, z)?.heightAt(x, z) ?? SEABED; }
-  // coordenadas reais; no mar entre Portugal e as ilhas não há, porque a viagem foi encurtada
+  // coordenadas reais; no mar entre Portugal e os Açores não há, porque a viagem foi encurtada
   latLon(x: number, z: number) {
     const t = this.patchAt(x, z);
-    if (t === this.europe && x < this.main.x(0) && this.islands.some(i => i.distance(x, z) < 170)) return null;
+    if (t === this.europe && x < this.main.x(0) && this.islands.some(i => i.moved && i.distance(x, z) < 170)) return null;
     return t?.latLon(x, z) ?? null;
   }
   metersAt(x: number, z: number) {

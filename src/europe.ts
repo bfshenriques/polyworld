@@ -13,12 +13,9 @@ export abstract class Region extends Terrain {
   abstract snowLine(c: number, r: number): number;
   // usa as regras de Portugal em vez das zonas?
   likePortugal(_c: number, _r: number) { return false; }
-  // célula encostada ao mar
-  coastal(c: number, r: number) {
-    for (let j = Math.max(0, r - 1); j <= Math.min(this.h - 1, r + 2); j++)
-      for (let i = Math.max(0, c - 1); i <= Math.min(this.lastCol, c + 2); i++) if (this.m(i, j) < 0) return true;
-    return false;
-  }
+  // Retângulos (em células) onde há uma ilha com relevo próprio: esta grelha não desenha lá nada
+  protected readonly holes: [c0: number, r0: number, c1: number, r1: number][] = [];
+  protected inHole(c: number, r: number) { return this.holes.some(([c0, r0, c1, r1]) => c >= c0 && c < c1 && r >= r0 && r < r1); }
   // valor de uma tabela [latitude, metros] numa linha da grelha
   protected line(table: [number, number][], r: number) {
     const lat = this.f.lat0 + (r / (this.h - 1)) * (this.f.lat1 - this.f.lat0);
@@ -52,7 +49,13 @@ export class Europe extends Region {
     if (pc >= 0 && pr >= 0 && pc < this.pt.w && pr < this.pt.h) return this.pt.m(pc, pr);
     return this.alt[this.raw[r * this.w + c]];
   }
+  cut(c0: number, r0: number, cols: number, rows: number) {
+    this.holes.push([c0, r0, c0 + cols, r0 + rows]);
+    for (let r = Math.max(0, r0); r <= Math.min(this.h - 1, r0 + rows); r++)
+      for (let c = Math.max(0, c0); c <= Math.min(this.w - 1, c0 + cols); c++) this.raw[r * this.w + c] = 0;
+  }
   hasCell(c: number, r: number) {
+    if (this.inHole(c, r)) return false;
     const pc = c - this.offC, pr = r - this.offR;
     return !(pc >= 0 && pr >= 0 && pc < this.pt.w - 1 && pr < this.pt.h - 1);
   }

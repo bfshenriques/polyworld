@@ -11,7 +11,7 @@ export const AZORES = {
   // calculado a partir do continente, para a ilha acompanhar se o mapa crescer
   place(mainland: Terrain): Placement {
     const p = mainland.fromLatLon(LISBON_COAST.lat, LISBON_COAST.lon);
-    return { id: "acores_", x: p.x - CROSSING, z: p.z, scale: SCALE, flora: "ilha" };
+    return { id: "acores_", x: p.x - CROSSING, z: p.z, scale: SCALE, flora: "ilha", moved: true };
   },
 };
 
@@ -55,7 +55,7 @@ function flat(scene: B.Scene, name: string, hex: string, glow = false) {
 }
 
 // Baforadas que sobem, crescem e desaparecem, sempre em ciclo
-function puffs(scene: B.Scene, at: B.Vector3, hex: string, n: number, rise: number, size: number, drift: number) {
+export function puffs(scene: B.Scene, at: B.Vector3, hex: string, n: number, rise: number, size: number, drift: number) {
   const mat = flat(scene, "fumo", hex);
   mat.emissiveColor = B.Color3.FromHexString(hex).scale(0.45);
   const list = Array.from({ length: n }, () => {

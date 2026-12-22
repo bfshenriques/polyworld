@@ -1,5 +1,6 @@
 // O mapa-mundo: mostra onde se está e as bandeiras, e escolhe-se nele para onde voar.
 import type { FlagSave } from "./flags";
+import { Island } from "./islands";
 import { nearestPlace, waterName, WORLD_PLACES } from "./places";
 import type { Destination } from "./plane";
 import type { World } from "./terrain";
@@ -27,7 +28,12 @@ export function mountMapUI(world: World, flags: () => FlagSave[], signal: AbortS
     return i;
   };
   // as cidades da Europa têm de cair onde a grelha dela as põe, que é a mesma do planeta
-  const cities = WORLD_PLACES.map(([name, lat, lon]) => ({ name, ...europe.fromLatLon(lat, lon) }));
+  const isles = world.islands.filter(t => t instanceof Island);
+  const cities = [
+    ...WORLD_PLACES.map(([name, lat, lon]) => ({ name, ...europe.fromLatLon(lat, lon) })).filter(p => !isles.some(t => t.covers(p.x, p.z))),
+    { name: "Ilha do Pico, Açores", x: world.islands[0].cx, z: world.islands[0].cz },
+    ...isles.map(t => t.door),
+  ];
   const draw = () => {
     map.querySelectorAll("i").forEach(i => i.remove());
     const me = on.me();

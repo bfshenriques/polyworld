@@ -2,6 +2,7 @@
 // o nevoeiro tapa o resto, por isso não se nota onde o terreno acaba.
 import * as B from "@babylonjs/core";
 import { Region, ZONE_COLORS, type Zone } from "./europe";
+import { Island } from "./islands";
 import { EXAG, type Terrain } from "./terrain";
 
 const BLOCK = 32;     // células por bloco
@@ -22,7 +23,7 @@ const ISLAND_BANDS: Bands = [
   [-1, SEA_FLOOR], [40, hex("#6b6262")], [420, hex("#7fc04f")], [850, hex("#5f9f48")],
   [1250, hex("#77754f")], [1750, hex("#66595a")], [99999, hex("#4b4148")],
 ];
-const LAKE = hex("#4fa8c6");
+const LAKE = hex("#4fa8c6"), LAKE_BLUE = hex("#2f74c0"), LAKE_GREEN = hex("#3f9a63");
 const ROCK = hex("#9a8e80");
 const ROCK_DARK = hex("#7d7268");
 const ZONES = Object.fromEntries(Object.entries(ZONE_COLORS).map(([z, cs]) => [z, cs.map(c => hex(c))])) as Record<Zone, B.Color3[]>;
@@ -45,8 +46,10 @@ function buildBlock(t: Terrain, c0: number, r0: number, scene: B.Scene, mat: B.M
   let land = false;
   for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) {
     if (!t.hasCell(c, r)) continue;
-    cells.push([c, r]);
-    land ||= t.m(c, r) >= 0 || t.m(c + 1, r) >= 0 || t.m(c, r + 1) >= 0 || t.m(c + 1, r + 1) >= 0;
+    const dry = t.m(c, r) >= 0 || t.m(c + 1, r) >= 0 || t.m(c, r + 1) >= 0 || t.m(c + 1, r + 1) >= 0;
+    // à volta das ilhas o fundo do mar é só um, para não se ver o retângulo da grelha
+    if (dry || t.flora !== "ilha") cells.push([c, r]);
+    land ||= dry;
   }
   if (!land) return null;
   const tris = cells.length * 2;
@@ -67,20 +70,22 @@ function buildBlock(t: Terrain, c0: number, r0: number, scene: B.Scene, mat: B.M
     const flatness = Math.abs(ny) / (Math.hypot(nx * 6 / EXAG, ny, nz * 6 / EXAG) || 1);
     let base: B.Color3;
     if (sea) base = SEA_FLOOR;
-    else if (lake) base = LAKE;
+    else if (lake) base = t instanceof Island ? (t.lakeGreen(...pts[0]) ? LAKE_GREEN : LAKE_BLUE) : LAKE;
     else if (zone) base = europeColor(zone, avg, ms.some(v => v < 0), snow);
     else base = band(avg, t.flora === "ilha" ? ISLAND_BANDS : BANDS);
     let cc = base.scale(lake ? 0.98 + jitter * 0.04 : 0.93 + jitter * 0.14);
-    if (!sea && !lake && zone !== "gelo" && t.flora !== "ilha" && avg > 220 && avg < snow && flatness < 0.9) {
-      cc = (flatness < 0.78 ? ROCK_DARK : ROCK).scale(0.94 + jitter * 0.12);
+    // (as ilhas são mais íngremes, e só as falésias ficam em rocha)
+    const isle = t.flora === "ilha", steep = isle ? 0.5 : 0.9;
+    if (!sea && !lake && zone !== "gelo" && (zone || !isle) && avg > 220 && avg < snow && flatness < steep) {
+      cc = (flatness < steep - 0.12 ? ROCK_DARK : ROCK).scale(0.94 + jitter * 0.12);
     }
     for (let i = 0; i < 3; i++) { col[k++] = cc.r; col[k++] = cc.g; col[k++] = cc.b; col[k++] = 1; }
   };
   for (const [c, r] of cells) {
     // mesma divisão que Terrain.heightAt
     const n = (r * (t.w - 1) + c) * 2;
-    const zone = t instanceof Region && !t.likePortugal(c, r) ? t.zone(c, r) : null;
-    const snow = zone ? (t as Region).snowLine(c, r) : 1550;
+    const zone = t instanceof Island ? t.zoneAt(t.m(c, r)) : t instanceof Region && !t.likePortugal(c, r) ? t.zone(c, r) : null;
+    const snow = t instanceof Island ? t.snow : zone ? (t as Region).snowLine(c, r) : 1550;
     face(n, zone, snow, [[c, r], [c + 1, r], [c, r + 1]]);
     face(n + 1, zone, snow, [[c + 1, r + 1], [c, r + 1], [c + 1, r]]);
   }
