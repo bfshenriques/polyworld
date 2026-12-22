@@ -1,4 +1,4 @@
-// Relevo: o continente e as ilhas são grelhas independentes, cada uma no seu sítio do mundo.
+// Relevo: Portugal, as ilhas e o resto da Europa são grelhas independentes, cada uma no seu sítio do mundo.
 // Para acrescentar uma ilha basta outra grelha: o continente e os jogos gravados não mudam.
 
 export const EXAG = 6;            // exagero vertical
@@ -11,7 +11,11 @@ export interface TerrainFile {
   crater?: { lat: number; lon: number };
 }
 // Onde fica uma grelha no mundo e quanto se aumenta em relação ao tamanho real
-export interface Placement { id: string; x: number; z: number; scale: number; flora?: "ilha" }
+export type Flora = "ilha" | "europa";
+export interface Placement {
+  id: string; x: number; z: number; scale: number; flora?: Flora;
+  dx?: number; dz?: number;   // tamanho da célula, para continuar a grelha de outra
+}
 
 export class Terrain {
   readonly w: number; readonly h: number;
@@ -19,13 +23,13 @@ export class Terrain {
   readonly meters: Float32Array;            // altitude em metros, -1 = mar
   readonly cx: number; readonly cz: number; // centro, em coordenadas do mundo
   readonly id: string;                      // prefixo dos blocos gravados ("" no continente)
-  readonly flora?: "ilha";
+  readonly flora?: Flora;
   constructor(readonly f: TerrainFile, at: Placement = { id: "", x: 0, z: 0, scale: 1 }) {
     this.id = at.id; this.cx = at.x; this.cz = at.z; this.flora = at.flora;
     this.w = f.w; this.h = f.h;
     const midLat = ((f.lat0 + f.lat1) / 2) * Math.PI / 180;
-    this.dx = ((f.lon1 - f.lon0) / (f.w - 1)) * 111.32 * Math.cos(midLat) * at.scale;
-    this.dz = ((f.lat1 - f.lat0) / (f.h - 1)) * 111.32 * at.scale;
+    this.dx = at.dx ?? ((f.lon1 - f.lon0) / (f.w - 1)) * 111.32 * Math.cos(midLat) * at.scale;
+    this.dz = at.dz ?? ((f.lat1 - f.lat0) / (f.h - 1)) * 111.32 * at.scale;
     const bytes = Uint8Array.from(atob(f.data), c => c.charCodeAt(0));
     this.meters = new Float32Array(bytes.length);
     bytes.forEach((v, i) => (this.meters[i] = v === 0 ? -1 : (v - 1) * f.step));
@@ -34,6 +38,8 @@ export class Terrain {
   x(c: number) { return this.cx + (c - (this.w - 1) / 2) * this.dx; }
   z(r: number) { return this.cz + (r - (this.h - 1) / 2) * this.dz; }
   m(c: number, r: number) { return this.meters[r * this.w + c]; }
+  // a célula é desta grelha? (a Europa deixa o sítio de Portugal para a grelha dele)
+  hasCell(_c: number, _r: number) { return true; }
   y(meters: number) { return meters < 0 ? SEABED : (meters / 1000) * EXAG + 0.04; }
 
   // posição do mundo -> índices fracionários da grelha
@@ -49,6 +55,19 @@ export class Terrain {
   distance(x: number, z: number) {
     const hw = ((this.w - 1) / 2) * this.dx, hh = ((this.h - 1) / 2) * this.dz;
     return Math.hypot(Math.max(0, Math.abs(x - this.cx) - hw), Math.max(0, Math.abs(z - this.cz) - hh));
+  }
+  // blocos de "size" células com o centro a menos de "reach" de um ponto
+  blocksNear(x: number, z: number, reach: number, size: number, each: (c0: number, r0: number, x: number, z: number, d: number) => void) {
+    const { c, r } = this.toGrid(x, z);
+    const nc = reach / this.dx + size, nr = reach / this.dz + size;
+    const from = (v: number) => Math.max(0, Math.floor(v / size) * size);
+    for (let r0 = from(r - nr); r0 < Math.min(this.h - 1, r + nr); r0 += size) {
+      for (let c0 = from(c - nc); c0 < Math.min(this.w - 1, c + nc); c0 += size) {
+        const bx = this.x(Math.min(c0 + size / 2, this.w - 1)), bz = this.z(Math.min(r0 + size / 2, this.h - 1));
+        const d = Math.hypot(bx - x, bz - z);
+        if (d < reach) each(c0, r0, bx, bz, d);
+      }
+    }
   }
   isLand(x: number, z: number) {
     const { c, r } = this.toGrid(x, z);
@@ -84,30 +103,29 @@ export class Terrain {
   }
 }
 
-// O mundo todo: continente, ilhas e o mar que os separa
+// O mundo todo: Portugal, ilhas e a Europa à volta. Onde duas grelhas se tapam, vale a primeira.
 export class World {
   readonly all: Terrain[];
-  private readonly west: number;
-  constructor(readonly main: Terrain, readonly islands: Terrain[]) {
-    this.all = [main, ...islands];
-    this.west = Math.min(...this.all.map(t => t.x(0)));
+  constructor(readonly main: Terrain, readonly islands: Terrain[], readonly europe: Terrain) {
+    this.all = [main, ...islands, europe];
   }
   patchAt(x: number, z: number) { return this.all.find(t => t.covers(x, z)) ?? null; }
   isLand(x: number, z: number) { return this.patchAt(x, z)?.isLand(x, z) ?? false; }
   heightAt(x: number, z: number) { return this.patchAt(x, z)?.heightAt(x, z) ?? SEABED; }
-  // coordenadas reais; em mar alto não há, porque a viagem foi encurtada
-  latLon(x: number, z: number) { return this.patchAt(x, z)?.latLon(x, z) ?? null; }
+  // coordenadas reais; no mar entre Portugal e as ilhas não há, porque a viagem foi encurtada
+  latLon(x: number, z: number) {
+    const t = this.patchAt(x, z);
+    if (t === this.europe && x < this.main.x(0) && this.islands.some(i => i.distance(x, z) < 170)) return null;
+    return t?.latLon(x, z) ?? null;
+  }
   metersAt(x: number, z: number) {
     const t = this.patchAt(x, z);
     if (!t) return -1;
     const { c, r } = t.toGrid(x, z);
     return t.m(Math.round(c), Math.round(r));
   }
-  // Pode-se andar no continente e no mar a oeste dele, até um pouco depois da última ilha
-  inMap(x: number, z: number) {
-    const m = this.main;
-    return x > this.west - 25 && x < m.x(m.w - 2) && z > m.z(1) && z < m.z(m.h - 2);
-  }
+  // Pode-se andar por toda a grelha da Europa, que inclui o sítio das outras
+  inMap(x: number, z: number) { return this.europe.covers(x, z, 2); }
   // nome do bloco onde fica um ponto, igual ao que a vegetação usa
   chunkAt(x: number, z: number, size: number) {
     const t = this.patchAt(x, z) ?? this.main;

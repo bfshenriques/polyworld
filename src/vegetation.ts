@@ -1,22 +1,14 @@
 // Vegetação e rochas low poly, espalhadas pelo terreno conforme a região e a altitude.
 // Usa "thin instances": cada tipo de árvore é uma só malha desenhada milhares de vezes.
-// O mapa está dividido em blocos (chunks) e só se desenham os que estão perto do jogador.
+// O mapa está dividido em blocos (chunks) e só existem os que estão perto do jogador: são gerados
+// quando ele se aproxima (sempre iguais) e deitados fora quando se afasta.
 import * as B from "@babylonjs/core";
+import { Europe, europeBiome } from "./europe";
+import { patches, rng } from "./noise";
+import type { Terrain } from "./terrain";
 
-// O que a vegetação precisa de saber do terreno (a classe Terrain cumpre isto)
-export interface Ground {
-  w: number; h: number;
-  id: string;                                // prefixo dos blocos ("" no continente)
-  flora?: "ilha";                            // ilhas: outra mistura de plantas
-  m(c: number, r: number): number;           // metros, -1 = mar
-  x(c: number): number; z(r: number): number; // grelha -> mundo
-  heightAt(x: number, z: number): number;
-  isLand(x: number, z: number): boolean;
-  latLon(x: number, z: number): { lat: number; lon: number };
-}
-
-export type Kind = "pinheiro" | "carvalho" | "sobreiro" | "rocha" | "arbusto" | "nascente";
-const KINDS: Kind[] = ["pinheiro", "carvalho", "sobreiro", "rocha", "arbusto", "nascente"];
+export type Kind = "pinheiro" | "carvalho" | "sobreiro" | "rocha" | "arbusto" | "nascente" | "abeto" | "betula";
+const KINDS: Kind[] = ["pinheiro", "carvalho", "sobreiro", "rocha", "arbusto", "nascente", "abeto", "betula"];
 
 // Uma coisa no mapa que se pode apanhar (árvore, rocha, arbusto) ou usar (nascente)
 export interface Item {
@@ -29,27 +21,11 @@ export interface Item {
   chunk: string;         // bloco a que pertence ("linha_coluna"), para gravar o que mudou
   n: number;             // posição dentro do bloco (a mesma em cada jogo: a floresta é sempre igual)
 }
+interface Chunk { x: number; z: number; slots: Slot[]; items: Item[]; on: boolean }
 interface Slot { mesh: B.Mesh; data: Float32Array; ready: boolean }
 export const CHUNK = 16; // células por bloco
 const VIEW = 110;      // km: distância a que a vegetação é desenhada
-
-// Números pseudo-aleatórios repetíveis: o mesmo mapa dá sempre a mesma floresta
-function rng(seed: number) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const hash = (x: number, y: number, s: number) => rng(x * 73856093 ^ y * 19349663 ^ s * 83492791)();
-// "manchas" suaves de 0 a 1, para haver bosques e clareiras
-function patches(c: number, r: number, size: number, seed: number) {
-  const fx = c / size, fy = r / size, x0 = Math.floor(fx), y0 = Math.floor(fy);
-  const tx = fx - x0, ty = fy - y0, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-  const a = hash(x0, y0, seed), b = hash(x0 + 1, y0, seed), d = hash(x0, y0 + 1, seed), e = hash(x0 + 1, y0 + 1, seed);
-  return (a + (b - a) * sx) * (1 - sy) + (d + (e - d) * sx) * sy;
-}
+const FORGET = 190;    // km: distância a que um bloco é deitado fora
 
 // Quantas árvores por célula (0..2) e de que tipos, conforme a região de Portugal
 function biome(lat: number, lon: number, meters: number, steep: number, rand: () => number): Kind[] {
@@ -108,7 +84,7 @@ function part(mesh: B.Mesh, hex: string, y: number, sy = 1) {
 }
 function buildModels(scene: B.Scene) {
   const M = B.MeshBuilder;
-  const trunk = (h: number, d: number) => part(M.CreateCylinder("t", { height: h, diameterTop: d * 0.7, diameterBottom: d, tessellation: 5 }, scene), "#7a5233", h / 2);
+  const trunk = (h: number, d: number, hex = "#7a5233") => part(M.CreateCylinder("t", { height: h, diameterTop: d * 0.7, diameterBottom: d, tessellation: 5 }, scene), hex, h / 2);
   const models: Record<Kind, B.Mesh> = {
     pinheiro: B.Mesh.MergeMeshes([
       trunk(0.7, 0.22),
@@ -122,6 +98,16 @@ function buildModels(scene: B.Scene) {
     sobreiro: B.Mesh.MergeMeshes([
       part(M.CreateCylinder("t", { height: 0.7, diameterTop: 0.2, diameterBottom: 0.3, tessellation: 5 }, scene), "#a0522d", 0.35),
       part(M.CreateIcoSphere("copa", { radius: 0.95, subdivisions: 1 }, scene), "#6b8a3a", 1.0, 0.55),
+    ], true)!,
+    // abeto com neve, para as serras altas e o Ártico
+    abeto: B.Mesh.MergeMeshes([
+      trunk(0.6, 0.22),
+      part(M.CreateCylinder("c1", { height: 1.3, diameterTop: 0, diameterBottom: 1.2, tessellation: 6 }, scene), "#3d6f5c", 1.05),
+      part(M.CreateCylinder("c2", { height: 1.1, diameterTop: 0, diameterBottom: 0.95, tessellation: 6 }, scene), "#eef3f4", 1.65),
+    ], true)!,
+    betula: B.Mesh.MergeMeshes([
+      trunk(1.1, 0.17, "#ece7dc"),
+      part(M.CreateIcoSphere("copa", { radius: 0.62, subdivisions: 1 }, scene), "#8fb84a", 1.65, 1.35),
     ], true)!,
     rocha: part(M.CreateIcoSphere("rocha", { radius: 0.55, subdivisions: 0 }, scene), "#8f877e", 0.15, 0.7),
     arbusto: B.Mesh.MergeMeshes([
@@ -152,95 +138,129 @@ function buildModels(scene: B.Scene) {
 }
 
 // ---------- Espalhar pelo mapa ----------
-export function buildVegetation(grounds: Ground[], scene: B.Scene) {
+// "removedFor" diz o que já foi apanhado num bloco, segundo o jogo gravado
+export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: (key: string) => number[]) {
   const models = buildModels(scene);
-  const chunks: { key: string; center: B.Vector3; slots: Slot[]; items: Item[] }[] = [];
-  const byKey = new Map<string, Item[]>();
-  const mat = new B.Matrix(), q = new B.Quaternion(), s = new B.Vector3(), p = new B.Vector3();
-  let total = 0;
-
-  for (const t of grounds) for (let r0 = 0; r0 < t.h - 1; r0 += CHUNK) {
-    for (let c0 = 0; c0 < t.w - 1; c0 += CHUNK) {
-      const lists = Object.fromEntries(KINDS.map(k => [k, [] as number[]])) as Record<Kind, number[]>;
-      const found: { kind: Kind; x: number; z: number; mountain: boolean; idx: number }[] = [];
-      const rand = rng(r0 * 1000 + c0);
-      const put = (kind: Kind, x: number, z: number, meters: number) => {
-        if (!t.isLand(x, z)) return;
-        const size = kind === "rocha" ? 0.7 + rand() * 1.6 : kind === "nascente" ? 1 : 0.6 + rand() * 0.5;
-        s.set(size, kind === "nascente" ? 1 : size * (0.85 + rand() * 0.35), size);
-        B.Quaternion.RotationYawPitchRollToRef(rand() * Math.PI * 2, 0, 0, q);
-        p.set(x, t.heightAt(x, z) - (kind === "nascente" ? 0.02 : 0.05), z);
-        B.Matrix.ComposeToRef(s, q, p, mat);
-        found.push({ kind, x, z, mountain: kind === "rocha" && meters > 600, idx: lists[kind].length / 16 });
-        lists[kind].push(...mat.asArray());
-      };
-      for (let r = r0; r < Math.min(r0 + CHUNK, t.h - 1); r++) {
-        for (let c = c0; c < Math.min(c0 + CHUNK, t.w - 1); c++) {
-          const m = t.m(c, r);
-          if (m < 0) continue;
-          for (const kind of extras(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
-          if (t.flora === "ilha") {
-            for (const kind of islandBiome(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
-            continue;
-          }
-          const steep = Math.abs(t.m(c + 1, r) - m) / 2200 + Math.abs(t.m(c, r + 1) - m) / 2500;
-          const { lat, lon } = t.latLon(t.x(c), t.z(r));
-          // bosques e clareiras: abaixo de 0,42 é quase tudo campo aberto
-          const forest = patches(c, r, 7, 11);
-          if (forest < 0.42 && rand() < 0.8) continue;
-          for (const kind of biome(lat, lon, m, steep, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
-        }
-      }
-      const slots: Slot[] = [];
-      const slotOf = {} as Record<Kind, Slot>;
-      for (const k of KINDS) {
-        const arr = lists[k];
-        if (!arr.length) continue;
-        const mesh = models[k].clone(`${k}_${t.id}${r0}_${c0}`);
-        // Cada bloco precisa da sua própria geometria: as posições das instâncias ficam
-        // guardadas na geometria, e clones que a partilham desenhariam todos as mesmas árvores.
-        mesh.makeGeometryUnique();
-        mesh.setEnabled(false);
-        slotOf[k] = { mesh, data: new Float32Array(arr), ready: false };
-        slots.push(slotOf[k]);
-        total += arr.length / 16;
-      }
-      const key = `${t.id}${r0}_${c0}`;
-      const items: Item[] = found.map((f, n) => ({
-        kind: f.kind, x: f.x, z: f.z, mountain: f.mountain, idx: f.idx, slot: slotOf[f.kind],
-        hp: f.kind === "rocha" ? 3 : 3, alive: true, chunk: key, n,
-      }));
-      byKey.set(key, items);
-      const cx = t.x(Math.min(c0 + CHUNK / 2, t.w - 1)), cz = t.z(Math.min(r0 + CHUNK / 2, t.h - 1));
-      chunks.push({ key, center: new B.Vector3(cx, 0, cz), slots, items });
-    }
-  }
   for (const k of KINDS) models[k].setEnabled(false); // os modelos só servem de molde
+  const live = new Map<string, Chunk>();
+  const cleared: [number, number, number, number][] = [];
+  const mat = new B.Matrix(), q = new B.Quaternion(), s = new B.Vector3(), p = new B.Vector3();
 
-  // Liga só os blocos perto do jogador. As posições das árvores só vão para a placa
-  // gráfica na primeira vez que um bloco aparece.
-  let last = new B.Vector3(1e9, 0, 1e9);
-  const update = (player: B.Vector3, force = false) => {
-    if (!force && B.Vector3.DistanceSquared(last, player) < 25) return;
-    last = player.clone();
-    for (const ch of chunks) {
-      const on = Math.hypot(ch.center.x - player.x, ch.center.z - player.z) < VIEW;
-      for (const it of ch.slots) {
-        if (it.mesh.isEnabled() !== on) it.mesh.setEnabled(on);
-        if (on && !it.ready) {
-          it.mesh.thinInstanceSetBuffer("matrix", it.data, 16, false);
-          it.mesh.thinInstanceRefreshBoundingInfo(false);
-          it.ready = true;
+  const generate = (t: Terrain, c0: number, r0: number, x: number, z: number): Chunk => {
+    const lists = Object.fromEntries(KINDS.map(k => [k, [] as number[]])) as Record<Kind, number[]>;
+    const found: { kind: Kind; x: number; z: number; mountain: boolean; idx: number }[] = [];
+    const rand = rng(r0 * (t.flora === "europa" ? 4096 : 1000) + c0);
+    const put = (kind: Kind, x: number, z: number, meters: number) => {
+      if (!t.isLand(x, z)) return;
+      const size = kind === "rocha" ? 0.7 + rand() * 1.6 : kind === "nascente" ? 1 : 0.6 + rand() * 0.5;
+      s.set(size, kind === "nascente" ? 1 : size * (0.85 + rand() * 0.35), size);
+      B.Quaternion.RotationYawPitchRollToRef(rand() * Math.PI * 2, 0, 0, q);
+      p.set(x, t.heightAt(x, z) - (kind === "nascente" ? 0.02 : 0.05), z);
+      B.Matrix.ComposeToRef(s, q, p, mat);
+      found.push({ kind, x, z, mountain: kind === "rocha" && meters > 600, idx: lists[kind].length / 16 });
+      lists[kind].push(...mat.asArray());
+    };
+    for (let r = r0; r < Math.min(r0 + CHUNK, t.h - 1); r++) {
+      for (let c = c0; c < Math.min(c0 + CHUNK, t.w - 1); c++) {
+        const m = t.m(c, r);
+        if (m < 0 || !t.hasCell(c, r)) continue;
+        if (t instanceof Europe && !t.likePortugal(c, r)) {
+          // aqui há planícies muito baixas longe do mar: só as praias ficam sem nada
+          if (t.coastal(c, r)) continue;
+          const slope = Math.max(Math.abs(t.m(c + 1, r) - m), Math.abs(t.m(c, r + 1) - m)) / 2300;
+          const snow = t.snowLine(r), zone = t.zone(c, r);
+          if (m < snow && zone !== "deserto") for (const kind of extras(Math.max(m, 35), rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          for (const kind of europeBiome(zone, m, snow, slope, patches(c, r, 7, 11), rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          continue;
         }
+        for (const kind of extras(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+        if (t.flora === "ilha") {
+          for (const kind of islandBiome(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          continue;
+        }
+        const steep = Math.abs(t.m(c + 1, r) - m) / 2200 + Math.abs(t.m(c, r + 1) - m) / 2500;
+        const { lat, lon } = t.latLon(t.x(c), t.z(r));
+        // bosques e clareiras: abaixo de 0,42 é quase tudo campo aberto
+        const forest = patches(c, r, 7, 11);
+        if (forest < 0.42 && rand() < 0.8) continue;
+        for (const kind of biome(lat, lon, m, steep, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
       }
+    }
+    const slots: Slot[] = [];
+    const slotOf = {} as Record<Kind, Slot>;
+    for (const k of KINDS) {
+      const arr = lists[k];
+      if (!arr.length) continue;
+      const mesh = models[k].clone(`${k}_${t.id}${r0}_${c0}`);
+      // Cada bloco precisa da sua própria geometria: as posições das instâncias ficam
+      // guardadas na geometria, e clones que a partilham desenhariam todos as mesmas árvores.
+      mesh.makeGeometryUnique();
+      mesh.setEnabled(false);
+      slotOf[k] = { mesh, data: new Float32Array(arr), ready: false };
+      slots.push(slotOf[k]);
+    }
+    const key = `${t.id}${r0}_${c0}`;
+    const items: Item[] = found.map((f, n) => ({
+      kind: f.kind, x: f.x, z: f.z, mountain: f.mountain, idx: f.idx, slot: slotOf[f.kind],
+      hp: f.kind === "rocha" ? 3 : 3, alive: true, chunk: key, n,
+    }));
+    for (const n of removedFor(key)) if (items[n]) remove(items[n]);
+    for (const [ax, az, bx, bz] of cleared) for (const it of items) if (it.x >= ax && it.x <= bx && it.z >= az && it.z <= bz) remove(it);
+    return { x, z, slots, items, on: false };
+  };
+  // Tira uma coisa do mapa (encolhe a instância para tamanho zero)
+  const gone = B.Matrix.Scaling(0, 0, 0);
+  const remove = (it: Item) => {
+    it.alive = false;
+    gone.copyToArray(it.slot.data, it.idx * 16);
+    if (it.slot.ready) it.slot.mesh.thinInstanceSetMatrixAt(it.idx, gone, true);
+  };
+
+  // Mostra os blocos perto do jogador. Os que faltam são gerados um por imagem, a começar pelos mais próximos
+  // (com "force", todos de uma vez, para quando se cai num sítio novo).
+  const last = new B.Vector3(1e9, 0, 1e9);
+  let todo: { key: string; t: Terrain; c0: number; r0: number; x: number; z: number; d: number }[] = [];
+  const show = (ch: Chunk, on: boolean) => {
+    if (ch.on === on) return;
+    ch.on = on;
+    for (const it of ch.slots) {
+      it.mesh.setEnabled(on);
+      if (on && !it.ready) {
+        it.mesh.thinInstanceSetBuffer("matrix", it.data, 16, false);
+        it.mesh.thinInstanceRefreshBoundingInfo(false);
+        it.ready = true;
+      }
+    }
+  };
+  const update = (player: B.Vector3, force = false) => {
+    if (force || B.Vector3.DistanceSquared(last, player) >= 25) {
+      last.copyFrom(player);
+      for (const [key, ch] of live) {
+        const d = Math.hypot(ch.x - player.x, ch.z - player.z);
+        if (d < FORGET) { show(ch, d < VIEW); continue; }
+        for (const it of ch.slots) { it.ready = false; it.mesh.dispose(); }
+        live.delete(key);
+      }
+      todo = [];
+      for (const t of grounds) t.blocksNear(player.x, player.z, VIEW, CHUNK, (c0, r0, x, z, d) => {
+        const key = `${t.id}${r0}_${c0}`;
+        if (!live.has(key)) todo.push({ key, t, c0, r0, x, z, d });
+      });
+      todo.sort((a, b) => b.d - a.d);
+    }
+    for (let n = force ? Infinity : 1; n > 0 && todo.length; n--) {
+      const b = todo.pop()!;
+      const ch = generate(b.t, b.c0, b.r0, b.x, b.z);
+      live.set(b.key, ch);
+      show(ch, true);
     }
   };
 
   // A coisa mais próxima do jogador (dentro de "reach"), para a apanhar
   const nearest = (x: number, z: number, reach: number): Item | null => {
     let best: Item | null = null, bd = reach;
-    for (const ch of chunks) {
-      if (Math.abs(ch.center.x - x) > 30 || Math.abs(ch.center.z - z) > 30) continue;
+    for (const ch of live.values()) {
+      if (Math.abs(ch.x - x) > 30 || Math.abs(ch.z - z) > 30) continue;
       for (const it of ch.items) {
         if (!it.alive) continue;
         const d = Math.hypot(it.x - x, it.z - z) - (it.kind === "nascente" ? 0.6 : 0);
@@ -250,13 +270,6 @@ export function buildVegetation(grounds: Ground[], scene: B.Scene) {
     return best;
   };
 
-  // Tira uma coisa do mapa (encolhe a instância para tamanho zero)
-  const gone = B.Matrix.Scaling(0, 0, 0);
-  const remove = (it: Item) => {
-    it.alive = false;
-    gone.copyToArray(it.slot.data, it.idx * 16);
-    if (it.slot.ready) it.slot.mesh.thinInstanceSetMatrixAt(it.idx, gone, true);
-  };
   // Pequeno abanão quando se bate numa árvore ou rocha
   const shake = (it: Item, amount: number) => {
     if (!it.slot.ready) return;
@@ -265,27 +278,23 @@ export function buildVegetation(grounds: Ground[], scene: B.Scene) {
     m.decompose(sc, rq, tr);
     const tilt = B.Quaternion.RotationYawPitchRoll(0, amount, 0).multiply(rq);
     it.slot.mesh.thinInstanceSetMatrixAt(it.idx, B.Matrix.Compose(sc, tilt, tr), true);
-    setTimeout(() => { if (it.alive) it.slot.mesh.thinInstanceSetMatrixAt(it.idx, m, true); }, 140);
+    setTimeout(() => { if (it.alive && it.slot.ready) it.slot.mesh.thinInstanceSetMatrixAt(it.idx, m, true); }, 140);
   };
 
   // Para gravar: o que já foi apanhado num bloco
-  const removedIn = (key: string) => (byKey.get(key) ?? []).filter(it => !it.alive).map(it => it.n);
-  // Ao carregar um jogo: volta a tirar do mapa o que já tinha sido apanhado
-  const applyRemoved = (key: string, list: number[]) => {
-    const items = byKey.get(key);
-    if (!items) return;
-    for (const n of list) if (items[n]?.alive) remove(items[n]);
-  };
+  const removedIn = (key: string) => live.get(key)?.items.filter(it => !it.alive).map(it => it.n) ?? removedFor(key);
+  // Um sítio onde não pode haver nada (o esconderijo do dragão). Chama-se antes de gerar os blocos.
+  const clear = (x0: number, z0: number, x1: number, z1: number) => { cleared.push([x0, z0, x1, z1]); };
 
   // Tudo o que ainda está de pé dentro de um retângulo (para limpar o terreno antes de construir)
   const inside = (x0: number, z0: number, x1: number, z1: number): Item[] => {
     const out: Item[] = [];
-    for (const ch of chunks) {
-      if (ch.center.x < x0 - 30 || ch.center.x > x1 + 30 || ch.center.z < z0 - 30 || ch.center.z > z1 + 30) continue;
+    for (const ch of live.values()) {
+      if (ch.x < x0 - 30 || ch.x > x1 + 30 || ch.z < z0 - 30 || ch.z > z1 + 30) continue;
       for (const it of ch.items) if (it.alive && it.x >= x0 && it.x <= x1 && it.z >= z0 && it.z <= z1) out.push(it);
     }
     return out;
   };
 
-  return { update, total, nearest, remove, shake, removedIn, applyRemoved, inside };
+  return { update, nearest, remove, shake, removedIn, clear, inside };
 }

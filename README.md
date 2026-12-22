@@ -1,6 +1,6 @@
 # Terra (protótipo)
 
-Relevo real de Portugal em 3D low poly, no browser. Um boneco é largado num ponto aleatório e anda pelo terreno.
+Relevo real da Europa em 3D low poly, no browser. Um boneco é largado num ponto aleatório de Portugal e pode andar daí até Moscovo, à Islândia ou ao Cabo Norte.
 
 ## Correr no teu computador
 
@@ -23,8 +23,11 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 
 | Ficheiro | O que faz |
 | --- | --- |
-| `src/main.ts` | Terreno, boneco, câmara, controlos e painel |
-| `src/terrain.ts` | O mundo: o continente e as ilhas são grelhas de relevo separadas, cada uma no seu sítio |
+| `src/main.ts` | Boneco, câmara, controlos e painel |
+| `src/terrain.ts` | O mundo: Portugal, as ilhas e a Europa são grelhas de relevo separadas, cada uma no seu sítio |
+| `src/europe.ts` | A Europa: relevo, zonas de natureza, linha da neve, cidades e nomes dos mares |
+| `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
+| `src/noise.ts` | Números pseudo-aleatórios repetíveis |
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
@@ -34,6 +37,7 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `index.html` | Página usada pelo Vite |
 | `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
 | `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
+| `public/europa.json`, `tools/build_europe.py` | Relevo da Europa e o script que o gera |
 | `public/acores.json`, `tools/build_island.py` | Relevo da ilha do Pico e o script que o gera |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
 
@@ -60,6 +64,15 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - "Recomeçar o jogo" está nas Opções (roda dentada no cartão do canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.
 - O progresso fica só neste browser e neste dispositivo.
 
+## A Europa
+
+- Vai da Islândia à Geórgia e do Norte de África ao Cabo Norte, na mesma escala de Portugal (1 unidade = 1 km). De Lisboa a Paris são menos de 3 minutos a direito, até Moscovo uns 8.
+- **Encaixe:** a grelha da Europa é a de Portugal prolongada, com as mesmas células. No retângulo de Portugal vale sempre o `terrain.json`, por isso o relevo, as árvores e os jogos gravados daí não mudam. Os blocos da Europa gravam-se com o prefixo `eu_`.
+- **Aos bocados:** o chão (até 330 km do boneco) e as árvores (até 110 km) são feitos à medida que se anda, um bloco por imagem, e deitados fora quando ficam longe.
+- **Natureza:** `zoneOf` divide o mapa em seis zonas (temperada, mediterrânica, boreal, ártica, estepe e deserto), cada uma com as suas cores e árvores. A altitude da neve desce para norte (`SNOW`).
+- **Forma:** para Portugal ficar como estava, a longitude tem a mesma largura em todo o lado. Os países do norte ficam por isso mais largos do que na realidade, cerca do dobro no norte da Noruega.
+- **Lagos:** só os maiores e mais baixos têm água, ao nível do mar.
+
 ## Os Açores e o dragão
 
 - A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
@@ -75,7 +88,9 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 - Ilha do Pico: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS Open Data). O relevo é o real, menos a cratera do cimo, que foi alargada para caber a lava e o dragão. Regenera-se com `python3 tools/build_island.py` (precisa de numpy, scipy e pillow).
 
-Para regenerar o continente:
+- Europa: relevo dos mesmos [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) e linha de costa do global-land-mask. Regenera-se com `python3 tools/build_europe.py` (precisa de numpy, scipy, pillow e global-land-mask), sempre depois do continente.
+
+Para regenerar o continente (Portugal):
 
 ```bash
 pip install numpy scipy global-land-mask
@@ -87,7 +102,7 @@ O próximo salto de qualidade é usar dados com mais detalhe (SRTM ou Copernicus
 
 ## Ideias para os próximos passos
 
-- Relevo com mais detalhe e o planeta dividido em blocos que carregam à medida que se anda.
-- Apanhar madeira e pedra das árvores e rochas que já existem.
+- Mais desafios espalhados pela Europa (gigantes, por exemplo).
+- O resto do planeta.
 - Ciclo de dia e noite.
 - Personagens mais detalhadas: modelos 3D (por exemplo gerados a partir de uma imagem e acabados no Blender), exportados em glTF.
