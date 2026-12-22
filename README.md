@@ -67,11 +67,11 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver". De propósito, não diz onde fica cada coisa.
 - Além do dragão, há quatro marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris e o Coliseu de madeira e pedra em Roma. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
-- Nas ilhas há mais dezoito: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
+- Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
 - A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
-- **Para outro marco:** o nome em `CHALLENGES` (`src/challenges.ts`), o modelo e uma linha em `SPOTS` (`src/landmarks.ts`). Numa ilha com relevo próprio, a linha diz qual em `island`, e um terreiro plano pede-se em `pads`, em `tools/build_islands.py`.
+- **Para outro marco:** o modelo e uma linha em `SPOTS` (`src/landmarks.ts`). Para ser também um desafio, o nome em `CHALLENGES` (`src/challenges.ts`), com o mesmo id. Numa ilha com relevo próprio, a linha diz qual em `island`, e um terreiro plano pede-se em `pads`, em `tools/build_islands.py`.
 
 ## Bandeiras
 

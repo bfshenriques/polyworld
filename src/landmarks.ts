@@ -1,20 +1,19 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
 // a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os das ilhas estão em island-landmarks.ts.
-// Para outro marco: uma função que o constrói, uma linha em SPOTS e o nome em challenges.ts.
+// Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
+// os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
-import type { ChallengeId } from "./challenges";
+import { CHALLENGES, type ChallengeId } from "./challenges";
 import { box, cyl, ico, merge, paint, place } from "./characters";
 import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, teideCrater } from "./island-landmarks";
 import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model } from "./landmark-parts";
 
-type LandmarkId = Exclude<ChallengeId, "dragao">;
-
 interface Spot {
-  id: LandmarkId; lat: number; lon: number;
+  id: string; lat: number; lon: number;
   island?: string;                               // está numa ilha com relevo próprio: o id dela em islands.ts
-  found: number;                                 // distância a que conta como visto
+  found: number;                                 // distância a que conta como visto (o cenário reage a quem chega)
   clear: number;                                 // à volta não há árvores nem se constrói
   build(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground): Model;
 }
@@ -422,6 +421,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     root.setEnabled(false);
     return {
       spot, x, z, root,
+      quest: CHALLENGES.find(c => c.id === spot.id)?.id ?? null,
       model: null as Model | null,                       // só se constrói quando alguém lá chega perto
       since: seen.has(spot.id) ? Infinity : -1,
     };
@@ -430,8 +430,8 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
   let party: { mark: Landmark; center: B.Vector3 } | null = null;
   return {
     list: list.map(({ spot, x, z }) => ({ id: spot.id, x, z, clear: spot.clear })),
-    // o marco por descobrir que está mesmo ali, se houver
-    near: (px: number, pz: number) => list.find(l => l.since < 0 && Math.hypot(px - l.x, pz - l.z) < l.spot.found)?.spot.id ?? null,
+    // o desafio por descobrir que está mesmo ali, se houver
+    near: (px: number, pz: number) => list.find(l => l.quest && l.since < 0 && Math.hypot(px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
     find(id: ChallengeId) {
       const mark = list.find(l => l.spot.id === id);
       if (!mark) return;
@@ -451,6 +451,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
         if (!on) continue;
         l.model ??= l.spot.build(scene, l.root, mat, ground);
         if (l.since >= 0) l.since += dt;
+        else if (!l.quest && Math.hypot(px - l.x, pz - l.z) < l.spot.found) l.since = 0;
         l.model.animate?.(time, dt, px - l.x, pz - l.z, l.since);
       }
     },
