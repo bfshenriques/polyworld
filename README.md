@@ -32,6 +32,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/places.ts` | Cidades e lugares do mundo, e os nomes dos mares e lagos |
 | `src/plane.ts` | O avião e o barco rápido: modelos e voo |
 | `src/map.ts` | O mapa-mundo, para escolher para onde voar |
+| `src/explored.ts` | A parte do mapa por onde já se passou |
 | `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
 | `src/noise.ts` | Números pseudo-aleatórios repetíveis |
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
@@ -140,6 +141,9 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 - Fazem-se no separador *Viagem*: o **Barco rápido** com 25 madeira e 1 metal, o **Avião** com 30 madeira, 5 pedra e 3 metal. O metal vem das rochas da serra, com uma picareta.
 - **Mapa** (ou M): toca-se no sítio e em "Voar para lá", e o avião vai sozinho e aterra. Lisboa a Nova Iorque são uns 25 segundos, a Sydney cerca de um minuto.
+- **O mapa desenha-se por onde se passa** (`src/explored.ts`): 100 km para cada lado do caminho (`SIGHT`), a pé, de barco ou de avião. O resto é papel quadriculado, sem nomes. Pode-se voar para um sítio por descobrir, mas o mapa não diz o que lá está.
+- Os botões + e −, ou a roda do rato, aproximam e afastam. O mapa abre com tudo o que já se conhece à vista.
+- O caminho grava-se à parte, no armazém `jogador`. Um jogo mais antigo começa com os sítios onde se sabe que o jogador esteve: posição, fogueira, bandeiras, desafios vistos e blocos onde apanhou ou construiu alguma coisa.
 - **Voar** (ou V): levanta voo para pilotar à mão. "Aterrar" desce na terra livre mais próxima; no mar não se aterra.
 - O barco usa-se sozinho ao entrar na água e anda 3,5 vezes mais depressa do que a jangada.
 - Ao recarregar a página a meio de um voo, volta-se ao sítio de onde se levantou.

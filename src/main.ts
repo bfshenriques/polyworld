@@ -9,6 +9,7 @@ import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
 import { Terrain, World, EXAG, SEABED, type TerrainFile } from "./terrain";
 import { Europe, type EuropeFile } from "./europe";
+import { Explored } from "./explored";
 import { Planet, type PlanetFile } from "./planet";
 import { nearestPlace, waterName, WORLD_PLACES } from "./places";
 import { buildBoat, Flight, type Destination } from "./plane";
@@ -22,7 +23,7 @@ import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from 
 import { buildLandmarks } from "./landmarks";
 import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
-import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
+import { loadPlayer, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const BOAT = 3.5;          // vezes mais depressa no barco rápido
 const SPEED = 9;           // km por segundo de jogo
@@ -676,6 +677,10 @@ async function start() {
     say(`Bandeira plantada: ${f.nome}`);
   }
 
+  // ---------- O que já se conhece do mapa ----------
+  const known = saved ? await loadExplored() : null;
+  const explored = new Explored(terrain, known);
+
   // ---------- Painel de desafios ----------
   const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); mapUI.close(); stopPlacing(); select(null); });
   const discover = (id: ChallengeId) => {
@@ -699,8 +704,10 @@ async function start() {
     animal: team ? team.save() : saved?.animal,
     atualizado: Date.now(),
   });
+  const saveMap = () => { const bits = ended ? null : explored.pending(); if (bits) void saveExplored(bits); };
   const saveNow = () => {
     clearTimeout(saveTimer); saveTimer = 0;
+    saveMap();
     return ended ? Promise.resolve() : savePlayer(snapshot());
   };
   // junta várias mudanças seguidas (por exemplo, fabricar gasta e ganha coisas) numa só gravação
@@ -796,7 +803,7 @@ async function start() {
     if (!flight.descending && !flight.land(pos)) say("Aqui só há água. Procura terra para aterrar.");
   }
   flyBtn.addEventListener("click", toggleFlight, { signal });
-  const mapUI = mountMapUI(terrain, () => (FEATURES.bandeiras ? flags : []), signal, {
+  const mapUI = mountMapUI(terrain, explored, () => (FEATURES.bandeiras ? flags : []), signal, {
     open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); stopPlacing(); select(null); },
     me: () => pos, hasPlane, fly,
   });
@@ -857,6 +864,12 @@ async function start() {
       builds.add(p);
       // as árvores são mais altas do que as casas: nenhuma pode ficar lá dentro
       if (p.t === "telhado") veg.clear(...footprint(p, 0.8), false);
+    }
+    // Os jogos mais antigos não gravavam o caminho: começa-se pelos sítios onde se sabe que o jogador esteve
+    if (!known) {
+      const been = [saved.pos, saved.fogueira, ...flags, ...landmarks.list.filter(l => seen.has(l.id)), dragon.awake ? lair : null,
+        ...[...chunks.keys()].map(k => terrain.chunkCenter(k, CHUNK))];
+      for (const p of been) if (p) explored.visit(p.x, p.z);
     }
     if (team && inv.has("carroca")) team.addCart();
     if (team && saved.animal && SPECIES[saved.animal.especie]?.pull) team.restore(saved.animal.especie, saved.pos.x, saved.pos.z, saved.direcao || 0, saved.animal.naCarroca);
@@ -1011,11 +1024,13 @@ async function start() {
     if (saveT <= 0) {
       saveT = 3;
       if (!airborne && B.Vector3.DistanceSquared(lastSaved, pos) > 0.25) { lastSaved = pos.clone(); saveNow(); }
+      else saveMap();   // a voar só se grava o que se foi descobrindo
     }
 
     hudT -= dt;
     if (hudT <= 0) {
       hudT = 0.25;
+      explored.visit(pos.x, pos.z);
       flagsUI?.updateDistances();
       hudPlace.textContent = whereIs(pos.x, pos.z);
       const ll = terrain.latLon(pos.x, pos.z);

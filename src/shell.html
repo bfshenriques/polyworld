@@ -80,9 +80,9 @@
   </section>
 
   <section id="mapa" class="painel" hidden aria-label="Mapa do mundo">
-    <header><h2>Mapa</h2><button id="mapa-fechar" type="button">Fechar</button></header>
-    <div id="mapa-rolo"><div id="mapa-mundo"><img id="mapa-img" data-src="mundo/mapa.png" alt="Mapa do mundo" draggable="false"></div></div>
-    <footer><p id="mapa-txt"></p><button id="mapa-voar" type="button" class="sim" hidden>Voar para lá</button></footer>
+    <header><h2>Mapa</h2><button id="mapa-menos" type="button" aria-label="Afastar o mapa">−</button><button id="mapa-mais" type="button" aria-label="Aproximar o mapa">+</button><button id="mapa-fechar" type="button">Fechar</button></header>
+    <div id="mapa-rolo"><div id="mapa-mundo"><canvas id="mapa-img" data-src="mundo/mapa.png" role="img" aria-label="A parte do mundo por onde já andaste"></canvas></div></div>
+    <footer><div><p id="mapa-txt"></p><p id="mapa-legenda"><span><i class="eu"></i>Tu</span><span id="mapa-leg-bandeira"><i class="bandeira"></i>Bandeira</span><span id="mapa-leg-destino"><i class="destino"></i>Destino escolhido</span></p></div><button id="mapa-voar" type="button" class="sim" hidden>Voar para lá</button></footer>
   </section>
 
   <div id="obra" class="barra" hidden>

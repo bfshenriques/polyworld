@@ -174,4 +174,10 @@ export class World {
     const { c, r } = t.toGrid(x, z);
     return `${t.id}${Math.floor(r / size) * size}_${Math.floor(t.wrap(c) / size) * size}`;
   }
+  // o contrário: o meio do bloco com esse nome
+  chunkCenter(key: string, size: number) {
+    const [, id, r, c] = /^(.*?)(\d+)_(\d+)$/.exec(key) ?? [];
+    const t = this.all.find(t => t.id === id);
+    return t ? { x: t.x(+c + size / 2), z: t.z(+r + size / 2) } : null;
+  }
 }
