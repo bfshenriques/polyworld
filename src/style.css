@@ -31,6 +31,7 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 #knob{width:52px;height:52px;border-radius:50%;background:var(--card);box-shadow:0 4px 0 rgba(30,27,42,.25);pointer-events:none}
 #ajuda{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(10px + env(safe-area-inset-bottom,0px));margin:0;background:var(--card);padding:6px 12px;border-radius:10px;font-size:13px;max-width:calc(100vw - 24px)}
 @media (pointer:coarse){#joy{display:grid}#ajuda{display:none}}
+:is(#oficina,.painel):not([hidden])~:is(#ajuda,#joy){display:none}
 
 
 /* ecrã de escolha */
@@ -124,6 +125,19 @@ body.a-escolher .barra{display:none!important}
 #bandeiras-lista button{flex:none;width:auto;margin:0}
 #bandeiras-lista span{flex:1;font-size:14px;color:#4b475c}
 
+/* mapa-mundo: em ecrãs pequenos fica maior do que a janela e arrasta-se */
+#mapa{width:min(1000px,calc(100vw - 24px));overflow:hidden}
+#mapa-rolo{flex:1 1 auto;min-height:0;overflow:auto;border-radius:12px;background:#4fa3c1;touch-action:pan-x pan-y}
+#mapa-mundo{position:relative;width:max(100%,900px);cursor:pointer;user-select:none}
+#mapa-img{display:block;width:100%;aspect-ratio:1728/896}
+#mapa-mundo i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;pointer-events:none}
+#mapa-mundo .eu{width:18px;height:18px;background:#d8232f;box-shadow:0 0 0 4px rgba(216,35,47,.35)}
+#mapa-mundo .bandeira{width:12px;height:12px;background:#7a4bb0}
+#mapa-mundo .destino{width:18px;height:18px;background:#1e1b2a;box-shadow:0 0 0 4px rgba(30,27,42,.3)}
+#mapa footer{flex:none;display:flex;align-items:center;gap:12px;min-height:56px;padding-top:10px}
+#mapa footer p{flex:1;margin:0;font-weight:700}
+#mapa footer button{flex:none}
+
 /* lista de desafios */
 #desafios-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #desafios-lista li{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;background:#ece6d6;color:#4b475c}
@@ -147,6 +161,18 @@ body.a-escolher .barra{display:none!important}
   #inv{bottom:calc(158px + env(safe-area-inset-bottom,0px))}
   #acao{left:auto;transform:none;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px));min-height:84px;max-width:150px;white-space:normal;line-height:1.1;border-radius:24px}
   #acao kbd{display:none}
+}
+/* telemóvel deitado: os botões do canto em duas colunas */
+@media (max-height:480px){
+  #botoes{display:grid;grid-template-columns:auto auto;direction:rtl;gap:8px;justify-items:stretch}
+  #botoes button{min-height:40px;padding:0 12px;font-size:14px}
+}
+/* e o inventário em baixo, entre o joystick e a ação, para não tapar o painel */
+@media (pointer:coarse) and (max-height:480px){
+  #inv{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #joy{width:100px;height:100px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  .barra{bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+  #aviso.festa{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:520px){
   #hud{padding:10px 12px;max-width:calc(100vw - 150px)}

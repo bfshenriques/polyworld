@@ -6,9 +6,32 @@ import type { Kind } from "./vegetation";
 
 export interface EuropeFile extends TerrainFile { offC: number; offR: number; top: number }
 
+// Grelhas grandes, com zonas de natureza e neve nas serras
+export abstract class Region extends Terrain {
+  abstract zone(c: number, r: number): Zone;
+  // altitude a partir da qual há neve todo o ano (no jogo é mais baixa do que a sério, para se ver)
+  abstract snowLine(c: number, r: number): number;
+  // usa as regras de Portugal em vez das zonas?
+  likePortugal(_c: number, _r: number) { return false; }
+  // célula encostada ao mar
+  coastal(c: number, r: number) {
+    for (let j = Math.max(0, r - 1); j <= Math.min(this.h - 1, r + 2); j++)
+      for (let i = Math.max(0, c - 1); i <= Math.min(this.lastCol, c + 2); i++) if (this.m(i, j) < 0) return true;
+    return false;
+  }
+  // valor de uma tabela [latitude, metros] numa linha da grelha
+  protected line(table: [number, number][], r: number) {
+    const lat = this.f.lat0 + (r / (this.h - 1)) * (this.f.lat1 - this.f.lat0);
+    let i = 1;
+    while (i < table.length - 1 && lat > table[i][0]) i++;
+    const [a, ma] = table[i - 1], [b, mb] = table[i];
+    return ma + (mb - ma) * Math.max(0, Math.min(1, (lat - a) / (b - a)));
+  }
+}
+
 // A grelha da Europa é a de Portugal prolongada: mesmas células, mesmos vértices.
 // No retângulo de Portugal vale o relevo de sempre, e o terreno dessa parte é desenhado por ele.
-export class Europe extends Terrain {
+export class Europe extends Region {
   private readonly raw: Uint8Array;
   private readonly alt: Float32Array;
   private readonly offC: number; private readonly offR: number;
@@ -39,12 +62,6 @@ export class Europe extends Terrain {
     const d = Math.hypot(Math.max(0, -pc, pc - this.pt.w + 1), Math.max(0, -pr, pr - this.pt.h + 1));
     return d < 24 && d < 3 + patches(c, r, 6, 21) * 20;
   }
-  // célula encostada ao mar
-  coastal(c: number, r: number) {
-    for (let j = Math.max(0, r - 1); j <= Math.min(this.h - 1, r + 2); j++)
-      for (let i = Math.max(0, c - 1); i <= Math.min(this.w - 1, c + 2); i++) if (this.m(i, j) < 0) return true;
-    return false;
-  }
   zone(c: number, r: number): Zone {
     const f = this.f;
     // fronteiras irregulares entre zonas
@@ -52,18 +69,11 @@ export class Europe extends Terrain {
     const lon = f.lon0 + (c / (this.w - 1)) * (f.lon1 - f.lon0) + (patches(c, r, 14, 6) - 0.5) * 3;
     return zoneOf(lat, lon);
   }
-  // altitude a partir da qual há neve todo o ano (no jogo é mais baixa do que a sério, para se ver)
-  snowLine(r: number) {
-    const lat = this.f.lat0 + (r / (this.h - 1)) * (this.f.lat1 - this.f.lat0);
-    let i = 1;
-    while (i < SNOW.length - 1 && lat > SNOW[i][0]) i++;
-    const [a, ma] = SNOW[i - 1], [b, mb] = SNOW[i];
-    return ma + (mb - ma) * Math.max(0, Math.min(1, (lat - a) / (b - a)));
-  }
+  snowLine(_c: number, r: number) { return this.line(SNOW, r); }
 }
 const SNOW: [number, number][] = [[35, 2300], [40, 1850], [46, 1950], [55, 1150], [62, 950], [71, 420]];
 
-export type Zone = "temperado" | "mediterraneo" | "boreal" | "artico" | "estepe" | "deserto";
+export type Zone = "temperado" | "mediterraneo" | "boreal" | "artico" | "estepe" | "deserto" | "tropical" | "savana" | "gelo";
 function zoneOf(lat: number, lon: number): Zone {
   if (lat > 67.8 || (lon < -12 && lat > 62)) return "artico";
   if (lat > (lon > 22 ? 57 : 59.5)) return "boreal";
@@ -81,9 +91,12 @@ export const ZONE_COLORS: Record<Zone, [string, string, string]> = {
   artico: ["#a5b47c", "#929d74", "#8c8778"],
   estepe: ["#d2c76c", "#b5ae5a", "#9c8f58"],
   deserto: ["#e8cf8f", "#dab97a", "#ba986a"],
+  tropical: ["#4f9f47", "#3d8b45", "#56804a"],
+  savana: ["#c6bd5a", "#b3a94f", "#a39550"],
+  gelo: ["#f4f6f7", "#f4f6f7", "#f4f6f7"],
 };
 
-// O que cresce numa célula. "forest" (0 a 1) diz se é bosque ou clareira
+// O que cresce numa célula (a "dry" é a planta do deserto). "forest" (0 a 1) diz se é bosque ou clareira
 const TREES: Record<Zone, { density: number; mix: [Kind, number][] }> = {
   temperado: { density: 1.15, mix: [["carvalho", 0.68], ["betula", 0.8], ["pinheiro", 1]] },
   mediterraneo: { density: 0.75, mix: [["sobreiro", 0.5], ["pinheiro", 0.85], ["carvalho", 1]] },
@@ -91,8 +104,14 @@ const TREES: Record<Zone, { density: number; mix: [Kind, number][] }> = {
   artico: { density: 0.3, mix: [["betula", 0.6], ["abeto", 1]] },
   estepe: { density: 0.22, mix: [["carvalho", 0.7], ["betula", 1]] },
   deserto: { density: 0.05, mix: [["sobreiro", 1]] },
+  tropical: { density: 1.9, mix: [["selva", 0.6], ["palmeira", 0.82], ["carvalho", 1]] },
+  savana: { density: 0.55, mix: [["acacia", 0.78], ["palmeira", 0.86], ["carvalho", 1]] },
+  gelo: { density: 0, mix: [["abeto", 1]] },
 };
-export function europeBiome(zone: Zone, meters: number, snow: number, steep: number, forest: number, rand: () => number): Kind[] {
+export function europeBiome(zone: Zone, meters: number, snow: number, steep: number, forest: number, rand: () => number, dry?: Kind): Kind[] {
+  if (zone === "gelo") return rand() < 0.012 ? ["rocha"] : [];
+  // nos desertos fora da Europa: catos na América, palmeiras em África e na Ásia
+  if (dry && zone === "deserto" && meters < snow - 350 && rand() < 0.05) return [dry];
   // por cima da neve só há rochas; logo abaixo, abetos nevados
   if (meters > snow + 250 || steep > 0.3) return rand() < 0.16 ? ["rocha"] : [];
   const out: Kind[] = [];
@@ -102,7 +121,7 @@ export function europeBiome(zone: Zone, meters: number, snow: number, steep: num
     for (let i = 0; i < 2; i++) {
       if (rand() > (cold ? Math.min(density, 0.8) : density) * 0.3) continue;
       const t = rand();
-      out.push(cold ? "abeto" : meters > snow * 0.5 && rand() < 0.6 && zone !== "deserto" ? "pinheiro" : mix.find(([, p]) => t <= p)![0]);
+      out.push(cold ? "abeto" : meters > snow * 0.5 && rand() < 0.6 && zone !== "deserto" && zone !== "tropical" && zone !== "savana" ? "pinheiro" : mix.find(([, p]) => t <= p)![0]);
     }
   }
   if (rand() < (zone === "deserto" ? 0.05 : meters > 700 ? 0.06 : 0)) out.push("rocha");
@@ -208,7 +227,7 @@ export const EUROPE_PLACES: [string, number, number][] = Object.entries(COUNTRIE
   towns.map(([name, lat, lon]): [string, number, number] => [name === country ? name : `${name}, ${country}`, lat, lon]));
 
 // Mares: a primeira caixa que servir (sul, norte, oeste, leste)
-const SEAS: [string, number, number, number, number][] = [
+export const SEAS: [string, number, number, number, number][] = [
   ["Lago Ladoga", 59.8, 61.9, 30.7, 33.2], ["Lago Onega", 60.7, 63, 34, 36.7], ["Lago Vänern", 58.3, 59.5, 12.2, 14.2],
   ["Lago Peipus", 57.8, 59.1, 26.8, 28.3], ["Lago de Rybinsk", 57.9, 59.3, 37, 39.3],
   ["Mar de Azov", 45.3, 47.4, 34.7, 39.4], ["Mar Negro", 40.9, 47, 27.8, 42], ["Mar de Mármara", 40.2, 41.1, 26.7, 30],
@@ -218,6 +237,3 @@ const SEAS: [string, number, number, number, number][] = [
   ["Mar Branco", 63.5, 68, 31.5, 45], ["Mar Báltico", 53.5, 66, 10.6, 30.6], ["Mar do Norte", 50.9, 61, -3.4, 12],
   ["Mar de Barents", 68, 73, 18, 46], ["Mar da Noruega", 61, 73, -6, 18], ["Mar da Gronelândia", 67, 73, -26, -6],
 ];
-export function seaName(lat: number, lon: number) {
-  return SEAS.find(([, s, n, w, e]) => lat >= s && lat <= n && lon >= w && lon <= e)?.[0] ?? "Oceano Atlântico";
-}

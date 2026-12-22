@@ -103,6 +103,8 @@ export class Team {
     }
     return { x: px, z: pz };
   }
+  // o jogador deu a volta ao mapa e apareceu do outro lado
+  shift(dx: number) { this.x += dx; this.cx += dx; }
   // ao viajar depressa, o animal vai ter com o jogador
   leaveBehind() { this.riding = false; this.away = true; }
 

@@ -2,7 +2,7 @@
 // Ligam-se e desligam-se em features.ts.
 import * as B from "@babylonjs/core";
 import { box, cyl, ico, merge, paint, place } from "./characters";
-import { Europe, type Zone } from "./europe";
+import { Region, type Zone } from "./europe";
 import { rng } from "./noise";
 import type { Terrain, World } from "./terrain";
 
@@ -219,9 +219,18 @@ const ZONES: Record<Zone, Mix> = {
   artico: [["rena", 5], ["ovelha", 2], ["cavalo", 2]],
   estepe: [["cavalo", 4], ["boi", 2], ["ovelha", 2]],
   deserto: [["camelo", 5], ["burro", 2]],
+  tropical: [["porco", 3], ["boi", 3], ["veado", 2], ["burro", 1]],
+  savana: [["boi", 3], ["cavalo", 2], ["veado", 3], ["burro", 1], ["camelo", 1]],
+  gelo: [["rena", 1]],
 };
+const AMERICA: Mix = [["cavalo", 4], ["burro", 3], ["boi", 3], ["veado", 1]];
 function mixAt(t: Terrain, c: number, r: number): Mix {
-  if (t instanceof Europe) return ZONES[t.zone(c, r)];
+  if (t instanceof Region) {
+    const zone = t.zone(c, r), { lat, lon } = t.latLon(t.x(c), t.z(r));
+    if (zone === "gelo" && lat < 0) return [];                                            // na Antártida não há renas
+    if (lon < -30 && (zone === "deserto" || zone === "savana")) return AMERICA;           // nem camelos na América
+    return ZONES[zone];
+  }
   if (t.flora === "ilha") return [["boi", 5], ["cavalo", 1], ["burro", 1]];              // Açores: vacas por todo o lado
   const { lat, lon } = t.latLon(t.x(c), t.z(r));
   if (lat > 41 && lon > -7.4) return [["burro", 4], ["boi", 2], ["ovelha", 2], ["veado", 2], ["cavalo", 1]];  // Trás-os-Montes
@@ -271,12 +280,13 @@ export class Herds {
     const alt = this.world.metersAt(x, z);
     if (alt < 10 || alt > MAX_ALT) return [];
     if (Math.hypot(x - this.avoid.x, z - this.avoid.z) < this.avoid.r) return [];
-    const ci = Math.min(t.w - 1, Math.floor(c)), ri = Math.min(t.h - 1, Math.floor(r));
+    const ci = Math.min(t.lastCol, Math.floor(c)), ri = Math.min(t.h - 1, Math.floor(r));
     const mix = mixAt(t, ci, ri);
+    if (!mix.length) return [];
     let pick = rand() * mix.reduce((n, [, k]) => n + k, 0);
     const id = mix.find(([, k]) => (pick -= k) <= 0)?.[0] ?? mix[0][0];
     // na neve só ficam as renas
-    if (id !== "rena" && t instanceof Europe && alt > t.snowLine(ri)) return [];
+    if (id !== "rena" && t instanceof Region && alt > t.snowLine(ci, ri)) return [];
     const [min, max] = SPECIES[id].herd;
     const n = min + Math.floor(rand() * (max - min + 1));
     const out: Beast[] = [];
@@ -303,7 +313,8 @@ export class Herds {
         this.live.delete(key);
       }
       for (const t of this.world.all) t.blocksNear(px, pz, VIEW, BLOCK, (c0, r0, x, z) => {
-        const key = `${t.id}${r0}_${c0}`;
+        if (!t.ready(c0, r0, BLOCK)) return;
+        const key = `${t.id}${r0}_${t.wrap(c0)}`;
         if (!this.live.has(key)) this.live.set(key, { x, z, beasts: this.spawn(t, c0, r0, key) });
       });
     }

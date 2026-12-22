@@ -1,6 +1,6 @@
 # Terra (protótipo)
 
-Relevo real da Europa em 3D low poly, no browser. Um boneco é largado num ponto aleatório de Portugal e pode andar daí até Moscovo, à Islândia ou ao Cabo Norte.
+Relevo real do mundo inteiro em 3D low poly, no browser. Um boneco é largado num ponto aleatório de Portugal e pode ir daí a qualquer continente, a pé, de barco ou de avião.
 
 ## Correr no teu computador
 
@@ -26,8 +26,12 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | Ficheiro | O que faz |
 | --- | --- |
 | `src/main.ts` | Boneco, câmara, controlos e painel |
-| `src/terrain.ts` | O mundo: Portugal, as ilhas e a Europa são grelhas de relevo separadas, cada uma no seu sítio |
+| `src/terrain.ts` | O mundo: Portugal, as ilhas, a Europa e o resto do planeta são grelhas de relevo separadas, cada uma no seu sítio |
 | `src/europe.ts` | A Europa: relevo, zonas de natureza, linha da neve, cidades e nomes dos mares |
+| `src/planet.ts` | O resto do planeta: ladrilhos de relevo pedidos à medida que se anda, lagos, climas e a volta ao mundo |
+| `src/places.ts` | Cidades e lugares do mundo, e os nomes dos mares e lagos |
+| `src/plane.ts` | O avião e o barco rápido: modelos e voo |
+| `src/map.ts` | O mapa-mundo, para escolher para onde voar |
 | `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
 | `src/noise.ts` | Números pseudo-aleatórios repetíveis |
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
@@ -47,6 +51,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
 | `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
 | `public/europa.json`, `tools/build_europe.py` | Relevo da Europa e o script que o gera |
+| `public/mundo/`, `tools/build_world.py` | Relevo do resto do planeta, em ladrilhos, a imagem do mapa e o script que os gera |
 | `public/acores.json`, `tools/build_island.py` | Relevo da ilha do Pico e o script que o gera |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
 
@@ -121,6 +126,25 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - **Forma:** para Portugal ficar como estava, a longitude tem a mesma largura em todo o lado. Os países do norte ficam por isso mais largos do que na realidade, cerca do dobro no norte da Noruega.
 - **Lagos:** só os maiores e mais baixos têm água, ao nível do mar.
 
+## O resto do planeta
+
+- Na mesma escala da Europa, que fica como estava: a grelha do mundo é a da Europa prolongada e só se usa fora dela. Os blocos gravados daí têm o prefixo `mu_`.
+- **Aos bocados:** são 837 ladrilhos de 256 por 256 células em `public/mundo/` (uns 9 MB ao todo). O jogo só pede os que estão perto do jogador ou do destino do avião.
+- **A volta ao mundo:** quem passa a linha da data aparece do outro lado, com tudo à volta igual. A norte e a sul o mapa acaba perto dos polos.
+- **Natureza:** as zonas vêm do mapa de climas de Köppen. Às da Europa juntam-se a tropical, a savana e o gelo.
+- **Lagos:** os maiores do que 250 km² têm água à sua altitude.
+- **Forma:** como na Europa, as terras perto dos polos ficam mais largas do que na realidade.
+- **Açores:** as ilhas verdadeiras foram tiradas do sítio, porque o Pico do jogo fica mais perto de Portugal. As ilhas pequenas de outros arquipélagos aparecem com pouco detalhe.
+
+## Avião, barco rápido e mapa
+
+- Fazem-se no separador *Viagem*: o **Barco rápido** com 25 madeira e 1 metal, o **Avião** com 30 madeira, 5 pedra e 3 metal. O metal vem das rochas da serra, com uma picareta.
+- **Mapa** (ou M): toca-se no sítio e em "Voar para lá", e o avião vai sozinho e aterra. Lisboa a Nova Iorque são uns 25 segundos, a Sydney cerca de um minuto.
+- **Voar** (ou V): levanta voo para pilotar à mão. "Aterrar" desce na terra livre mais próxima; no mar não se aterra.
+- O barco usa-se sozinho ao entrar na água e anda 3,5 vezes mais depressa do que a jangada.
+- Ao recarregar a página a meio de um voo, volta-se ao sítio de onde se levantou.
+- **Ligar e desligar:** `aviao` e `barco` em `src/features.ts`.
+
 ## Os Açores e o dragão
 
 - A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
@@ -138,6 +162,8 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 - Europa: relevo dos mesmos [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) e linha de costa do global-land-mask. Regenera-se com `python3 tools/build_europe.py` (precisa de numpy, scipy, pillow e global-land-mask), sempre depois do continente.
 
+- Resto do planeta: os mesmos Terrain Tiles e linha de costa, o gelo da Gronelândia e da Antártida do ETOPO10, e os climas de Köppen-Geiger do pacote [kgcpy](https://pypi.org/project/kgcpy/). Regenera-se com `tools/build_world.py`, sempre depois da Europa; o que precisa está no cimo do ficheiro.
+
 Para regenerar o continente (Portugal):
 
 ```bash
@@ -150,7 +176,7 @@ O próximo salto de qualidade é usar dados com mais detalhe (SRTM ou Copernicus
 
 ## Ideias para os próximos passos
 
-- Mais desafios e marcos espalhados pela Europa.
-- O resto do planeta.
+- Mais desafios e marcos espalhados pelo mundo.
+- Ilhas pequenas com detalhe próprio, como a Madeira.
 - Ciclo de dia e noite.
 - Personagens mais detalhadas: modelos 3D (por exemplo gerados a partir de uma imagem e acabados no Blender), exportados em glTF.
