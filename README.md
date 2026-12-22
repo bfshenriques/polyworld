@@ -34,9 +34,13 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
 
+## Menu Fabricar
+
+O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
+
 ## Construir em madeira
 
-No menu **Fabricar** há a secção *Construir em madeira*:
+No menu **Fabricar**, no separador *Casas*:
 
 - **Parede de madeira** (2 madeira): aparece uma sombra transparente à frente do boneco, que o acompanha. "Rodar" (ou R) roda-a, "Pôr aqui" (ou Enter) confirma. Fica vermelha se não der para pôr (falta material, mar, ou já há lá uma parede).
 - **Tocar numa parede** mostra setas amarelas: para cima (outro andar), para cada lado (continua a parede) e para a frente (faz um canto na ponta onde se tocou). Cada seta custa 2 madeira e a parede nova fica escolhida, para se continuar. "Retirar" desfaz e devolve 1 madeira.
@@ -50,7 +54,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - Armazém `jogador`: nome, personagem escolhida, posição, direção, km percorridos, inventário, ferramentas e onde está a fogueira.
 - Armazém `mundo`: um registo por bloco (chunk) do mapa onde se apanhou ou construiu alguma coisa, com a lista do que já foi cortado ou apanhado e as peças construídas. Os blocos intactos não se guardam, porque a floresta é gerada sempre igual.
 - A posição grava a cada 3 segundos quando o boneco se mexe, e logo ao mudar de separador ou fechar a página. O inventário e o mundo gravam assim que mudam.
-- "Recomeçar" apaga tudo e volta à escolha da personagem.
+- "Recomeçar o jogo" está nas Opções (roda dentada no cartão do canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.
 - O progresso fica só neste browser e neste dispositivo.
 
 ## Dados do relevo

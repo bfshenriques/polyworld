@@ -10,17 +10,25 @@ export const RESOURCES: { id: Res; label: string; icon: string }[] = [
   { id: "metal", label: "Metal", icon: '<svg viewBox="0 0 24 24"><path d="M3 16 7 9h10l4 7z" fill="#7d8a96"/><path d="M7 9h10l-2 3H9z" fill="#c9d3dc"/></svg>' },
 ];
 
+// Separadores do menu Fabricar. Para acrescentar um tema basta uma linha aqui e usá-lo nas receitas ou nas obras.
+export type Theme = "ferramentas" | "viagem" | "casas";
+export const THEMES: { id: Theme; label: string; icon: string }[] = [
+  { id: "ferramentas", label: "Ferramentas", icon: '<svg viewBox="0 0 24 24"><path d="M7 21 15 6" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M11 3c4-1 8 1 9 6-3-1-5-1-8 0z" fill="#8b96a1"/></svg>' },
+  { id: "viagem", label: "Viagem", icon: '<svg viewBox="0 0 24 24"><path d="M12 3v13" stroke="#8a5a34" stroke-width="2"/><path d="M13 4l7 9h-7z" fill="#d9573b"/><path d="M11 7 6 13h5z" fill="#e9a13b"/><path d="M3 16h18l-3 5H6z" fill="#8a5a34"/></svg>' },
+  { id: "casas", label: "Casas", icon: '<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5z" fill="#d9a86c"/><path d="M2 12 12 3l10 9z" fill="#b5482f"/><path d="M10 15h4v6h-4z" fill="#6f4526"/></svg>' },
+];
+
 export type ItemId = "machado" | "picareta" | "fogueira" | "jangada";
 export interface Recipe {
-  id: ItemId; name: string; what: string;
+  id: ItemId; theme: Theme; name: string; what: string;
   cost: Partial<Record<Res, number>>;
   tool: boolean;           // ferramenta: faz-se uma vez e fica
 }
 export const RECIPES: Recipe[] = [
-  { id: "machado", name: "Machado", what: "Cortas uma árvore com um só golpe.", cost: { madeira: 3, pedra: 2 }, tool: true },
-  { id: "picareta", name: "Picareta", what: "Partes rochas de uma vez e tiras metal das rochas da serra.", cost: { madeira: 3, pedra: 3 }, tool: true },
-  { id: "fogueira", name: "Fogueira", what: "Um acampamento onde estás. Podes voltar lá a qualquer momento.", cost: { madeira: 5, pedra: 3 }, tool: false },
-  { id: "jangada", name: "Jangada", what: "Podes andar no mar e atravessar rios e estuários.", cost: { madeira: 12 }, tool: true },
+  { id: "machado", theme: "ferramentas", name: "Machado", what: "Cortas uma árvore com um só golpe.", cost: { madeira: 3, pedra: 2 }, tool: true },
+  { id: "picareta", theme: "ferramentas", name: "Picareta", what: "Partes rochas de uma vez e tiras metal das rochas da serra.", cost: { madeira: 3, pedra: 3 }, tool: true },
+  { id: "fogueira", theme: "viagem", name: "Fogueira", what: "Um acampamento onde estás. Podes voltar lá a qualquer momento.", cost: { madeira: 5, pedra: 3 }, tool: false },
+  { id: "jangada", theme: "viagem", name: "Jangada", what: "Podes andar no mar e atravessar rios e estuários.", cost: { madeira: 12 }, tool: true },
 ];
 
 export class Inventory {
@@ -63,14 +71,15 @@ export class Inventory {
 // ---------- Interface ----------
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
-// O que aparece na secção "Construir" do menu (vem de building.ts)
-export interface BuildOption { id: string; name: string; what: string; cost: Partial<Record<Res, number>> }
+// Obras que também aparecem no menu (vêm de building.ts)
+export interface BuildOption { id: string; theme: Theme; name: string; what: string; cost: Partial<Record<Res, number>> }
 
 export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void,
   builds: BuildOption[] = [], onBuild: (id: string) => void = () => {}) {
   const bar = document.getElementById("inv")!;
   const list = document.getElementById("receitas")!;
-  const buildList = document.getElementById("obras")!;
+  const tabs = document.getElementById("temas")!;
+  let theme: Theme = THEMES[0].id;
   const panel = document.getElementById("oficina")!;
   const icon = (r: Res) => RESOURCES.find(x => x.id === r)!.icon;
 
@@ -82,28 +91,49 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
     bar.innerHTML = RESOURCES.map(r =>
       `<div class="slot" title="${r.label}">${r.icon}<b>${inv.res[r.id]}</b><span>${r.label}</span></div>`).join("") +
       (inv.tools.size ? `<div class="ferr">${[...inv.tools].map(t => `<span>${esc(RECIPES.find(r => r.id === t)!.name)}</span>`).join("")}</div>` : "");
-    list.innerHTML = RECIPES.map(rc => {
+    tabs.querySelectorAll<HTMLButtonElement>("[role=tab]").forEach(t => {
+      const on = t.dataset.tema === theme;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    list.setAttribute("aria-labelledby", "tema-" + theme);
+    list.innerHTML = RECIPES.filter(rc => rc.theme === theme).map(rc => {
       const owned = rc.tool && inv.has(rc.id);
       const cost = costHTML(rc.cost);
       return `<li>
         <div class="rc-txt"><h3>${rc.name}</h3><p>${rc.what}</p><div class="custos">${cost}</div></div>
         <button type="button" data-id="${rc.id}" ${inv.canMake(rc) ? "" : "disabled"}>${owned ? "Já tens" : "Fazer"}</button>
       </li>`;
-    }).join("");
-    buildList.innerHTML = builds.map(b => `<li>
+    }).join("") + builds.filter(b => b.theme === theme).map(b => `<li>
         <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p><div class="custos">${costHTML(b.cost)}</div></div>
         <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) ? "" : "disabled"}>Construir</button>
       </li>`).join("");
   };
-  buildList.addEventListener("click", e => {
-    const b = (e.target as HTMLElement).closest("button[data-obra]") as HTMLButtonElement | null;
-    if (!b || b.disabled) return;
-    open(false);
-    onBuild(b.dataset.obra!);
+  tabs.innerHTML = THEMES.map(t =>
+    `<button type="button" role="tab" id="tema-${t.id}" data-tema="${t.id}" aria-controls="receitas">${t.icon}<span>${t.label}</span></button>`).join("");
+  const showTheme = (id: Theme) => {
+    theme = id;
+    render();
+    list.scrollTop = 0;
+    document.getElementById("tema-" + id)!.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+  tabs.addEventListener("click", e => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>("[data-tema]");
+    if (b) showTheme(b.dataset.tema as Theme);
+  }, { signal });
+  // Setas do teclado mudam de separador (sem fazer andar o boneco)
+  tabs.addEventListener("keydown", e => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault(); e.stopPropagation();
+    const i = THEMES.findIndex(t => t.id === theme);
+    showTheme(THEMES[(i + step + THEMES.length) % THEMES.length].id);
+    document.getElementById("tema-" + theme)!.focus();
   }, { signal });
   list.addEventListener("click", e => {
-    const b = (e.target as HTMLElement).closest("button[data-id]") as HTMLButtonElement | null;
+    const b = (e.target as HTMLElement).closest("button") as HTMLButtonElement | null;
     if (!b || b.disabled) return;
+    if (b.dataset.obra) { open(false); onBuild(b.dataset.obra); return; }
     const rc = RECIPES.find(r => r.id === b.dataset.id)!;
     if (inv.make(rc)) onMake(rc);
   }, { signal });

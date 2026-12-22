@@ -3,7 +3,10 @@
   <div id="estado">A carregar o motor 3D…</div>
 
   <section id="hud" aria-live="polite">
-    <h1>Terra <span id="quem">protótipo</span></h1>
+    <div class="topo">
+      <h1>Terra <span id="quem">protótipo</span></h1>
+      <button id="opcoes-abrir" type="button" aria-label="Opções" title="Opções"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="5" stroke-width="3.4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" stroke-width="3"/></g></svg></button>
+    </div>
     <p id="lugar">—</p>
     <dl>
       <div><dt>Posição</dt><dd id="coords">—</dd></div>
@@ -31,7 +34,6 @@
   <div id="botoes">
     <button id="fabricar" type="button">Fabricar</button>
     <button id="fogo" type="button" hidden>Voltar à fogueira</button>
-    <button id="cair" type="button">Recomeçar</button>
   </div>
   <div id="aviso" hidden></div>
 
@@ -40,9 +42,21 @@
 
   <section id="oficina" hidden aria-label="Fabricar">
     <header><h2>Fabricar</h2><button id="fechar" type="button" aria-label="Fechar">Fechar</button></header>
-    <ul id="receitas"></ul>
-    <h2 class="sec">Construir em madeira</h2>
-    <ul id="obras"></ul>
+    <div id="temas" role="tablist" aria-label="Temas"></div>
+    <ul id="receitas" role="tabpanel"></ul>
+  </section>
+
+  <section id="opcoes" class="painel" hidden aria-label="Opções">
+    <header><h2>Opções</h2><button id="opcoes-fechar" type="button">Fechar</button></header>
+    <div id="opcoes-inicio">
+      <p>Recomeçar apaga este jogo e volta à escolha da personagem.</p>
+      <button id="cair" type="button">Recomeçar o jogo</button>
+    </div>
+    <div id="opcoes-certeza" hidden>
+      <p><strong>Apagar tudo?</strong> Perdes as casas, as ferramentas e os materiais. Não dá para voltar atrás.</p>
+      <button id="cair-nao" type="button" class="sim">Não, continuar a jogar</button>
+      <button id="cair-sim" type="button">Sim, apagar tudo</button>
+    </div>
   </section>
 
   <div id="obra" class="barra" hidden>
