@@ -70,13 +70,31 @@ export class Planet extends Region {
       const raw = unzlibSync(new Uint8Array(buf)), code = raw.subarray(0, s2);
       // cada byte é a diferença para o da esquerda
       for (let k = 0; k < s2; k++) if (k % this.size) code[k] += code[k - 1];
-      this.tiles[i] = { code, lakes: raw.length > s2 ? raw.subarray(s2) : null, used: this.clock };
+      const lakes = raw.length > s2 ? raw.subarray(s2) : null;
+      this.clearHoles(i, code, lakes);
+      this.tiles[i] = { code, lakes, used: this.clock };
       this.forget();
       this.onLoad();
     }).catch(err => console.warn("Falta um bocado do mapa:", err)) // volta a pedir-se no próximo "need"
       .finally(() => { this.coming.delete(i); });
     this.coming.set(i, p);
     return p;
+  }
+  // onde há uma ilha com relevo próprio, aqui fica só mar
+  private clearHoles(i: number, code: Uint8Array, lakes: Uint8Array | null) {
+    const s = this.size, tc = (i % this.pf.cols) * s, tr = Math.floor(i / this.pf.cols) * s;
+    for (const [c0, r0, c1, r1] of this.holes)
+      for (let r = Math.max(0, r0 - tr); r <= Math.min(s - 1, r1 - tr); r++)
+        for (let c = Math.max(0, c0 - tc); c <= Math.min(s - 1, c1 - tc); c++) {
+          const k = r * s + c;
+          code[k] = 0;
+          if (lakes) lakes[k >> 3] &= ~(1 << (k & 7));
+        }
+  }
+  // Abre um buraco para uma ilha. Chama-se antes de se pedirem pedaços.
+  cut(c0: number, r0: number, cols: number, rows: number) {
+    this.holes.push([c0, r0, c0 + cols, r0 + rows]);
+    this.eu.cut(c0 - this.pf.offC, r0 - this.pf.offR, cols, rows);
   }
   private forget() {
     const live = this.tiles.flatMap((t, i) => (t ? [{ i, used: t.used }] : []));
@@ -119,7 +137,7 @@ export class Planet extends Region {
     const k = (r % s) * s + (c % s);
     return (t.lakes[k >> 3] >> (k & 7) & 1) === 1;
   }
-  hasCell(c: number, r: number) { return !this.inEurope(mod(c, this.n), r, 1); }
+  hasCell(c: number, r: number) { c = mod(c, this.n); return !this.inEurope(c, r, 1) && !this.inHole(c, r); }
   // Como na grelha normal, mas as colunas continuam para lá da borda (com a posição seguida, sem dar o salto)
   blocksNear(x: number, z: number, reach: number, size: number, each: (c0: number, r0: number, x: number, z: number, d: number) => void) {
     const { c, r } = this.toGrid(x, z), nc = reach / this.dx + size, nr = reach / this.dz + size;

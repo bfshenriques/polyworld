@@ -3,6 +3,7 @@
 import * as B from "@babylonjs/core";
 import { box, cyl, ico, merge, paint, place } from "./characters";
 import { Region, type Zone } from "./europe";
+import { Island } from "./islands";
 import { rng } from "./noise";
 import type { Terrain, World } from "./terrain";
 
@@ -230,6 +231,11 @@ function mixAt(t: Terrain, c: number, r: number): Mix {
     if (zone === "gelo" && lat < 0) return [];                                            // na Antártida não há renas
     if (lon < -30 && (zone === "deserto" || zone === "savana")) return AMERICA;           // nem camelos na América
     return ZONES[zone];
+  }
+  if (t instanceof Island) {
+    const zone = t.zoneAt(t.m(c, r));
+    if (t.info.herds) return t.info.herds;
+    if (zone) return ZONES[zone];
   }
   if (t.flora === "ilha") return [["boi", 5], ["cavalo", 1], ["burro", 1]];              // Açores: vacas por todo o lado
   const { lat, lon } = t.latLon(t.x(c), t.z(r));

@@ -36,8 +36,10 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
 | `src/noise.ts` | Números pseudo-aleatórios repetíveis |
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
+| `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos e Tortuga): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
+| `src/island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
@@ -54,6 +56,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `public/europa.json`, `tools/build_europe.py` | Relevo da Europa e o script que o gera |
 | `public/mundo/`, `tools/build_world.py` | Relevo do resto do planeta, em ladrilhos, a imagem do mapa e o script que os gera |
 | `public/acores.json`, `tools/build_island.py` | Relevo da ilha do Pico e o script que o gera |
+| `public/ilhas.json`, `tools/build_islands.py` | Relevo das outras ilhas e o script que o gera (e que as pinta no mapa) |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
 
 ## Menu Fabricar
@@ -64,10 +67,11 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver". De propósito, não diz onde fica cada coisa.
 - Além do dragão, há quatro marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris e o Coliseu de madeira e pedra em Roma. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
+- Nas ilhas há mais seis: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes e o tesouro dos piratas.
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
 - A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
-- **Para outro marco:** o nome em `CHALLENGES` (`src/challenges.ts`), o modelo e uma linha em `SPOTS` (`src/landmarks.ts`).
+- **Para outro marco:** o nome em `CHALLENGES` (`src/challenges.ts`), o modelo e uma linha em `SPOTS` (`src/landmarks.ts`). Numa ilha com relevo próprio, a linha diz qual em `island`, e um terreiro plano pede-se em `pads`, em `tools/build_islands.py`.
 
 ## Bandeiras
 
@@ -135,7 +139,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - **Natureza:** as zonas vêm do mapa de climas de Köppen. Às da Europa juntam-se a tropical, a savana e o gelo.
 - **Lagos:** os maiores do que 250 km² têm água à sua altitude.
 - **Forma:** como na Europa, as terras perto dos polos ficam mais largas do que na realidade.
-- **Açores:** as ilhas verdadeiras foram tiradas do sítio, porque o Pico do jogo fica mais perto de Portugal. As ilhas pequenas de outros arquipélagos aparecem com pouco detalhe.
+- **Açores:** as ilhas verdadeiras foram tiradas do sítio, porque o Pico do jogo fica mais perto de Portugal. As ilhas pequenas de outros arquipélagos aparecem com pouco detalhe, menos as que têm relevo próprio (ver "Ilhas com relevo próprio").
 
 ## Avião, barco rápido e mapa
 
@@ -154,7 +158,16 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
 - O dragão está a dormir num de 6 esconderijos, sorteado em cada jogo novo. Na ilha, o cartão diz se se está frio, morno, quente ou a ferver. Ao chegar perto ele acorda e o desafio fica cumprido.
 - O esconderijo e o desafio cumprido gravam-se no registo do jogador (campo `dragao`). Os jogos gravados antes disto continuam a abrir.
-- Para outra ilha: gerar uma grelha como a do Pico e juntá-la à lista de ilhas do `World`, com um `id` próprio (é o prefixo dos blocos gravados).
+- As outras oito ilhas ficam à volta do Pico, também maiores do que na realidade. Faial, Pico e São Jorge estão quase nos sítios certos entre si. As outras estão do lado certo, mas mais perto, porque entre o Pico do jogo e Portugal não cabiam as distâncias verdadeiras. O Pico não mudou de sítio nem de relevo.
+
+## Ilhas com relevo próprio
+
+- São catorze: as oito dos Açores que não são o Pico, Madeira, Tenerife, Santorini, Páscoa, Galápagos e Tortuga. Têm o dobro do detalhe do resto do planeta e, quase todas, são maiores do que na realidade (`scale`, em `tools/build_islands.py`).
+- **Encaixe:** cada uma ocupa um retângulo de células do planeta, que fica vazio por baixo. O script avisa que terra substitui e para se duas se taparem. Perto da Madeira, as Desertas desapareceram.
+- **Lagoas:** as das Sete Cidades (azul e verde), do Fogo, das Furnas, das Flores e do Corvo estão à altitude delas e um pouco maiores do que a sério.
+- **Natureza e animais:** nos Açores é a mesma do Pico; nas outras, `zones` e `herds` em `src/islands.ts`.
+- **Gravação:** os blocos gravam-se com o id da ilha como prefixo (`flores_`, `madeira_`).
+- **Para outra ilha:** uma linha em `ISLANDS` (`tools/build_islands.py`), correr o script, e uma linha em `INFO` (`src/islands.ts`).
 
 ## Dados do relevo
 
@@ -167,6 +180,8 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - Europa: relevo dos mesmos [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) e linha de costa do global-land-mask. Regenera-se com `python3 tools/build_europe.py` (precisa de numpy, scipy, pillow e global-land-mask), sempre depois do continente.
 
 - Resto do planeta: os mesmos Terrain Tiles e linha de costa, o gelo da Gronelândia e da Antártida do ETOPO10, e os climas de Köppen-Geiger do pacote [kgcpy](https://pypi.org/project/kgcpy/). Regenera-se com `tools/build_world.py`, sempre depois da Europa; o que precisa está no cimo do ficheiro.
+
+- Outras ilhas: os mesmos Terrain Tiles, com a forma e o relevo reais, menos os terreiros dos marcos e o tamanho das lagoas. Regenera-se com `python3 tools/build_islands.py` (numpy, scipy e pillow), sempre depois do resto do planeta.
 
 Para regenerar o continente (Portugal):
 
@@ -181,6 +196,6 @@ O próximo salto de qualidade é usar dados com mais detalhe (SRTM ou Copernicus
 ## Ideias para os próximos passos
 
 - Mais desafios e marcos espalhados pelo mundo.
-- Ilhas pequenas com detalhe próprio, como a Madeira.
+- Mais ilhas com relevo próprio: Berlengas, Malta, Skye, Stromboli, Havai, Zanzibar, Komodo e outras.
 - Ciclo de dia e noite.
 - Personagens mais detalhadas: modelos 3D (por exemplo gerados a partir de uma imagem e acabados no Blender), exportados em glTF.

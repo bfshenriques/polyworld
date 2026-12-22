@@ -4,6 +4,7 @@
 // quando ele se aproxima (sempre iguais) e deitados fora quando se afasta.
 import * as B from "@babylonjs/core";
 import { Region, europeBiome } from "./europe";
+import { Island } from "./islands";
 import { patches, rng } from "./noise";
 import type { Terrain } from "./terrain";
 
@@ -195,7 +196,7 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
     const lists = Object.fromEntries(KINDS.map(k => [k, [] as number[]])) as Record<Kind, number[]>;
     const found: { kind: Kind; x: number; z: number; mountain: boolean; idx: number }[] = [];
     // a planta do deserto muda de continente (na Europa fica como estava)
-    const dry = t.flora !== "mundo" ? undefined : t.latLon(x, z).lon < -30 ? "cato" : "palmeira";
+    const dry = t.flora !== "mundo" && !(t instanceof Island) ? undefined : t.latLon(x, z).lon < -30 ? "cato" : "palmeira";
     const rand = rng(r0 * (t.flora === "europa" ? 4096 : t.flora === "mundo" ? 16384 : 1000) + t.wrap(c0));
     const put = (kind: Kind, x: number, z: number, meters: number) => {
       if (!t.isLand(x, z)) return;
@@ -226,6 +227,17 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
           for (const kind of europeBiome(zone, m, snow, slope, patches(t.wrap(c), r, 7, 11), rand, dry)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
           continue;
         }
+        const zone = t instanceof Island ? t.zoneAt(m) : null;
+        if (zone) {
+          // as células das ilhas são quatro vezes mais pequenas do que as do planeta: só uma parte tem alguma coisa
+          if (t.coastal(c, r) || rand() > 0.38) continue;
+          const slope = Math.max(Math.abs(t.m(c + 1, r) - m), Math.abs(t.m(c, r + 1) - m)) / 1200;
+          if (zone !== "deserto") for (const kind of extras(Math.max(m, 35), rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          for (const kind of europeBiome(zone, m, (t as Island).snow, slope, patches(c, r, 9, 11), rand, dry)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          continue;
+        }
+        // à volta das lagoas não há árvores, para se verem ao longe
+        if (t instanceof Island && t.nearLake(c, r)) continue;
         for (const kind of extras(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
         if (t.flora === "ilha") {
           for (const kind of islandBiome(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);

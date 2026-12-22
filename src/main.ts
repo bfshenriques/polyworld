@@ -15,6 +15,7 @@ import { nearestPlace, waterName, WORLD_PLACES } from "./places";
 import { buildBoat, Flight, type Destination } from "./plane";
 import { mountMapUI } from "./map";
 import { buildGround, SEA_FLOOR } from "./ground";
+import { buildIslands, Island, type IslandsFile } from "./islands";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
 import { AnimalModels, Herds, SPECIES, turn, type Beast } from "./animals";
 import { TAME_COST, Team } from "./cart";
@@ -112,8 +113,8 @@ async function start() {
   const status = $("estado");
   document.body.classList.add("a-escolher");
   const mapFile = (name: string) => fetch(BUILD ? `${name}?v=${BUILD}` : name).then(r => r.json());
-  const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile, PlanetFile]> =
-    Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json"), mapFile("mundo/indice.json")]);
+  const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile, PlanetFile, IslandsFile]> =
+    Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json"), mapFile("mundo/indice.json"), mapFile("ilhas.json")]);
   const mapPiece = (name: string) => fetch(name).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); });
 
   const canvas = $<HTMLCanvasElement>("mundo");
@@ -127,10 +128,11 @@ async function start() {
     input.value = n;
     input.addEventListener("input", () => saveName(i, input.value.trim() || CHARACTERS[i].defaultName));
   });
-  const terrainP = terrainFiles.then(([main, azores, europe, planet]) => {
+  const terrainP = terrainFiles.then(([main, azores, europe, planetFile, islands]) => {
     const mainland = new Terrain(main);
     const eu = new Europe(europe, mainland);
-    return new World(mainland, [new Terrain(azores, AZORES.place(mainland))], eu, new Planet(planet, eu, mapPiece));
+    const planet = new Planet(planetFile, eu, mapPiece);
+    return new World(mainland, [new Terrain(azores, AZORES.place(mainland)), ...buildIslands(islands, planet)], eu, planet);
   });
 
   // Cada volta do ciclo é um jogo novo: escolher personagem, jogar até "Recomeçar"
@@ -145,7 +147,7 @@ async function start() {
   const signal = ac.signal;
   // Há um jogo guardado neste browser? Então retoma-se sem passar pela escolha.
   const terrain = await terrainP;
-  const azores = terrain.islands[0];
+  const azores = terrain.islands[0];   // o Pico, onde está o dragão
   // só conta a grelha de Portugal: acrescentar ilhas ou o resto do mundo não estraga os jogos já gravados
   const mapId = `${terrain.main.w}x${terrain.main.h}`;
   let saved = await loadPlayer(mapId);
@@ -299,7 +301,9 @@ async function start() {
 
   const whereIs = (x: number, z: number) => {
     const ll = terrain.latLon(x, z);
-    if (terrain.patchAt(x, z) === azores) return describeAzores(ll!.lat, ll!.lon);
+    const patch = terrain.patchAt(x, z);
+    if (patch instanceof Island) return patch.describe(x, z);
+    if (patch === azores) return describeAzores(ll!.lat, ll!.lon);
     return ll ? describe(ll.lat, ll.lon, terrain.isLand(x, z) ? "" : waterName(ll.lat, ll.lon, terrain.metersAt(x, z) >= 0)) : "Oceano Atlântico";
   };
 
@@ -445,7 +449,7 @@ async function start() {
   // o que já se descobriu (o dragão tem o seu próprio registo) e os marcos no mapa
   const seen = new Set<string>(saved?.vistos ?? []);
   if (saved?.dragao?.encontrado) seen.add("dragao");
-  const landmarks = buildLandmarks(scene, terrain.europe, groundY, seen);
+  const landmarks = buildLandmarks(scene, terrain, groundY, seen);
   for (const l of landmarks.list) veg.clear(l.x - l.clear, l.z - l.clear, l.x + l.clear, l.z + l.clear);
   const byLandmark = (p: Piece) => corners(p).some(([x, z]) => landmarks.occupied(x, z));
 
@@ -719,7 +723,7 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); }, { signal });
   window.addEventListener("pagehide", saveNow, { signal });
 
-  // ---------- Desafios: o dragão dos Açores e os marcos da Europa ----------
+  // ---------- Desafios: o dragão dos Açores e os marcos do mundo ----------
   // O esconderijo é sorteado em cada jogo novo (e também num jogo gravado antes de haver dragão)
   const crater = buildCrater(scene, azores);
   const dragonSpot = saved?.dragao && HIDEOUTS[saved.dragao.sitio] ? saved.dragao.sitio : Math.floor(Math.random() * HIDEOUTS.length);
@@ -832,6 +836,7 @@ async function start() {
       tip = h.label; warmth = h.id;
     } else {
       to = { x: azores.cx, z: azores.cz };
+      if (here instanceof Island && here.info.azores) title = "Ilha do Pico";   // já se está nos Açores
       const far = Math.round(azores.distance(azores.cx - terrain.gap(pos.x, azores.cx), pos.z));
       tip = (far ? `a ${far} km` : "mesmo aqui") + (canSail() || hasPlane() ? "" : ". Precisas de uma jangada.");
     }
@@ -879,6 +884,11 @@ async function start() {
     pos.set(saved.pos.x, terrain.heightAt(saved.pos.x, saved.pos.z), saved.pos.z);
     heading = saved.direcao || 0;
     distance = saved.percorrido || 0;
+    // o relevo pode ter mudado desde que se gravou: ninguém fica no mar sem ter como sair
+    if (!terrain.isLand(pos.x, pos.z) && !canSail()) {
+      const dry = terrain.shore(pos.x, pos.z, 80);
+      if (dry) pos.set(dry.x, terrain.heightAt(dry.x, dry.z), dry.z);
+    }
     fallV = 0; airborne = 0;
     camera.target.copyFrom(pos);
     settle();

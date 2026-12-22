@@ -12,7 +12,7 @@ const js = (await build({
 })).outputFiles[0].text;
 const babylon = local ? "babylon.js" : "https://cdn.jsdelivr.net/npm/babylonjs@9.28.0/babylon.js";
 if (local) copyFileSync("node_modules/babylonjs/babylon.js", `${out}/babylon.js`);
-for (const f of ["terrain.json", "acores.json", "europa.json"]) copyFileSync(`public/${f}`, `${out}/${f}`);
+for (const f of ["terrain.json", "acores.json", "ilhas.json", "europa.json"]) copyFileSync(`public/${f}`, `${out}/${f}`);
 cpSync("public/mundo", `${out}/mundo`, { recursive: true });
 writeFileSync(`${out}/index.html`, `<meta charset="utf-8">
 <title>Protótipo Terra</title>
