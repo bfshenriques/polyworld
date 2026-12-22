@@ -1,6 +1,7 @@
 // Painel de desafios: o que há para descobrir no mundo e o que já foi visto.
 // Não diz onde fica cada coisa: descobrir isso é que é o desafio.
 
+// Só entra aqui o que é mesmo especial: o que há nas outras ilhas é cenário e não conta como desafio.
 // Os jogos gravam o id: não mudar os que já existem
 export const CHALLENGES = [
   { id: "dragao", name: "Dragão", found: "Encontraste o dragão!" },
@@ -8,12 +9,6 @@ export const CHALLENGES = [
   { id: "natal", name: "Pai Natal", found: "Encontraste o Pai Natal!" },
   { id: "eiffel", name: "Torre Eiffel", found: "Encontraste a Torre Eiffel!" },
   { id: "coliseu", name: "Coliseu", found: "Encontraste o Coliseu!" },
-  { id: "santana", name: "Casinhas de palha", found: "Encontraste as casinhas de Santana!" },
-  { id: "teide", name: "Vulcão Teide", found: "Subiste ao vulcão Teide!" },
-  { id: "santorini", name: "Cúpulas azuis", found: "Encontraste as cúpulas azuis de Santorini!" },
-  { id: "moai", name: "Estátuas moai", found: "Encontraste as estátuas moai!" },
-  { id: "tartarugas", name: "Tartarugas gigantes", found: "Encontraste as tartarugas gigantes!" },
-  { id: "tesouro", name: "Tesouro dos piratas", found: "Encontraste o tesouro dos piratas!" },
 ] as const;
 export type ChallengeId = (typeof CHALLENGES)[number]["id"];
 

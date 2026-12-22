@@ -36,6 +36,9 @@ MAP = "public/mundo/mapa.png"
 #   pico=(x, z)  distância ao centro do Pico do jogo
 #   move=(x, z)  desvio em relação ao sítio verdadeiro
 #   all=True     fica com todas as ilhas da caixa, e não só com a maior
+#   erase        [(lat, lon)] tira do planeta a ilha verdadeira, quando a do jogo não fica por cima dela
+#   sea          [(sul, norte, oeste, leste)] terra do continente dentro da caixa, que passa a mar
+#   oval         (raio oeste-este, raio norte-sul, altitude) ilha inventada, para as que são só um ilhéu
 #   lakes        (nome, cor, lat, lon, raio norte-sul em km, raio oeste-este em km), maiores do que a sério para se verem bem
 #   pads         (lat, lon, raio em unidades do mundo[, altitude]): terreiros planos, para os marcos de landmarks.ts
 ISLANDS = {
@@ -55,6 +58,21 @@ ISLANDS = {
     "santorini": dict(box=(36.325, 36.485, 25.32, 25.49), scale=2.8, all=True, move=(0, -8), pads=[(36.396, 25.455, 8)]),
     "pascoa": dict(box=(-27.21, -27.045, -109.465, -109.205), scale=4, pads=[(-27.122, -109.285, 9)]),
     "galapagos": dict(box=(-1.45, 0.72, -91.75, -89.2), scale=1, all=True, zoom=10, pads=[(-0.70, -90.33, 8)]),
+    # as que têm terra muito perto foram um pouco para o largo, e a verdadeira sai do mapa (erase)
+    "berlengas": dict(box=(39.406, 39.426, -9.522, -9.498), scale=14, all=True, zoom=13, move=(-10, 6), pads=[(39.4148, -9.5073, 4)]),
+    "malta": dict(box=(35.79, 36.09, 14.17, 14.59), scale=1.8, all=True, pads=[(35.885, 14.49, 8)]),
+    "skye": dict(box=(57.02, 57.72, -6.82, -5.64), scale=0.85, move=(-10, 0), erase=[(57.35, -6.25)],
+                 sea=[(57.285, 57.9, -5.92, -5), (57.2, 57.285, -5.655, -5), (57.13, 57.2, -5.74, -5), (56.9, 57.13, -5.8, -5)], pads=[(57.3, -6.3, 8)]),
+    "stromboli": dict(box=(38.765, 38.815, 15.18, 15.245), scale=7, pads=[(38.7925, 15.212, 3)]),
+    "liberdade": dict(box=(40.66, 40.72, -74.09, -74.0), scale=5, oval=(9, 7, 25), move=(34, -52)),
+    "havai": dict(box=(18.88, 20.3, -156.1, -154.78), scale=1, pads=[(19.7, -155.04, 7, 25)]),
+    "noronha": dict(box=(-3.9, -3.8, -32.49, -32.37), scale=5, all=True, pads=[(-3.849, -32.424, 6)]),
+    "santiago": dict(box=(14.89, 15.35, -23.8, -23.41), scale=1.6, move=(-8, 0), pads=[(14.935, -23.6, 7)]),
+    "zanzibar": dict(box=(-6.49, -5.7, 39.16, 39.6), scale=1, move=(3, 5), pads=[(-6.16, 39.24, 7)]),
+    "komodo": dict(box=(-8.76, -8.4, 119.35, 119.58), scale=1.2, move=(-3, -52), erase=[(-8.58, 119.46)], pads=[(-8.562, 119.468, 7)]),
+    "miyajima": dict(box=(34.2, 34.325, 132.24, 132.375), scale=2, move=(-29, -73),
+                     sea=[(34.26, 34.4, 132, 132.275), (34.29, 34.4, 132, 132.3)], pads=[(34.298, 132.325, 6, 25)]),
+    "borabora": dict(box=(-16.56, -16.43, -151.8, -151.69), scale=3.5, all=True, zoom=12, move=(-13, -6), pads=[(-16.495, -151.757, 5, 25)]),
     "tortuga": dict(box=(19.985, 20.105, -73.0, -72.58), scale=2.5, move=(0, 17), pads=[(20.022, -72.74, 6, 25)]),
 }
 
@@ -93,7 +111,7 @@ def mosaic(box, zoom):
     return np.vstack(rows), pos
 
 
-def build(name, box, scale, pico=None, move=(0, 0), all=False, zoom=11, lakes=(), pads=()):
+def build(name, box, scale, pico=None, move=(0, 0), all=False, zoom=11, lakes=(), pads=(), erase=(), oval=None, sea=()):
     s, n, w, e = box
     mid, lon_mid = (s + n) / 2, (w + e) / 2
     kx = KM * math.cos(math.radians(mid))
@@ -115,6 +133,9 @@ def build(name, box, scale, pico=None, move=(0, 0), all=False, zoom=11, lakes=()
     py, px = pos(np.array([n, s]), np.array([w, e]))
     inside = np.zeros(elev.shape, bool)
     inside[max(0, int(py[0])):int(py[1]) + 1, max(0, int(px[0])):int(px[1]) + 1] = True
+    for a, b, c0, c1 in sea:
+        (y1, y0), (x0, x1) = pos(np.array([a, b]), np.array([c0, c1]))
+        inside[max(0, int(y0)):max(0, int(y1)), max(0, int(x0)):max(0, int(x1))] = False
     parts, _ = label((elev > 0) & inside)
     size = np.bincount(parts.ravel())
     size[0] = 0
@@ -126,6 +147,9 @@ def build(name, box, scale, pico=None, move=(0, 0), all=False, zoom=11, lakes=()
     at = pos(LAT, LON)
     land = map_coordinates(mine.astype(np.float32), at, order=1) > 0.5
     h = map_coordinates(smooth, at, order=1)
+    if oval:
+        d = np.hypot((np.arange(W) - (W - 1) / 2)[None] * DX / FINE / oval[0], (np.arange(H) - (H - 1) / 2)[:, None] * DZ / FINE / oval[1])
+        land, h = d <= 1, np.full(d.shape, float(oval[2]))
     assert not (land[0].any() or land[-1].any() or land[:, 0].any() or land[:, -1].any()), f"{name}: há terra na borda"
 
     unit = np.array([kx, KM]) * scale
@@ -169,10 +193,13 @@ with open("public/acores.json") as f:
     pc = json.load(f)
 half = ((pc["lon1"] - pc["lon0"]) * KM * math.cos(math.radians((pc["lat0"] + pc["lat1"]) / 2)) * 1.25 / DX, (pc["lat1"] - pc["lat0"]) * KM * 1.25 / DZ)
 rects["pico"] = (PICO[0] - half[0], PICO[1] - half[1], PICO[0] + half[0], PICO[1] + half[1])
+# (as Berlengas ficam dentro do retângulo de Portugal, no mar)
 rects["portugal"] = (pl["offC"] + eu["offC"], pl["offR"] + eu["offR"], pl["offC"] + eu["offC"] + pt["w"], pl["offR"] + eu["offR"] + pt["h"])
 names = list(rects)
 for i, a in enumerate(names):
     for b in names[i + 1:]:
+        if {a, b} == {"berlengas", "portugal"}:
+            continue
         A, B = rects[a], rects[b]
         assert A[2] <= B[0] or B[2] <= A[0] or A[3] <= B[1] or B[3] <= A[1], f"{a} e {b} tapam-se"
 
@@ -182,6 +209,7 @@ def planet_land(c0, r0, c1, r1):
     T, out = pl["tile"], np.zeros((r1 - r0, c1 - c0), bool)
     raw = np.frombuffer(zlib.decompress(base64.b64decode(eu["data"])), np.uint8).reshape(eu["h"], eu["w"])
     europe = np.cumsum(raw, axis=1, dtype=np.uint8) > 0
+    europe[eu["offR"]:eu["offR"] + pt["h"], eu["offC"]:eu["offC"] + pt["w"]] = np.frombuffer(base64.b64decode(pt["data"]), np.uint8).reshape(pt["h"], pt["w"]) > 0
     tiles = {}
     for r in range(r0, r1):
         for c in range(c0, c1):
@@ -212,6 +240,26 @@ for k in isles:
         if ins:
             print(f"  {k}: substitui {ins} de {len(rs)} células em {pl['lat0'] + rs.mean() * DLAT:.2f}, {pl['lon0'] + cs.mean() * DLON:.2f}")
 
+# A terra verdadeira que sai do planeta, em troços [coluna, linha, células]
+for k, d in ISLANDS.items():
+    runs = []
+    for la, lo in d.get("erase", ()):
+        P, c, r = 60, round(col(lo)), round(row(la))
+        parts, _ = label(planet_land(c - P, r - P, c + P + 1, r + P + 1))
+        near = np.argwhere(parts > 0)
+        a, b = near[np.hypot(*(near - P).T).argmin()]
+        assert np.hypot(a - P, b - P) < 6, f"{k}: não há terra em {la}, {lo}"
+        gone = parts == parts[a, b]
+        print(f"  {k}: sai do planeta a ilha com {gone.sum()} células")
+        assert not (gone[0].any() or gone[-1].any() or gone[:, 0].any() or gone[:, -1].any()), f"{k}: está pegada ao continente"
+        for y, x in np.argwhere(gone):
+            if runs and runs[-1][1] == y + r - P and runs[-1][0] + runs[-1][2] == x + c - P:
+                runs[-1][2] += 1
+            else:
+                runs.append([int(x + c - P), int(y + r - P), 1])
+    if runs:
+        isles[k]["erase"] = runs
+
 with open(OUT, "w") as f:
     json.dump({"fine": FINE, "islands": isles, "source": "Terrain Tiles (Mapzen, AWS Open Data)"}, f)
 
@@ -234,6 +282,9 @@ def paint(q, c0, r0, cw, ch, color):
 
 for k, (c0, r0, c1, r1) in list(rects.items())[:len(isles)]:
     img[top - r1 // 8 + (r1 % 8 < 4):top - r0 // 8 + 1, c0 // 8:c1 // 8 + 1] = sea
+for i in isles.values():
+    for c, r, n in i.get("erase", ()):
+        img[top - r // 8, c // 8:(c + n - 1) // 8 + 1] = sea
 for k, (c0, r0, c1, r1) in list(rects.items())[:len(isles)]:
     paint(built[k][1], c0, r0, c1 - c0, r1 - r0, dry if k in ("santorini", "galapagos", "pascoa") else green)
 c0, r0, c1, r1 = rects["pico"]

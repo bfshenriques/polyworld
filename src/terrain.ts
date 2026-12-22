@@ -44,7 +44,21 @@ export class Terrain {
   z(r: number) { return this.cz + (r - (this.h - 1) / 2) * this.dz; }
   m(c: number, r: number) { return this.meters[r * this.w + c]; }
   // a célula é desta grelha? (a Europa deixa o sítio de Portugal para a grelha dele)
-  hasCell(_c: number, _r: number) { return true; }
+  hasCell(c: number, r: number) { return !this.inHole(c, r); }
+  // Retângulos (em células) onde há uma ilha com relevo próprio: esta grelha não desenha lá nada
+  protected readonly holes: [c0: number, r0: number, c1: number, r1: number][] = [];
+  protected inHole(c: number, r: number) { return this.holes.some(([c0, r0, c1, r1]) => c >= c0 && c < c1 && r >= r0 && r < r1); }
+  // Abre um buraco para uma ilha (o que lá havia passa a mar)
+  cut(c0: number, r0: number, cols: number, rows: number) {
+    this.holes.push([c0, r0, c0 + cols, r0 + rows]);
+    this.blank(c0, r0, cols + 1, rows + 1);
+  }
+  // Passa a mar um retângulo de vértices
+  blank(c0: number, r0: number, cols: number, rows: number) {
+    for (let r = Math.max(0, r0); r < Math.min(this.h, r0 + rows); r++)
+      for (let c = Math.max(0, c0); c < Math.min(this.w, c0 + cols); c++) this.sink(r * this.w + c);
+  }
+  protected sink(i: number) { this.meters[i] = -1; }
   // O planeta dá a volta e o relevo dele chega aos pedaços; nas outras grelhas isto não faz diferença
   wrap(c: number) { return c; }                                     // coluna dentro da grelha
   get lastCol() { return this.w - 1; }                              // onde acabam as células
@@ -130,7 +144,7 @@ export class Terrain {
 export class World {
   readonly all: Terrain[];
   constructor(readonly main: Terrain, readonly islands: Terrain[], readonly europe: Terrain, readonly planet: Planet) {
-    this.all = [main, ...islands, europe, planet];
+    this.all = [...islands, main, europe, planet];
   }
   island(id: string) { return this.islands.find(i => i.id === `${id}_`)!; }
   patchAt(x: number, z: number) { return this.all.find(t => t.covers(x, z)) ?? null; }
