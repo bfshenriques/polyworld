@@ -10,6 +10,8 @@ import { Terrain, World, SEABED, type TerrainFile } from "./terrain";
 import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
+import { buildLandmarks } from "./landmarks";
+import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
@@ -249,10 +251,11 @@ async function start() {
 
   const toast = $("aviso");
   let toastTimer = 0;
-  const say = (msg: string) => {
+  const say = (msg: string, party = false) => {
     toast.textContent = msg; toast.hidden = false;
+    toast.classList.toggle("festa", party);
     clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => (toast.hidden = true), 2600);
+    toastTimer = window.setTimeout(() => (toast.hidden = true), party ? 5000 : 2600);
   };
 
   const whereIs = (x: number, z: number) => {
@@ -288,8 +291,8 @@ async function start() {
       if (k === "escape") { stopPlacing(); return; }
     }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
-    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); craftUI.toggle(); }
-    if (k === "escape") { craftUI.close(); showOptions(false); flagsUI?.close(); select(null); }
+    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); craftUI.toggle(); }
+    if (k === "escape") { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -312,7 +315,7 @@ async function start() {
     $("opcoes-inicio").hidden = false;
     $("opcoes-certeza").hidden = true;
   };
-  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); }, { signal });
+  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); }, { signal });
   // viajar depressa: o boneco cai do céu no sítio
   const jumpTo = (x: number, z: number) => {
     pos.set(x, terrain.heightAt(x, z) + 6, z);
@@ -351,7 +354,7 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || placing) return;
+    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || placing) return;
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     const it = target.item;
     if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
@@ -377,6 +380,12 @@ async function start() {
   const builds = new Builds(scene);
   const groundY = (x: number, z: number) => terrain.heightAt(x, z);
   const onLandPiece = (p: Piece) => corners(p).every(([x, z]) => terrain.isLand(x, z));
+  // o que já se descobriu (o dragão tem o seu próprio registo) e os marcos no mapa
+  const seen = new Set<string>(saved?.vistos ?? []);
+  if (saved?.dragao?.encontrado) seen.add("dragao");
+  const landmarks = buildLandmarks(scene, terrain.europe, groundY, seen);
+  for (const l of landmarks.list) veg.clear(l.x - l.clear, l.z - l.clear, l.x + l.clear, l.z + l.clear);
+  const byLandmark = (p: Piece) => corners(p).some(([x, z]) => landmarks.occupied(x, z));
 
   // Registos do armazém "mundo", um por bloco: o que foi apanhado e o que foi construído
   const chunks = new Map<string, ChunkSave>();
@@ -431,7 +440,7 @@ async function start() {
   function updatePlacing() {
     if (!placing) return;
     const pieces = layout(placing.bp, Math.floor(pos.x / CELL), Math.floor(pos.z / CELL), facingOf(heading), placing.spin, groundY);
-    const clash = pieces.some(p => builds.has(pieceKey(p)));
+    const clash = pieces.some(p => builds.has(pieceKey(p)) || byLandmark(p));
     const land = pieces.every(onLandPiece);
     const afford = inv.canPay(placing.bp.cost);
     const ok = !clash && land && afford && !airborne;
@@ -517,7 +526,7 @@ async function start() {
       cand.push([front, nrm.scale(sgn), new B.Vector3(ex + nrm.x * sgn * 0.9, mid, ez + nrm.z * sgn * 0.9)]);
       for (const [np, dir, at] of cand) {
         if (np.l === 0) np.y = wallGround(np, groundY);  // no chão, cada parede assenta no terreno
-        if (builds.has(pieceKey(np)) || !onLandPiece(np)) continue;
+        if (builds.has(pieceKey(np)) || !onLandPiece(np) || byLandmark(np)) continue;
         makeArrow(arrows, dir, at, opts.length);
         opts.push(np);
       }
@@ -570,7 +579,7 @@ async function start() {
   if (FEATURES.bandeiras) flags.forEach(f => flagModels.add(f));
   $("perde-bandeiras").hidden = !FEATURES.bandeiras;
   const flagsUI = !FEATURES.bandeiras ? null : mountFlagsUI(flags, signal, {
-    open: () => { craftUI.close(); showOptions(false); stopPlacing(); select(null); },
+    open: () => { craftUI.close(); showOptions(false); questsUI.close(); stopPlacing(); select(null); },
     distance: f => Math.hypot(f.x - pos.x, f.z - pos.z),
     rename: () => saveSoon(),
     travel: f => {
@@ -603,6 +612,15 @@ async function start() {
     say(`Bandeira plantada: ${f.nome}`);
   }
 
+  // ---------- Painel de desafios ----------
+  const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); stopPlacing(); select(null); });
+  const discover = (id: ChallengeId) => {
+    seen.add(id);
+    questsUI.refresh();
+    saveNow();
+    say(CHALLENGES.find(c => c.id === id)!.found, true);
+  };
+
   // ---------- Gravar e retomar ----------
   let ended = false;          // depois de "Recomeçar" já não se grava nada desta ronda
   let saveTimer = 0;
@@ -611,6 +629,7 @@ async function start() {
     pos: { x: pos.x, y: pos.y, z: pos.z }, direcao: heading, percorrido: distance,
     inventario: inv.toJSON(), fogueira: fire ? { x: fire.x, z: fire.z } : null,
     dragao: { sitio: dragonSpot, encontrado: dragon.awake },
+    vistos: [...seen].filter(id => id !== "dragao"),
     bandeiras: flags,
     atualizado: Date.now(),
   });
@@ -627,7 +646,7 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); }, { signal });
   window.addEventListener("pagehide", saveNow, { signal });
 
-  // ---------- Desafio: encontrar o dragão dos Açores ----------
+  // ---------- Desafios: o dragão dos Açores e os marcos da Europa ----------
   // O esconderijo é sorteado em cada jogo novo (e também num jogo gravado antes de haver dragão)
   const crater = buildCrater(scene, azores);
   const dragonSpot = saved?.dragao && HIDEOUTS[saved.dragao.sitio] ? saved.dragao.sitio : Math.floor(Math.random() * HIDEOUTS.length);
@@ -643,22 +662,25 @@ async function start() {
     const d = Math.hypot(lair.x - pos.x, lair.z - pos.z);
     if (!dragon.awake && !airborne && d < findAt) {
       dragon.wake();
-      saveNow();
-      toast.hidden = true; // o cartão já dá a notícia, e o aviso tapava o dragão
+      discover("dragao");
     }
-    // para onde aponta a seta: a ilha enquanto se procura; Lisboa para voltar a casa
-    let to: { x: number; z: number } | null = null, tip = "", warmth = "";
-    if (dragon.awake) {
-      tip = "Desafio cumprido!";
-      if (here !== terrain.main) { to = home; tip += " Para voltar, segue a seta."; }
+    const mark = airborne ? null : landmarks.near(pos.x, pos.z);
+    if (mark) { landmarks.find(mark); discover(mark); }
+    // O cartão é uma placa: um lugar, a seta e a distância, sem dizer o que lá está. Aponta para os Açores;
+    // depois de descobertos, a quem anda fora de Portugal aponta Lisboa, para voltar a casa.
+    let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth = "";
+    if (dragon.awake && here !== terrain.main) {
+      to = home; title = "Lisboa";
+      tip = `a ${Math.round(Math.hypot(home.x - pos.x, home.z - pos.z))} km`;
     } else if (onIsland) {
       const h = heat(d);
       tip = h.label; warmth = h.id;
     } else {
       to = { x: azores.cx, z: azores.cz };
-      tip = inv.has("jangada") ? `Segue a seta: Açores a ${Math.round(azores.distance(pos.x, pos.z))} km` : "Mora nos Açores. Precisas de uma jangada.";
+      const far = Math.round(azores.distance(pos.x, pos.z));
+      tip = (far ? `a ${far} km` : "mesmo aqui") + (inv.has("jangada") ? "" : ". Precisas de uma jangada.");
     }
-    questTitle.textContent = dragon.awake ? "Encontraste o dragão!" : "Encontra o dragão";
+    questTitle.textContent = title;
     questTip.textContent = tip;
     quest.dataset.calor = warmth;
     questArrow.toggleAttribute("hidden", !to);
@@ -709,7 +731,7 @@ async function start() {
       const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
       const inMap = terrain.inMap(nx, nz);
       const walled = builds.blocks(pos.x, pos.z, nx, nz, 0.45) // as paredes não se atravessam
-        || dragon.blocks(pos.x, pos.z, nx, nz);
+        || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz);
       if (walled) { /* fica parado, mas pode rodar */ }
       else if (inMap && (terrain.isLand(nx, nz) || inv.has("jangada"))) {
         // subir custa: abranda em encostas
@@ -751,15 +773,17 @@ async function start() {
     updateQuest();
     crater.animate(performance.now() / 1000);
     dragon.animate(performance.now() / 1000, dt, pos.x, pos.z);
+    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
     flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;
     if (targetT <= 0) { targetT = 0.12; findTarget(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
-    // enquanto o dragão acorda, a câmara mostra-o a ele
-    const look = dragon.waking ? dragon.center : pos.add(new B.Vector3(0, 1, 0));
+    // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
+    const reveal = dragon.waking ? dragon.center : landmarks.showing;
+    const look = reveal ?? pos.add(new B.Vector3(0, 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
-    camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (dragon.waking ? 3 : 8))));
+    camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
 
     // grava a posição de vez em quando, se o boneco se mexeu
     saveT -= dt;
@@ -791,7 +815,7 @@ async function start() {
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
   const yes = $<HTMLButtonElement>("cair-sim");
   let yesTimer = 0;
-  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); showOptions($("opcoes").hidden); }, { signal });
+  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); showOptions($("opcoes").hidden); }, { signal });
   $("opcoes-fechar").addEventListener("click", () => showOptions(false), { signal });
   $("cair").addEventListener("click", () => {
     $("opcoes-inicio").hidden = true; $("opcoes-certeza").hidden = false;
@@ -810,7 +834,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "bandeiras-abrir", "bandeiras", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "bandeiras-abrir", "bandeiras", "desafios", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

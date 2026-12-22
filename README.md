@@ -29,6 +29,8 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
 | `src/noise.ts` | Números pseudo-aleatórios repetíveis |
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
+| `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
+| `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/features.ts` | Funcionalidades que se ligam e desligam com `true` ou `false` |
@@ -46,6 +48,15 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 ## Menu Fabricar
 
 O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
+
+## Desafios
+
+- O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver". De propósito, não diz onde fica cada coisa.
+- Além do dragão, há quatro marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris e o Coliseu de madeira e pedra em Roma. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
+- Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
+- A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
+- O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
+- **Para outro marco:** o nome em `CHALLENGES` (`src/challenges.ts`), o modelo e uma linha em `SPOTS` (`src/landmarks.ts`).
 
 ## Bandeiras
 
@@ -110,7 +121,7 @@ O próximo salto de qualidade é usar dados com mais detalhe (SRTM ou Copernicus
 
 ## Ideias para os próximos passos
 
-- Mais desafios espalhados pela Europa (gigantes, por exemplo).
+- Mais desafios e marcos espalhados pela Europa.
 - O resto do planeta.
 - Ciclo de dia e noite.
 - Personagens mais detalhadas: modelos 3D (por exemplo gerados a partir de uma imagem e acabados no Blender), exportados em glTF.

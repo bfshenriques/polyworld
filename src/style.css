@@ -117,7 +117,21 @@ body.a-escolher .barra{display:none!important}
 #bandeiras-lista button{flex:none;width:auto;margin:0}
 #bandeiras-lista span{flex:1;font-size:14px;color:#4b475c}
 
+/* lista de desafios */
+#desafios-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#desafios-lista li{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;background:#ece6d6;color:#4b475c}
+#desafios-lista i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fffcf4;color:#6b6880;font:700 18px "Fredoka",system-ui,sans-serif}
+#desafios-lista b{flex:1;font:700 17px "Fredoka",system-ui,sans-serif}
+#desafios-lista span{font-size:14px;font-weight:700}
+#desafios-lista .visto{background:#e1f0d6;color:var(--ink)}
+#desafios-lista .visto i{background:#2f6b2a;color:#fff}
+#desafios-lista .visto span{color:#2f6b2a}
+
+/* aviso de descoberta: em baixo, para não tapar o que se encontrou */
+#aviso.festa{top:auto;bottom:calc(215px + env(safe-area-inset-bottom,0px));width:max-content;padding:14px 22px;background:#2f6b2a;font:700 19px "Fredoka",system-ui,sans-serif}
+
 @media (pointer:coarse){
+  #aviso.festa{bottom:calc(265px + env(safe-area-inset-bottom,0px))}
   .barra{bottom:calc(250px + env(safe-area-inset-bottom,0px))}
   #inv{bottom:calc(158px + env(safe-area-inset-bottom,0px))}
   #acao{left:auto;transform:none;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px));min-height:84px;max-width:150px;white-space:normal;line-height:1.1;border-radius:24px}

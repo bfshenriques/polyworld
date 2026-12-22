@@ -30,6 +30,7 @@ export interface PlayerSave {
   inventario: { res: Record<string, number>; tools: string[] };
   fogueira: { x: number; z: number } | null;
   dragao?: { sitio: number; encontrado: boolean }; // desafio dos Açores (falta nos jogos mais antigos)
+  vistos?: string[];         // marcos já descobertos, pelos ids de challenges.ts (o dragão fica em "dragao")
   bandeiras?: FlagSave[];    // bandeiras plantadas (falta nos jogos mais antigos)
   atualizado: number;        // Date.now()
 }
