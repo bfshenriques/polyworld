@@ -6,6 +6,8 @@ import * as B from "@babylonjs/core";
 // O que a vegetação precisa de saber do terreno (a classe Terrain cumpre isto)
 export interface Ground {
   w: number; h: number;
+  id: string;                                // prefixo dos blocos ("" no continente)
+  flora?: "ilha";                            // ilhas: outra mistura de plantas
   m(c: number, r: number): number;           // metros, -1 = mar
   x(c: number): number; z(r: number): number; // grelha -> mundo
   heightAt(x: number, z: number): number;
@@ -73,6 +75,14 @@ function biome(lat: number, lon: number, meters: number, steep: number, rand: ()
   }
   if (meters > 700 && rand() < 0.08) out.push("rocha");
   return out;
+}
+// Açores: matas de criptoméria (conífera) e loureiros em baixo, pasto a meio, rocha negra no vulcão
+function islandBiome(meters: number, rand: () => number): Kind[] {
+  if (meters > 1300) return rand() < 0.12 ? ["rocha"] : [];
+  const r = rand();
+  if (r < 0.1) return ["pinheiro"];
+  if (r < 0.17) return ["carvalho"];
+  return r < 0.19 ? ["rocha"] : [];
 }
 // Coisas pequenas que aparecem também nas clareiras: arbustos com bagas, pedras soltas e nascentes
 function extras(meters: number, rand: () => number): Kind[] {
@@ -142,14 +152,14 @@ function buildModels(scene: B.Scene) {
 }
 
 // ---------- Espalhar pelo mapa ----------
-export function buildVegetation(t: Ground, scene: B.Scene) {
+export function buildVegetation(grounds: Ground[], scene: B.Scene) {
   const models = buildModels(scene);
   const chunks: { key: string; center: B.Vector3; slots: Slot[]; items: Item[] }[] = [];
   const byKey = new Map<string, Item[]>();
   const mat = new B.Matrix(), q = new B.Quaternion(), s = new B.Vector3(), p = new B.Vector3();
   let total = 0;
 
-  for (let r0 = 0; r0 < t.h - 1; r0 += CHUNK) {
+  for (const t of grounds) for (let r0 = 0; r0 < t.h - 1; r0 += CHUNK) {
     for (let c0 = 0; c0 < t.w - 1; c0 += CHUNK) {
       const lists = Object.fromEntries(KINDS.map(k => [k, [] as number[]])) as Record<Kind, number[]>;
       const found: { kind: Kind; x: number; z: number; mountain: boolean; idx: number }[] = [];
@@ -169,6 +179,10 @@ export function buildVegetation(t: Ground, scene: B.Scene) {
           const m = t.m(c, r);
           if (m < 0) continue;
           for (const kind of extras(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          if (t.flora === "ilha") {
+            for (const kind of islandBiome(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+            continue;
+          }
           const steep = Math.abs(t.m(c + 1, r) - m) / 2200 + Math.abs(t.m(c, r + 1) - m) / 2500;
           const { lat, lon } = t.latLon(t.x(c), t.z(r));
           // bosques e clareiras: abaixo de 0,42 é quase tudo campo aberto
@@ -182,7 +196,7 @@ export function buildVegetation(t: Ground, scene: B.Scene) {
       for (const k of KINDS) {
         const arr = lists[k];
         if (!arr.length) continue;
-        const mesh = models[k].clone(`${k}_${r0}_${c0}`);
+        const mesh = models[k].clone(`${k}_${t.id}${r0}_${c0}`);
         // Cada bloco precisa da sua própria geometria: as posições das instâncias ficam
         // guardadas na geometria, e clones que a partilham desenhariam todos as mesmas árvores.
         mesh.makeGeometryUnique();
@@ -191,7 +205,7 @@ export function buildVegetation(t: Ground, scene: B.Scene) {
         slots.push(slotOf[k]);
         total += arr.length / 16;
       }
-      const key = `${r0}_${c0}`;
+      const key = `${t.id}${r0}_${c0}`;
       const items: Item[] = found.map((f, n) => ({
         kind: f.kind, x: f.x, z: f.z, mountain: f.mountain, idx: f.idx, slot: slotOf[f.kind],
         hp: f.kind === "rocha" ? 3 : 3, alive: true, chunk: key, n,

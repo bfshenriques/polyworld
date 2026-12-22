@@ -24,6 +24,8 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | Ficheiro | O que faz |
 | --- | --- |
 | `src/main.ts` | Terreno, boneco, câmara, controlos e painel |
+| `src/terrain.ts` | O mundo: o continente e as ilhas são grelhas de relevo separadas, cada uma no seu sítio |
+| `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
@@ -32,6 +34,7 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `index.html` | Página usada pelo Vite |
 | `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
 | `tools/build_terrain.py` | Gera o `terrain.json` a partir dos dados reais |
+| `public/acores.json`, `tools/build_island.py` | Relevo da ilha do Pico e o script que o gera |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
 
 ## Menu Fabricar
@@ -57,13 +60,22 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - "Recomeçar o jogo" está nas Opções (roda dentada no cartão do canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.
 - O progresso fica só neste browser e neste dispositivo.
 
+## Os Açores e o dragão
+
+- A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
+- O dragão está a dormir num de 6 esconderijos, sorteado em cada jogo novo. Na ilha, o cartão diz se se está frio, morno, quente ou a ferver. Ao chegar perto ele acorda e o desafio fica cumprido.
+- O esconderijo e o desafio cumprido gravam-se no registo do jogador (campo `dragao`). Os jogos gravados antes disto continuam a abrir.
+- Para outra ilha: gerar uma grelha como a do Pico e juntá-la à lista de ilhas do `World`, com um `id` próprio (é o prefixo dos blocos gravados).
+
 ## Dados do relevo
 
 - Relevo: [ETOPO10](https://github.com/g2e/etopo10), derivado do ETOPO1 da NOAA. Cada célula tem cerca de 18 km, por isso as serras ficam suaves e mais baixas do que na realidade (a Torre aparece com uns 1600 m).
 - Cristas nas serras: o script acrescenta ruído "ridged" só acima de 250 m, para dar cumes afiados. É textura inventada por cima do relevo real, não detalhe real.
 - Linha de costa: [global-land-mask](https://pypi.org/project/global-land-mask/), com cerca de 1 km de resolução.
 
-Para regenerar:
+- Ilha do Pico: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS Open Data). O relevo é o real, menos a cratera do cimo, que foi alargada para caber a lava e o dragão. Regenera-se com `python3 tools/build_island.py` (precisa de numpy, scipy e pillow).
+
+Para regenerar o continente:
 
 ```bash
 pip install numpy scipy global-land-mask
