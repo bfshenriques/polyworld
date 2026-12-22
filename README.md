@@ -148,7 +148,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 ## Avião, barco rápido e mapa
 
-- Fazem-se no separador *Viagem*: o **Barco rápido** com 25 madeira e 1 metal, o **Avião** com 30 madeira, 5 pedra e 3 metal. O metal vem das rochas da serra, com uma picareta.
+- Fazem-se no separador *Viagem*: o **Barco rápido** com 25 madeira e 1 metal, o **Avião** com 30 madeira, 5 pedra e 3 metal. O metal vem das rochas da serra (acima dos 600 m), com uma picareta: cada uma dá 5 pedra e 3 metal. As outras rochas dão 2 pedra.
 - **Mapa** (ou M): toca-se no sítio e em "Voar para lá", e o avião vai sozinho e aterra. Lisboa a Nova Iorque são uns 25 segundos, a Sydney cerca de um minuto.
 - **O mapa desenha-se por onde se passa** (`src/explored.ts`): 100 km para cada lado do caminho (`SIGHT`), a pé, de barco ou de avião. O resto é papel quadriculado, sem nomes. Pode-se voar para um sítio por descobrir, mas o mapa não diz o que lá está.
 - Os botões + e −, ou a roda do rato, aproximam e afastam. O mapa abre com tudo o que já se conhece à vista.
