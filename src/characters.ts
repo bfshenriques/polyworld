@@ -44,7 +44,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
 ];
 
-// ---------- peças (também usadas pelos animais) ----------
+// ---------- peças (também usadas pelos animais e pela carroça) ----------
 type Piece = B.Mesh;
 export function paint(mesh: B.Mesh, hex: string): Piece {
   mesh.bakeCurrentTransformIntoVertices();
@@ -87,7 +87,7 @@ export function merge(name: string, parts: Piece[], mat: B.Material) {
 export interface Character {
   root: B.TransformNode;
   shadow: B.Mesh;
-  animate(walkT: number, moving: number, time: number): void;
+  animate(walkT: number, moving: number, time: number, seated?: boolean): void;
   dispose(): void;
 }
 
@@ -199,7 +199,15 @@ export function buildCharacter(scene: B.Scene, d: CharacterDef): Character {
   root.scaling.setAll(d.size);
   return {
     root, shadow,
-    animate(walkT, moving, time) {
+    animate(walkT, moving, time, seated = false) {
+      if (seated) {
+        // sentado na carroça, com as rédeas na mão
+        legs[0].rotation.x = legs[1].rotation.x = -1.45;
+        arms[0].rotation.x = arms[1].rotation.x = -0.85 + Math.sin(time * 5) * 0.06 * moving;
+        arms[0].rotation.z = 0.12; arms[1].rotation.z = -0.12;
+        body.position.y = Math.abs(Math.sin(time * 9)) * 0.05 * moving;
+        return;
+      }
       const swing = Math.sin(walkT) * 0.75 * moving;
       legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
       arms[0].rotation.x = -swing * 0.8; arms[1].rotation.x = swing * 0.8;

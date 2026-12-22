@@ -19,6 +19,8 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 2. No repositório: Settings → Pages → Source: **GitHub Actions**.
 3. O workflow em `.github/workflows/pages.yml` compila e publica a cada push. O link fica em `https://<utilizador>.github.io/<repositorio>/`.
 
+Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao separador, depois de gravar (`src/update.ts`).
+
 ## Onde está cada coisa
 
 | Ficheiro | O que faz |
@@ -34,6 +36,7 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/animals.ts` | Animais: espécies, modelos e manadas |
+| `src/cart.ts` | O animal domado e a carroça |
 | `src/features.ts` | Funcionalidades que se ligam e desligam com `true` ou `false` |
 | `src/flags.ts` | Bandeiras: o modelo no mapa e a lista para viajar até elas |
 | `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
@@ -72,6 +75,15 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 - **O que fazem:** pastam e andam à volta do seu sítio. Os mansos param a olhar para o jogador; os veados e as renas fogem. Não entram no mar nem nos marcos, e não atravessam paredes.
 - As manadas são geradas à medida que se anda (até 65 km), sempre nos mesmos sítios, e não se gravam.
 - **Ligar e desligar:** `animais` em `src/features.ts`.
+
+## Carroças
+
+- Ao pé de um cavalo, boi ou burro aparece "Domar" (2 comida). O animal fica com arreios vermelhos e segue o jogador. Só se tem um de cada vez: ao trocar, o outro volta a ser livre.
+- A **Carroça** (10 madeira e 2 pedra, em *Viagem*) faz-se uma vez e prende-se ao animal. "Subir à carroça" (ou F) para conduzir, "Descer" para voltar a andar a pé.
+- Cada um tem o seu jeito, no campo `pull` de `SPECIES`: o cavalo é o mais rápido, o burro não abranda nas subidas e o boi traz mais madeira e pedra.
+- A carroça não anda na água. Quando o jogador vai de jangada ou viaja para uma bandeira ou para a fogueira, o animal aparece ao pé dele em terra.
+- Grava-se no registo do jogador (campo `animal`); a carroça está nas ferramentas.
+- **Ligar e desligar:** `carrocas` em `src/features.ts`. Precisa dos animais ligados.
 
 ## Construir em madeira
 
