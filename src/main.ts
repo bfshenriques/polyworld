@@ -663,7 +663,7 @@ async function start() {
     if (!dragon.awake && !airborne && d < findAt) {
       dragon.wake();
       saveNow();
-      say("Encontraste o dragão! Ele acordou e gostou de ti.");
+      toast.hidden = true; // o cartão já dá a notícia, e o aviso tapava o dragão
     }
     // para onde aponta a seta: a ilha enquanto se procura; Lisboa para voltar a casa
     let to: { x: number; z: number } | null = null, tip = "", warmth = "";
@@ -771,8 +771,10 @@ async function start() {
     targetT -= dt;
     if (targetT <= 0) { targetT = 0.12; findTarget(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
+    // enquanto o dragão acorda, a câmara mostra-o a ele
+    const look = dragon.waking ? dragon.center : pos.add(new B.Vector3(0, 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
-    camera.target.copyFrom(B.Vector3.Lerp(camera.target, pos.add(new B.Vector3(0, 1, 0)), Math.min(1, dt * 8)));
+    camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (dragon.waking ? 3 : 8))));
 
     // grava a posição de vez em quando, se o boneco se mexeu
     saveT -= dt;

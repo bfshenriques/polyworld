@@ -199,6 +199,8 @@ export function buildDragon(scene: B.Scene, x: number, z: number, groundY: (x: n
   const RADIUS = 2.1;
   return {
     get awake() { return awake; },
+    get waking() { return awake && since < 5; },  // os segundos da festa: levanta-se e cospe fogo
+    center: new B.Vector3(x, y + 1.6, z),
     wake() { awake = true; since = 0; snore.show(false); },
     // o dragão não se atravessa, mas deixa sempre sair quem estiver em cima dele
     blocks(x0: number, z0: number, x1: number, z1: number) {
