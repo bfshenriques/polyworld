@@ -17,16 +17,21 @@
   </section>
 
   <section id="escolha" hidden>
-    <h2>Escolhe a personagem</h2>
+    <div>
+      <h2>Escolhe a personagem</h2>
+      <p id="escolha-foto">Dá-lhe a tua cara com uma foto de frente, sem chapéu. A foto não sai deste aparelho.</p>
+    </div>
     <div class="opcoes">
       <div class="opcao">
         <label for="nome0">Nome</label>
         <input id="nome0" maxlength="16" autocomplete="off">
+        <div id="cara0" class="cara"></div>
         <button id="esc0" type="button">Jogar com este</button>
       </div>
       <div class="opcao">
         <label for="nome1">Nome</label>
         <input id="nome1" maxlength="16" autocomplete="off">
+        <div id="cara1" class="cara"></div>
         <button id="esc1" type="button">Jogar com este</button>
       </div>
     </div>
@@ -71,6 +76,11 @@
         <label>Inventário<input type="checkbox" role="switch" name="inventario"></label>
         <label>Nomes nos botões<input type="checkbox" role="switch" name="nomes"></label>
       </fieldset>
+      <div id="opcoes-cara">
+        <h3>A cara do boneco</h3>
+        <p>Usa uma foto de frente, com boa luz e sem chapéu. A foto não sai deste aparelho.</p>
+        <div id="cara" class="cara"></div>
+      </div>
       <p>Recomeçar apaga este jogo e volta à escolha da personagem.</p>
       <button id="cair" type="button">Recomeçar o jogo</button>
     </div>

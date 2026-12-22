@@ -1,6 +1,9 @@
 // Personagens low poly feitas só com formas simples (sem modelos 3D externos).
 // Cada personagem é descrita por uma ficha (CharacterDef): proporções, cabelo e cores.
 import * as B from "@babylonjs/core";
+import { mountFaceUI, type Faces } from "./face-ui";
+import { FEATURES } from "./features";
+import type { Face, Part } from "./head";
 
 export interface CharacterDef {
   id: string;
@@ -84,92 +87,141 @@ export function merge(name: string, parts: Piece[], mat: B.Material) {
   return m;
 }
 
+// Triângulos já com cor (a cabeça feita a partir de uma foto)
+function fromPart(s: B.Scene, part: Part, soft: number): Piece {
+  const n = part.p.length / 3, v = new B.VertexData();
+  const colors = new Float32Array(n * 4), indices = Array.from({ length: n }, (_, i) => i), normals: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const t = Math.floor(i / 3) * 3;
+    colors.set([part.c[t] / 255, part.c[t + 1] / 255, part.c[t + 2] / 255, 1], i * 4);
+  }
+  B.VertexData.ComputeNormals(part.p, indices, normals);
+  // luz mais suave: a forma lê-se pelas cores da foto, e as sombras de cada face não a podem tapar
+  for (let i = 0; i < n * 3; i += 3) {
+    const out = new B.Vector3(part.p[i], part.p[i + 1] - 2.45, part.p[i + 2] + 0.1).normalize();
+    const v = new B.Vector3(normals[i], normals[i + 1], normals[i + 2]).scale(1 - soft).addInPlace(out.scale(soft)).normalize();
+    normals[i] = v.x; normals[i + 1] = v.y; normals[i + 2] = v.z;
+  }
+  v.positions = part.p; v.indices = indices; v.normals = normals; v.colors = colors; v.uvs = new Float32Array(n * 2);
+  const m = new B.Mesh("p", s);
+  v.applyToMesh(m);
+  return m;
+}
+
 export interface Character {
   root: B.TransformNode;
+  setFace(face: Face | null): void;     // a cabeça da foto, ou null para a de origem
   shadow: B.Mesh;
   animate(walkT: number, moving: number, time: number, seated?: boolean): void;
   dispose(): void;
 }
 
 // Constrói a personagem com os pés em y = 0, virada para +z. Altura total ≈ 3,2 × size.
-export function buildCharacter(scene: B.Scene, d: CharacterDef): Character {
+export function buildCharacter(scene: B.Scene, base: CharacterDef, photo?: Face): Character {
   const s = scene;
+  let d = base, face: Face | null = null;
+  const wear = (f: Face | null) => { face = f; d = f ? { ...base, skin: f.skin } : base; };
+  wear(photo ?? null);
   const mat = new B.StandardMaterial("pers_" + d.id, s);
   mat.specularColor = B.Color3.Black();
   const root = new B.TransformNode("jogador", s);
   const body = new B.TransformNode("corpo", s);
   body.parent = root;
 
-  // ----- tronco e cabeça (parte fixa) -----
-  const P: Piece[] = [];
   const HIP = 1.05, CHEST = 1.5, HEAD = 2.55;
-  P.push(paint(place(box(s, 0.74, 0.28, 0.44), 0, HIP + 0.02, 0), d.shorts));
-  P.push(paint(place(cyl(s, 0.88, 0.8, 0.74, 6), 0, CHEST, 0, 1, 1, 0.62), d.shirt));
-  if (d.shirtPanel) P.push(paint(place(box(s, 0.32, 0.84, 0.04), 0, CHEST, 0.235), d.shirtPanel));
-  if (d.shirtStripe) for (const x of [-0.18, 0.18]) P.push(paint(place(box(s, 0.045, 0.84, 0.045), x, CHEST, 0.232), d.shirtStripe));
-  P.push(paint(place(cyl(s, 0.08, 0.42, 0.5, 6), 0, CHEST + 0.44, 0.02, 1, 1, 0.8), d.collar));
-  P.push(paint(place(cyl(s, 0.22, 0.2, 0.24, 6), 0, CHEST + 0.55, 0), d.skin));         // pescoço
+  // Cada malha guarda a receita das suas peças, para se poder refazer com outra cara
+  const made: { mesh: B.Mesh; parts: () => Piece[] }[] = [];
+  const make = (name: string, parent: B.TransformNode, parts: () => Piece[]) => {
+    const mesh = merge(name + "_" + d.id, parts(), mat);
+    mesh.parent = parent;
+    made.push({ mesh, parts });
+  };
 
-  // cabeça grande, ao estilo boneco
-  P.push(paint(place(ico(s, 0.64), 0, HEAD, 0, 1, 1.06, 0.96), d.skin));
-  for (const x of [-1, 1]) {
-    P.push(paint(place(ico(s, 0.13, 0), x * 0.63, HEAD - 0.02, -0.02, 0.6, 1, 1), d.skin));        // orelhas
-    P.push(paint(place(ico(s, 0.085, 1), x * 0.21, HEAD + 0.03, 0.56), "#2a1a14"));                // olhos
-    P.push(paint(place(ico(s, 0.03, 0), x * 0.21 + 0.03, HEAD + 0.07, 0.635), "#ffffff"));         // brilho
-    P.push(paint(place(box(s, 0.2, 0.05, 0.05), x * 0.22, HEAD + 0.2, 0.55, 1, 1, 1, 0, 0, x * -0.12), d.hair)); // sobrancelhas
-  }
-  P.push(paint(place(ico(s, 0.08, 0), 0, HEAD - 0.08, 0.63, 1, 0.9, 0.8), d.skin));               // nariz
-  // sorriso: meio disco virado para baixo
-  const mouthR = d.smile === "aberto" ? 0.19 : 0.13;
-  const mouth = M.CreateDisc("p", { radius: mouthR, arc: 0.5, tessellation: 10 }, s);
-  P.push(paint(place(mouth, 0, HEAD - 0.22, 0.6, 1, d.smile === "aberto" ? 0.75 : 0.45, 1, 0, Math.PI, Math.PI), "#7a2a2a"));
-  if (d.smile === "aberto") P.push(paint(place(box(s, 0.3, 0.06, 0.02), 0, HEAD - 0.245, 0.612), "#ffffff"));
-  // bochechas rosadas
-  for (const x of [-1, 1]) P.push(paint(place(ico(s, 0.08, 1), x * 0.36, HEAD - 0.12, 0.49, 1, 0.6, 0.5), "#e98b78"));
+  // ----- cabeça da foto -----
+  const photoHead = (f: Face): Piece[] => {
+    const P = [paint(place(ico(s, 0.6), 0, HEAD + 0.02, -0.1, 1, 1.04, 0.95), f.skin)];
+    for (const x of [-1, 1]) P.push(paint(place(ico(s, 0.13, 0), x * f.earX, HEAD - 0.04, -0.04, 0.6, 1.1, 1), f.skin));
+    P.push(fromPart(s, f.face, 0.7));
+    if (f.hair.p.length) P.push(fromPart(s, f.hair, 0.35));
+    if (f.showBeard && f.beard.p.length) P.push(fromPart(s, f.beard, 0.4));
+    return P;
+  };
 
-  // ----- cabelo -----
-  const top = new B.Vector3(0, HEAD + 0.05, -0.04);
-  if (d.hairStyle === "espetado") {
-    P.push(paint(place(ico(s, 0.67), 0, HEAD + 0.2, -0.06, 1, 0.62, 1), d.hair));
-    for (let i = 0; i < 16; i++) {
-      const phi = (i / 16) * Math.PI * 2 + (i % 2) * 0.2;
-      const theta = 0.3 + (i % 3) * 0.3;                 // ângulo a partir da vertical
-      const dir = new B.Vector3(Math.sin(theta) * Math.sin(phi), Math.cos(theta), Math.sin(theta) * Math.cos(phi) - 0.15);
-      P.push(spike(s, top.add(dir.scale(0.5)), dir, 0.3 + (i % 4) * 0.05, 0.3, d.hair));
+  // ----- cabeça de origem -----
+  const ownHead = (): Piece[] => {
+    const P: Piece[] = [];
+    // cabeça grande, ao estilo boneco
+    P.push(paint(place(ico(s, 0.64), 0, HEAD, 0, 1, 1.06, 0.96), d.skin));
+    for (const x of [-1, 1]) {
+      P.push(paint(place(ico(s, 0.13, 0), x * 0.63, HEAD - 0.02, -0.02, 0.6, 1, 1), d.skin));        // orelhas
+      P.push(paint(place(ico(s, 0.085, 1), x * 0.21, HEAD + 0.03, 0.56), "#2a1a14"));                // olhos
+      P.push(paint(place(ico(s, 0.03, 0), x * 0.21 + 0.03, HEAD + 0.07, 0.635), "#ffffff"));         // brilho
+      P.push(paint(place(box(s, 0.2, 0.05, 0.05), x * 0.22, HEAD + 0.2, 0.55, 1, 1, 1, 0, 0, x * -0.12), d.hair)); // sobrancelhas
     }
-    // franja curta para a frente
-    for (const x of [-0.28, -0.08, 0.12, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.38, 0.4), new B.Vector3(x * 0.4, 0.35, 1), 0.3, 0.22, d.hair));
-  } else {
-    P.push(paint(place(ico(s, 0.71), 0, HEAD + 0.18, -0.1, 1.05, 0.78, 1.05), d.hair));
-    for (let i = 0; i < 22; i++) {
-      const phi = (i / 22) * Math.PI * 2 + (i % 2) * 0.25;
-      const theta = 0.7 + (i % 4) * 0.3;                  // sobretudo para os lados e para trás: cabelo farto
-      const back = Math.cos(phi) < -0.2 ? 0.45 : 0.1;     // atrás cai mais
-      const dir = new B.Vector3(Math.sin(theta) * Math.sin(phi), Math.cos(theta) - back, Math.sin(theta) * Math.cos(phi) - 0.25);
-      P.push(spike(s, top.add(dir.scale(0.55)), dir, 0.4 + (i % 3) * 0.1, 0.36, d.hair));
+    P.push(paint(place(ico(s, 0.08, 0), 0, HEAD - 0.08, 0.63, 1, 0.9, 0.8), d.skin));               // nariz
+    // sorriso: meio disco virado para baixo
+    const mouthR = d.smile === "aberto" ? 0.19 : 0.13;
+    const mouth = M.CreateDisc("p", { radius: mouthR, arc: 0.5, tessellation: 10 }, s);
+    P.push(paint(place(mouth, 0, HEAD - 0.22, 0.6, 1, d.smile === "aberto" ? 0.75 : 0.45, 1, 0, Math.PI, Math.PI), "#7a2a2a"));
+    if (d.smile === "aberto") P.push(paint(place(box(s, 0.3, 0.06, 0.02), 0, HEAD - 0.245, 0.612), "#ffffff"));
+    // bochechas rosadas
+    for (const x of [-1, 1]) P.push(paint(place(ico(s, 0.08, 1), x * 0.36, HEAD - 0.12, 0.49, 1, 0.6, 0.5), "#e98b78"));
+
+    // ----- cabelo -----
+    const top = new B.Vector3(0, HEAD + 0.05, -0.04);
+    if (d.hairStyle === "espetado") {
+      P.push(paint(place(ico(s, 0.67), 0, HEAD + 0.2, -0.06, 1, 0.62, 1), d.hair));
+      for (let i = 0; i < 16; i++) {
+        const phi = (i / 16) * Math.PI * 2 + (i % 2) * 0.2;
+        const theta = 0.3 + (i % 3) * 0.3;                 // ângulo a partir da vertical
+        const dir = new B.Vector3(Math.sin(theta) * Math.sin(phi), Math.cos(theta), Math.sin(theta) * Math.cos(phi) - 0.15);
+        P.push(spike(s, top.add(dir.scale(0.5)), dir, 0.3 + (i % 4) * 0.05, 0.3, d.hair));
+      }
+      // franja curta para a frente
+      for (const x of [-0.28, -0.08, 0.12, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.38, 0.4), new B.Vector3(x * 0.4, 0.35, 1), 0.3, 0.22, d.hair));
+    } else {
+      P.push(paint(place(ico(s, 0.71), 0, HEAD + 0.18, -0.1, 1.05, 0.78, 1.05), d.hair));
+      for (let i = 0; i < 22; i++) {
+        const phi = (i / 22) * Math.PI * 2 + (i % 2) * 0.25;
+        const theta = 0.7 + (i % 4) * 0.3;                  // sobretudo para os lados e para trás: cabelo farto
+        const back = Math.cos(phi) < -0.2 ? 0.45 : 0.1;     // atrás cai mais
+        const dir = new B.Vector3(Math.sin(theta) * Math.sin(phi), Math.cos(theta) - back, Math.sin(theta) * Math.cos(phi) - 0.25);
+        P.push(spike(s, top.add(dir.scale(0.55)), dir, 0.4 + (i % 3) * 0.1, 0.36, d.hair));
+      }
+      // franja a cair sobre a testa
+      for (const x of [-0.32, -0.12, 0.1, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.5, 0.3), new B.Vector3(x * 0.5, -0.15, 1), 0.32, 0.24, d.hair));
     }
-    // franja a cair sobre a testa
-    for (const x of [-0.32, -0.12, 0.1, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.5, 0.3), new B.Vector3(x * 0.5, -0.15, 1), 0.32, 0.24, d.hair));
-  }
-  if (d.headband) {
-    const band = M.CreateTorus("p", { diameter: 1.34, thickness: 0.11, tessellation: 10 }, s);
-    P.push(paint(place(band, 0, HEAD + 0.4, -0.08, 1, 1, 1, -0.3, 0, 0.05), d.headband));
-    // nó da fita, de lado
-    for (const a of [0.5, -0.2]) P.push(paint(place(box(s, 0.06, 0.34, 0.16), 0.64, HEAD + 0.22, -0.42, 1, 1, 1, a, 0, 0.3), d.headband));
-  }
-  const torso = merge("tronco_" + d.id, P, mat);
-  torso.parent = body;
+    if (d.headband) {
+      const band = M.CreateTorus("p", { diameter: 1.34, thickness: 0.11, tessellation: 10 }, s);
+      P.push(paint(place(band, 0, HEAD + 0.4, -0.08, 1, 1, 1, -0.3, 0, 0.05), d.headband));
+      // nó da fita, de lado
+      for (const a of [0.5, -0.2]) P.push(paint(place(box(s, 0.06, 0.34, 0.16), 0.64, HEAD + 0.22, -0.42, 1, 1, 1, a, 0, 0.3), d.headband));
+    }
+    return P;
+  };
+
+  // ----- tronco e cabeça (parte fixa) -----
+  make("tronco", body, () => {
+    const P: Piece[] = [];
+    P.push(paint(place(box(s, 0.74, 0.28, 0.44), 0, HIP + 0.02, 0), d.shorts));
+    P.push(paint(place(cyl(s, 0.88, 0.8, 0.74, 6), 0, CHEST, 0, 1, 1, 0.62), d.shirt));
+    if (d.shirtPanel) P.push(paint(place(box(s, 0.32, 0.84, 0.04), 0, CHEST, 0.235), d.shirtPanel));
+    if (d.shirtStripe) for (const x of [-0.18, 0.18]) P.push(paint(place(box(s, 0.045, 0.84, 0.045), x, CHEST, 0.232), d.shirtStripe));
+    P.push(paint(place(cyl(s, 0.08, 0.42, 0.5, 6), 0, CHEST + 0.44, 0.02, 1, 1, 0.8), d.collar));
+    P.push(paint(place(cyl(s, 0.22, 0.2, 0.24, 6), 0, CHEST + 0.55, 0), d.skin));         // pescoço
+    return P.concat(face ? photoHead(face) : ownHead());
+  });
 
   // ----- braços e pernas (rodam no ombro e na anca) -----
   const limbs: B.TransformNode[] = [];
-  const makeLimb = (name: string, pivot: B.Vector3, parts: Piece[]) => {
+  const makeLimb = (name: string, pivot: B.Vector3, parts: () => Piece[]) => {
     const node = new B.TransformNode(name, s);
     node.parent = body; node.position.copyFrom(pivot);
-    merge(name + "_" + d.id, parts, mat).parent = node;
+    make(name, node, parts);
     limbs.push(node);
     return node;
   };
-  const arms = [-1, 1].map(x => makeLimb("braco", new B.Vector3(x * 0.46, CHEST + 0.34, 0), [
+  const arms = [-1, 1].map(x => makeLimb("braco", new B.Vector3(x * 0.46, CHEST + 0.34, 0), () => [
     paint(place(cyl(s, 0.32, 0.27, 0.3, 6), x * 0.03, -0.12, 0), d.sleeve),
     paint(place(cyl(s, 0.52, 0.17, 0.19, 6), x * 0.05, -0.5, 0), d.undersleeve ?? d.skin),
     paint(place(ico(s, 0.12), x * 0.06, -0.82, 0.02), d.skin),
@@ -187,7 +239,7 @@ export function buildCharacter(scene: B.Scene, d: CharacterDef): Character {
     if (d.sockBand) parts.push(paint(place(cyl(s, 0.05, 0.23, 0.23, 6), 0, -0.7, 0), d.sockBand));
     return parts;
   };
-  const legs = [-1, 1].map(x => makeLimb("perna", new B.Vector3(x * 0.19, HIP + 0.02, 0), legParts(x)));
+  const legs = [-1, 1].map(x => makeLimb("perna", new B.Vector3(x * 0.19, HIP + 0.02, 0), () => legParts(x)));
 
   // sombra redonda
   const shadow = M.CreateDisc("sombra", { radius: 0.9, tessellation: 12 }, s);
@@ -199,6 +251,16 @@ export function buildCharacter(scene: B.Scene, d: CharacterDef): Character {
   root.scaling.setAll(d.size);
   return {
     root, shadow,
+    setFace(f) {
+      wear(f);
+      // muda a forma que já lá está, para as cópias de silhouette.ts mudarem também
+      for (const { mesh, parts } of made) {
+        const next = merge("p", parts(), mat);
+        B.VertexData.ExtractFromMesh(next).applyToGeometry(mesh.geometry!);
+        mesh.refreshBoundingInfo();
+        next.dispose();
+      }
+    },
     animate(walkT, moving, time, seated = false) {
       if (seated) {
         // sentado na carroça, com as rédeas na mão
@@ -222,12 +284,13 @@ export function buildCharacter(scene: B.Scene, d: CharacterDef): Character {
 
 // ---------- Ecrã de escolha ----------
 // Mostra as personagens lado a lado num pequeno palco e espera pela escolha.
-export function chooseCharacter(engine: B.Engine, names: string[]): Promise<number> {
+// "faces" são as caras tiradas de fotos; "onFace" avisa quando uma muda.
+export function chooseCharacter(engine: B.Engine, names: string[], faces: Faces, onFace: () => void): Promise<number> {
   const scene = new B.Scene(engine);
   scene.clearColor = B.Color4.FromHexString("#9fd3e6ff");
   const hemi = new B.HemisphericLight("ceu", new B.Vector3(0, 1, 0), scene);
   hemi.intensity = 0.6; hemi.groundColor = B.Color3.FromHexString("#6b7a60");
-  const sun = new B.DirectionalLight("sol", new B.Vector3(-0.5, -1, 0.6), scene);
+  const sun = new B.DirectionalLight("sol", new B.Vector3(-0.5, -1, -0.8), scene); // de frente, para se verem as caras;
   sun.intensity = 0.9; sun.diffuse = B.Color3.FromHexString("#fff1d6");
 
   // palco: ilha de relva low poly
@@ -238,7 +301,7 @@ export function chooseCharacter(engine: B.Engine, names: string[]): Promise<numb
   stage.material = stMat;
 
   const chars = CHARACTERS.map((d, i) => {
-    const c = buildCharacter(scene, d);
+    const c = buildCharacter(scene, d, faces[d.id]);
     const x = (i === 0 ? 1 : -1) * 1.55; // a câmara olha de frente, por isso o 1.º fica à esquerda no ecrã
     c.root.position.set(x, 0, 0);
     c.root.rotation.y = (i === 0 ? -1 : 1) * 0.18;
@@ -267,9 +330,16 @@ export function chooseCharacter(engine: B.Engine, names: string[]): Promise<numb
   const panel = document.getElementById("escolha")!;
   panel.hidden = false;
   const ac = new AbortController();
+  const plays = names.map((_, i) => document.getElementById("esc" + i) as HTMLButtonElement);
+  document.getElementById("escolha-foto")!.hidden = !FEATURES.foto;
+  if (FEATURES.foto) CHARACTERS.forEach((d, i) => mountFaceUI(document.getElementById("cara" + i)!, faces[d.id] ?? null, ac.signal, f => {
+    if (f) faces[d.id] = f; else delete faces[d.id];
+    chars[i].setFace(f);
+    onFace();
+  }, on => { for (const b of plays) b.disabled = on; }));   // não se começa a jogar com uma foto a meio
   return new Promise(resolve => {
     names.forEach((_, i) => {
-      document.getElementById("esc" + i)!.addEventListener("click", () => {
+      plays[i].addEventListener("click", () => {
         ac.abort(); // desliga os dois botões, para não ficarem ativos na próxima ronda
         panel.hidden = true;
         window.removeEventListener("resize", onResize);
