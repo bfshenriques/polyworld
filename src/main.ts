@@ -10,10 +10,10 @@ import { Terrain, World, SEABED, type TerrainFile } from "./terrain";
 import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
-import { buildLandmarks } from "./landmarks";
-import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
+import { buildLandmarks } from "./landmarks";
+import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const SPEED = 9;           // km por segundo de jogo
@@ -767,13 +767,13 @@ async function start() {
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
     ground3d.update(pos);
     veg.update(pos);
+    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
     // o mar acompanha o jogador, para nunca acabar
     water.position.x = seabed.position.x = pos.x;
     water.position.z = seabed.position.z = pos.z;
     updateQuest();
     crater.animate(performance.now() / 1000);
     dragon.animate(performance.now() / 1000, dt, pos.x, pos.z);
-    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
     flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;

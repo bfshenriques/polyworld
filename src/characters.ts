@@ -44,7 +44,7 @@ export const CHARACTERS: CharacterDef[] = [
   },
 ];
 
-// ---------- peças (também usadas pelos animais e pela carroça) ----------
+// ---------- peças (também usadas pelos animais) ----------
 type Piece = B.Mesh;
 export function paint(mesh: B.Mesh, hex: string): Piece {
   mesh.bakeCurrentTransformIntoVertices();
