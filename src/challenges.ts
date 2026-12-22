@@ -1,6 +1,8 @@
 // Painel de desafios: o que há para descobrir no mundo e o que já foi visto.
 // Não diz onde fica cada coisa: descobrir isso é que é o desafio.
 
+import { setButton } from "./icons";
+
 // Só entra aqui o que é mesmo especial: o que há nas outras ilhas é cenário e não conta como desafio.
 // Os jogos gravam o id: não mudar os que já existem
 export const CHALLENGES = [
@@ -19,7 +21,7 @@ export function mountChallengesUI(seen: Set<string>, signal: AbortSignal, onOpen
   const button = document.getElementById("desafios-abrir")!;
   const refresh = () => {
     const done = CHALLENGES.filter(c => seen.has(c.id)).length;
-    button.textContent = `Desafios ${done}/${CHALLENGES.length}`;
+    setButton(button, "desafios", `Desafios ${done}/${CHALLENGES.length}`);
     document.getElementById("desafios-conta")!.textContent = done === CHALLENGES.length
       ? "Já viste tudo. Parabéns!" : `Já viste ${done} de ${CHALLENGES.length}. Explora o mundo para encontrares os outros.`;
     document.getElementById("desafios-lista")!.replaceChildren(...CHALLENGES.map(c => {

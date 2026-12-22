@@ -52,6 +52,8 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/flags.ts` | Bandeiras: o modelo no mapa e a lista para viajar até elas |
 | `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
 | `src/vegetation.ts` | Árvores e rochas: pinhais e carvalhais no Norte, montado de sobreiros no Alentejo, rochas nas serras |
+| `src/screen.ts` | O que se vê no ecrã: esconder tudo, inventário, cartão do sítio e nomes dos botões |
+| `src/icons.ts` | Os símbolos dos botões |
 | `src/style.css`, `src/shell.html` | Aspeto e elementos do ecrã |
 | `index.html` | Página usada pelo Vite |
 | `public/terrain.json` | Relevo já processado (gerado pelo script abaixo) |
@@ -61,6 +63,14 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `public/acores.json`, `tools/build_island.py` | Relevo da ilha do Pico e o script que o gera |
 | `public/ilhas.json`, `tools/build_islands.py` | Relevo das outras ilhas e o script que o gera (e que as pinta no mapa) |
 | `tools/build_page.mjs` | Gera uma versão numa só página, com o Babylon.js de um CDN |
+
+## O que se vê no ecrã
+
+- **No telemóvel** o ecrã começa limpo: botões só com símbolo, e o inventário e o cartão do sítio fechados. A mochila e o alfinete abrem-nos e fecham-nos. **No computador** começa tudo à vista, com símbolo e nome.
+- O **olho** (ou H) esconde tudo menos ele próprio, o joystick e o botão de ação. Outro toque volta a mostrar o que lá estava. A tecla I abre e fecha o inventário.
+- Nas **Opções** escolhe-se o que se vê: onde estou, posição e altitude, seta para os Açores, inventário e nomes nos botões.
+- As escolhas ficam guardadas neste dispositivo (`terra.ecra`, no localStorage) e não se perdem ao recomeçar o jogo.
+- **Para outro botão:** um símbolo em `ICONS` (`src/icons.ts`) e `data-icon` no HTML, em `src/shell.html` e `index.html`.
 
 ## Menu Fabricar
 
@@ -117,7 +127,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - Armazém `jogador`: nome, personagem escolhida, posição, direção, km percorridos, inventário, ferramentas, onde está a fogueira e as bandeiras.
 - Armazém `mundo`: um registo por bloco (chunk) do mapa onde se apanhou ou construiu alguma coisa, com a lista do que já foi cortado ou apanhado e as peças construídas. Os blocos intactos não se guardam, porque a floresta é gerada sempre igual.
 - A posição grava a cada 3 segundos quando o boneco se mexe, e logo ao mudar de separador ou fechar a página. O inventário e o mundo gravam assim que mudam.
-- "Recomeçar o jogo" está nas Opções (roda dentada no cartão do canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.
+- "Recomeçar o jogo" está nas Opções (roda dentada no canto superior esquerdo). Pede confirmação, apaga tudo e volta à escolha da personagem.
 - O progresso fica só neste browser e neste dispositivo.
 
 ## Alturas

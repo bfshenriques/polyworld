@@ -6,6 +6,8 @@ import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, b
 import { showBehind } from "./silhouette";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
+import { drawIcons, setButton, type IconId } from "./icons";
+import { mountScreenUI } from "./screen";
 import type { Item } from "./vegetation";
 import { Terrain, World, EXAG, SEABED, type TerrainFile } from "./terrain";
 import { Europe, type EuropeFile } from "./europe";
@@ -113,6 +115,7 @@ let saveGame: () => Promise<unknown> = async () => {}; // grava a ronda que esti
 async function start() {
   keepUpdated(() => saveGame());
   const status = $("estado");
+  drawIcons();
   document.body.classList.add("a-escolher");
   const mapFile = (name: string) => fetch(BUILD ? `${name}?v=${BUILD}` : name).then(r => r.json());
   const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile, PlanetFile, IslandsFile]> =
@@ -333,8 +336,9 @@ async function start() {
   // Teclado
   const keys = new Set<string>();
   window.addEventListener("keydown", e => {
-    if ((e.target as HTMLElement).tagName === "INPUT" || rocket.flying) return;
-    const k = e.key.toLowerCase();
+    const k = e.key.toLowerCase(), field = e.target as HTMLInputElement;
+    // a escrever um nome não se joga; num interruptor das Opções só o espaço é que é dele
+    if ((field.tagName === "INPUT" && (field.type !== "checkbox" || k === " ")) || rocket.flying) return;
     if (placing) {
       if (!e.repeat && k === "r") spinPlacing();
       if (!e.repeat && (k === "enter" || k === "e")) { e.preventDefault(); confirmPlacing(); return; }
@@ -343,6 +347,8 @@ async function start() {
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
     if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); craftUI.toggle(); }
     if (!e.repeat && k === "m") mapUI.toggle();
+    if (!e.repeat && k === "i") screenUI.toggleBag();
+    if (!e.repeat && k === "h") screenUI.toggleAll();
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
     if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); select(null); }
@@ -377,6 +383,9 @@ async function start() {
     $("opcoes-inicio").hidden = false;
     $("opcoes-certeza").hidden = true;
   };
+  const screenUI = mountScreenUI(signal, {
+    hide: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); },
+  });
   $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); }, { signal });
   // viajar depressa: o boneco cai do céu no sítio
   const jumpTo = async (x: number, z: number) => {
@@ -405,6 +414,8 @@ async function start() {
     palmeira: "Cortar palmeira", acacia: "Cortar acácia", selva: "Cortar árvore da selva", cato: "Cortar cato",
     rocha: "Partir rocha", arbusto: "Apanhar bagas", nascente: "Encher água",
   };
+  // o resto são árvores: machado
+  const ACTION_ICON: Record<string, IconId> = { rocha: "picareta", arbusto: "bagas", nascente: "agua" };
   const findTarget = () => {
     const onLand = terrain.isLand(pos.x, pos.z);
     const it = onLand && !airborne ? veg.nearest(pos.x, pos.z, REACH) : null;
@@ -421,7 +432,10 @@ async function start() {
     const label = !target ? "" : "rocket" in target ? "Entrar no foguetão" : "coast" in target ? "Encher água"
       : "beast" in target ? `${team?.animal ? "Trocar por" : "Domar"} ${speciesName(target.beast.a.id)}` : LABEL[target.item.kind];
     actionBtn.hidden = !target || !!placing || !launchBar.hidden;
-    if (target) actionBtn.innerHTML = (touch ? "" : "<kbd>E</kbd>") + label;
+    if (!target) return;
+    const icon: IconId = "rocket" in target ? "foguetao" : "coast" in target ? "agua" : "beast" in target ? (team?.animal ? "trocar" : "domar")
+      : ACTION_ICON[target.item.kind] ?? "machado";
+    setButton(actionBtn, icon, label, touch ? "" : "E");
   };
   // tirar uma coisa do mapa e gravar o bloco onde estava
   const take = (it: Item) => {
@@ -767,7 +781,7 @@ async function start() {
   $("perde-animal").hidden = !team;
   function refreshCart() {
     cartBtn.hidden = !team?.ready;
-    cartBtn.textContent = team?.riding ? "Descer" : "Subir à carroça";
+    setButton(cartBtn, team?.riding ? "descer" : "subir", team?.riding ? "Descer" : "Subir à carroça");
   }
   function tame(b: Beast) {
     if (!team || !herds) return;
@@ -808,7 +822,7 @@ async function start() {
   let walkRadius = 0;           // a distância da câmara antes de levantar voo
   function refreshFlight() {
     flyBtn.hidden = !hasPlane() && !flight.active;
-    flyBtn.textContent = flight.active ? "Aterrar" : "Voar";
+    setButton(flyBtn, flight.active ? "aterrar" : "voar", flight.active ? "Aterrar" : "Voar");
     if (!flight.active && walkRadius) { camera.radius = walkRadius; walkRadius = 0; }
   }
   inv.onChange(refreshFlight);

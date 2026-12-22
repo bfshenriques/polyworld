@@ -6,15 +6,11 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 #app{position:fixed;inset:0}
 #mundo{width:100%;height:100%;display:block;outline:none;touch-action:none}
 #estado{position:absolute;inset:0;display:grid;place-items:center;font:700 20px "Fredoka",system-ui,sans-serif;color:#1e4a5c;background:linear-gradient(#9fd3e6,#cfe9d8);padding:24px;text-align:center}
-#hud{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));background:var(--card);border-radius:16px;padding:12px 16px 12px;box-shadow:0 6px 0 rgba(30,27,42,.18);max-width:min(300px,calc(100vw - 24px))}
-.topo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
-#hud h1{font:700 22px/1 "Fredoka",system-ui,sans-serif;margin:0;padding-top:4px}
-#opcoes-abrir{flex:none;width:44px;height:44px;margin:-6px -10px -8px 0;padding:10px;border:0;border-radius:12px;background:none;color:#6b6880;cursor:pointer}
-#opcoes-abrir svg{display:block;width:24px;height:24px}
-#opcoes-abrir:focus-visible{outline:3px solid var(--ink);outline-offset:-2px}
+#hud{position:absolute;top:calc(68px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));background:var(--card);border-radius:16px;padding:12px 16px 12px;box-shadow:0 6px 0 rgba(30,27,42,.18);max-width:min(300px,calc(100vw - 24px))}
+#hud h1{font:700 22px/1 "Fredoka",system-ui,sans-serif;margin:0 0 6px}
 #hud h1 span{font-weight:500;font-size:13px;color:#6b6880;margin-left:4px}
-#lugar{margin:0 0 8px;font-weight:800;font-size:16px;color:var(--accent)}
-#hud dl{margin:0;display:grid;grid-template-columns:auto auto auto;gap:4px 14px}
+#lugar{margin:0;font-weight:800;font-size:16px;color:var(--accent)}
+#hud dl{margin:8px 0 0;display:grid;grid-template-columns:auto auto auto;gap:4px 14px}
 #hud dt{font-size:12px;color:#6b6880}
 #hud dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
 #desafio{display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid #e2dccb}
@@ -35,7 +31,7 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 
 
 /* ecrã de escolha */
-body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolher #ajuda,body.a-escolher #inv,body.a-escolher #acao{display:none!important}
+body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolher #ajuda,body.a-escolher #inv,body.a-escolher #acao{display:none!important}
 #escolha{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #escolha h2{margin:0;text-align:center;font:700 clamp(26px,6vw,40px)/1.05 "Fredoka",system-ui,sans-serif;color:#17384a}
 .opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px;width:100%;margin:0 auto}
@@ -47,12 +43,24 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 .opcao button:active{transform:translateY(3px);box-shadow:0 2px 0 #9c3a25}
 .opcao button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 
-/* botões do canto */
-#botoes{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:calc(12px + env(safe-area-inset-right,0px));display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-#botoes button{min-height:44px;padding:0 16px;border:0;border-radius:14px;font:700 15px "Fredoka",system-ui,sans-serif;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:0 5px 0 rgba(30,27,42,.22)}
+/* botões dos cantos: símbolo e nome. Os da direita enchem uma coluna e, quando não há altura, passam para outra ao lado */
+.botoes{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));display:flex;gap:10px;pointer-events:none}
+#canto{left:calc(12px + env(safe-area-inset-left,0px))}
+#botoes{right:calc(12px + env(safe-area-inset-right,0px));display:grid;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,44px);max-height:calc(100% - 150px);height:100%;direction:rtl;justify-items:start}
+.botoes button{pointer-events:auto;direction:ltr;display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 14px 0 10px;border:0;border-radius:14px;font:700 15px "Fredoka",system-ui,sans-serif;white-space:nowrap;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:0 5px 0 rgba(30,27,42,.22)}
+.botoes svg{flex:none;width:26px;height:26px}
+.botoes [aria-pressed=true]{background:#e1f0d6}
 #botoes #fabricar{background:var(--accent);color:#fff;box-shadow:0 5px 0 #9c3a25}
-#botoes button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(30,27,42,.3)}
-#botoes button:focus-visible,#acao:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.botoes button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(30,27,42,.3)}
+.botoes button:focus-visible,#acao:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* o que se escolheu ver (screen.ts). O nome dos botões só se esconde à vista: os leitores de ecrã continuam a lê-lo */
+.sem-sitio #hud,.sem-posicao #hud dl,.sem-seta #desafio,.sem-inventario #inv{display:none}
+.sem-nomes :is(.botoes,#acao) .nome{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.sem-nomes .botoes button{width:44px;padding:0}
+.limpo :is(#hud,#botoes,#inv,#ajuda,#canto button:not(#esconder)){display:none}
+.limpo #esconder{opacity:.75}
+.limpo #joy{opacity:.6}
 
 /* inventário */
 #inv{position:absolute;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(48px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 24px);pointer-events:none}
@@ -71,8 +79,9 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 }
 
 /* botão de ação */
-#acao{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#1e1b2a;color:#fff;font:700 16px "Fredoka",system-ui,sans-serif;box-shadow:0 5px 0 rgba(0,0,0,.3);cursor:pointer;white-space:nowrap}
-#acao kbd{font:700 13px "Nunito",system-ui,sans-serif;background:rgba(255,255,255,.2);border-radius:6px;padding:1px 7px;margin-right:8px}
+#acao{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#1e1b2a;color:#fff;font:700 16px "Fredoka",system-ui,sans-serif;box-shadow:0 5px 0 rgba(0,0,0,.3);cursor:pointer;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:8px}
+#acao svg{flex:none;width:26px;height:26px}
+#acao kbd{font:700 13px "Nunito",system-ui,sans-serif;background:rgba(255,255,255,.2);border-radius:6px;padding:1px 7px}
 
 /* oficina e opções */
 #oficina,.painel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100% - 40px);display:flex;flex-direction:column;background:#fffcf4;border-radius:20px;padding:16px;box-shadow:0 10px 0 rgba(30,27,42,.2),0 20px 60px rgba(0,0,0,.25)}
@@ -103,6 +112,16 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 .painel div button{display:block;width:100%;min-height:52px;font-size:16px}
 .painel div button+button{margin-top:12px}
 .painel button.sim{background:var(--accent);border-color:var(--accent);color:#fff}
+#opcoes-ver{margin:0 0 16px;padding:0 0 10px;border:0;border-bottom:1px solid #ece6d6}
+#opcoes-ver legend{padding:0 0 4px;font-weight:800;font-size:16px}
+#opcoes-ver label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px;cursor:pointer}
+#opcoes-ver .parte{padding-left:18px;color:#4b475c}
+#opcoes-ver label:has(:disabled){opacity:.45;cursor:default}
+#opcoes-ver input{appearance:none;flex:none;width:48px;height:28px;margin:0;border-radius:999px;background:#bdb7a6;cursor:inherit;transition:background .15s}
+#opcoes-ver input::before{content:"";display:block;width:22px;height:22px;margin:3px;border-radius:50%;background:#fff;transition:transform .15s}
+#opcoes-ver input:checked{background:#2f6b2a}
+#opcoes-ver input:checked::before{transform:translateX(20px)}
+#opcoes-ver input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #cair,#cair-sim{color:#a1321f}
 #cair-sim:disabled{opacity:.45;cursor:default}
 
@@ -116,7 +135,7 @@ body.a-escolher #hud,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolhe
 body.a-escolher .barra{display:none!important}
 
 /* viagem de foguetão: só se vê o céu e os avisos; a cortina escurece o ecrã ao mudar de cena */
-body.a-viajar :is(#hud,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
+body.a-viajar :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
 body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px));width:max-content;background:var(--card);color:var(--ink);font:700 19px "Fredoka",system-ui,sans-serif}
 #cortina{position:absolute;inset:0;background:#070b1d;opacity:0;pointer-events:none;transition:opacity .6s}
 #cortina.fechada{opacity:1}
@@ -177,15 +196,14 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
   .ferr svg{width:24px;height:24px}
   .ferr span{display:none}
   #inv{bottom:calc(158px + env(safe-area-inset-bottom,0px))}
-  #acao{left:auto;transform:none;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px));min-height:84px;max-width:150px;white-space:normal;line-height:1.1;border-radius:24px}
+  #acao{left:auto;transform:none;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(40px + env(safe-area-inset-bottom,0px));min-height:84px;max-width:150px;white-space:normal;line-height:1.1;border-radius:24px;flex-direction:column;gap:4px;padding:10px 16px}
+  #acao svg{width:34px;height:34px}
+  .sem-nomes #acao{width:84px;padding:0;border-radius:50%}
+  .sem-nomes #acao svg{width:44px;height:44px}
+  #hud h1{display:none}
   #acao kbd{display:none}
 }
-/* telemóvel deitado: os botões do canto em duas colunas */
-@media (max-height:480px){
-  #botoes{display:grid;grid-template-columns:auto auto;direction:rtl;gap:8px;justify-items:stretch}
-  #botoes button{min-height:40px;padding:0 12px;font-size:14px}
-}
-/* e o inventário em baixo, entre o joystick e a ação, para não tapar o painel */
+/* telemóvel deitado: o inventário em baixo, entre o joystick e a ação, para não tapar o painel */
 @media (pointer:coarse) and (max-height:480px){
   #inv{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
   #joy{width:100px;height:100px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
@@ -193,9 +211,16 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
   #aviso.festa{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:520px){
-  #hud{padding:10px 12px;max-width:calc(100vw - 150px)}
+  #hud{padding:10px 12px;max-width:calc(100vw - 132px)}
+  .botoes{gap:8px}
+  /* os três da esquerda não cabem com nome ao lado do Fabricar */
+  #canto .nome{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #canto button{width:44px;padding:0}
   #hud dl{grid-template-columns:auto auto;gap:2px 10px}
   #hud dl div:first-child{grid-column:1/-1}
-  #botoes button{min-height:40px;padding:0 12px;font-size:14px}
   .slot{width:56px}
+}
+/* telemóvel de pé com o inventário aberto: a coluna de símbolos acaba antes dele */
+@media (pointer:coarse) and (min-height:481px) and (max-width:520px){
+  .sem-nomes:not(.sem-inventario) #botoes{max-height:calc(100% - 290px)}
 }
