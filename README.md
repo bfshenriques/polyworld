@@ -33,6 +33,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
+| `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/animals.ts` | Animais: espécies, modelos e manadas |
@@ -108,7 +109,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 
 - **Relevo:** `EXAG`, em `src/terrain.ts`, diz quanto as montanhas são exageradas (12 vezes). Nas ilhas as encostas do meio sobem mais do que o cume, para o Pico ser um cone.
 - **Árvores:** em média têm o dobro da altura do boneco. Cada tipo afina-se em `TREE_SIZE`, em `src/vegetation.ts` (largura e altura).
-- **Ver o boneco:** a câmara sobe sozinha quando há um monte à frente, e as árvores entre ela e o boneco ficam transparentes.
+- **Ver o boneco:** a câmara sobe sozinha quando há um monte à frente, e o boneco vê-se, meio transparente, através do que o tapa (`src/silhouette.ts`).
 - **Casas:** assentam à altura do chão à porta e o alicerce desce até ao terreno. Cada bloco gravado diz com que `EXAG` as obras foram assentes (campo `relevo`). Se o `EXAG` mudar, voltam a assentar sozinhas ao abrir o jogo.
 
 ## A Europa
