@@ -44,9 +44,9 @@ export const CHARACTERS: CharacterDef[] = [
   },
 ];
 
-// ---------- peças ----------
+// ---------- peças (também usadas pelos animais) ----------
 type Piece = B.Mesh;
-function paint(mesh: B.Mesh, hex: string): Piece {
+export function paint(mesh: B.Mesh, hex: string): Piece {
   mesh.bakeCurrentTransformIntoVertices();
   mesh.convertToFlatShadedMesh();
   const c = B.Color3.FromHexString(hex);
@@ -57,15 +57,15 @@ function paint(mesh: B.Mesh, hex: string): Piece {
   return mesh;
 }
 const M = B.MeshBuilder;
-function place(m: B.Mesh, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
+export function place(m: B.Mesh, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) {
   m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.rotation.set(rx, ry, rz);
   return m;
 }
-function cyl(s: B.Scene, h: number, dTop: number, dBot: number, tess = 6) {
+export function cyl(s: B.Scene, h: number, dTop: number, dBot: number, tess = 6) {
   return M.CreateCylinder("p", { height: h, diameterTop: dTop, diameterBottom: dBot, tessellation: tess }, s);
 }
-function ico(s: B.Scene, r: number, sub = 1) { return M.CreateIcoSphere("p", { radius: r, subdivisions: sub }, s); }
-function box(s: B.Scene, w: number, h: number, d: number) { return M.CreateBox("p", { width: w, height: h, depth: d }, s); }
+export function ico(s: B.Scene, r: number, sub = 1) { return M.CreateIcoSphere("p", { radius: r, subdivisions: sub }, s); }
+export function box(s: B.Scene, w: number, h: number, d: number) { return M.CreateBox("p", { width: w, height: h, depth: d }, s); }
 
 // cone a apontar numa direção, com a base em "at" (para madeixas de cabelo)
 function spike(s: B.Scene, at: B.Vector3, dir: B.Vector3, len: number, width: number, hex: string) {
@@ -78,7 +78,7 @@ function spike(s: B.Scene, at: B.Vector3, dir: B.Vector3, len: number, width: nu
   return paint(m, hex);
 }
 
-function merge(name: string, parts: Piece[], mat: B.Material) {
+export function merge(name: string, parts: Piece[], mat: B.Material) {
   const m = B.Mesh.MergeMeshes(parts, true, true)!;
   m.name = name; m.material = mat; m.isPickable = false;
   return m;

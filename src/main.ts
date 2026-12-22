@@ -10,6 +10,7 @@ import { Terrain, World, SEABED, type TerrainFile } from "./terrain";
 import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
+import { AnimalModels, Herds } from "./animals";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
@@ -635,6 +636,14 @@ async function start() {
   const lair = azores.fromLatLon(lairLat, lairLon);
   const dragon = buildDragon(scene, lair.x, lair.z, groundY, !!saved?.dragao?.encontrado);
   veg.clear(lair.x - 4, lair.z - 4, lair.x + 4, lair.z + 4);
+
+  // ---------- Animais ----------
+  // As manadas nascem sempre nos mesmos sítios; não se gravam. Não entram no mar, nas paredes nem no covil do dragão.
+  const herds = !FEATURES.animais ? null : new Herds(terrain, new AnimalModels(scene), {
+    height: groundY,
+    free: (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6),
+  }, { x: lair.x, z: lair.z, r: 16 });
+
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
   const updateQuest = () => {
@@ -751,6 +760,7 @@ async function start() {
     updateQuest();
     crater.animate(performance.now() / 1000);
     dragon.animate(performance.now() / 1000, dt, pos.x, pos.z);
+    herds?.update(pos.x, pos.z, dt, performance.now() / 1000);
     flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;

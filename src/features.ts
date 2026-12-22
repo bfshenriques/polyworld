@@ -2,4 +2,5 @@
 // Desligar só esconde: o que já estiver gravado nos jogos fica guardado e volta quando se ligar outra vez.
 export const FEATURES = {
   bandeiras: true,   // plantar bandeiras e viajar depressa até elas
+  animais: true,     // manadas de animais pelo mapa
 };
