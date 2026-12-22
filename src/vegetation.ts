@@ -146,43 +146,10 @@ function buildModels(scene: B.Scene) {
   return models;
 }
 
-// Abre um buraco às pintinhas nas copas que ficam entre a câmara e o boneco, para nunca o perder de vista
-class SeeThrough extends B.MaterialPluginBase {
-  constructor(material: B.Material, private readonly eye: () => B.Vector3, private readonly target: B.Vector3) {
-    super(material, "verPorEntreAsArvores", 200);
-    this._enable(true);
-  }
-  getClassName() { return "SeeThrough"; }
-  getUniforms() {
-    return {
-      ubo: [{ name: "vejoDe", size: 3, type: "vec3" }, { name: "vejoAte", size: 3, type: "vec3" }],
-      fragment: "uniform vec3 vejoDe;\nuniform vec3 vejoAte;",
-    };
-  }
-  bindForSubMesh(ubo: B.UniformBuffer) {
-    ubo.updateVector3("vejoDe", this.eye());
-    ubo.updateVector3("vejoAte", this.target);
-  }
-  getCustomCode(type: string) {
-    if (type !== "fragment") return null;
-    return { CUSTOM_FRAGMENT_MAIN_BEGIN: `
-      vec3 linha = vejoAte - vejoDe;
-      float onde = dot(vPositionW - vejoDe, linha) / dot(linha, linha);
-      if (onde < 0.96) {
-        float perto = distance(vPositionW, vejoDe + linha * max(onde, 0.0)) / 2.0;
-        float pinta = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        if (pinta > smoothstep(0.55, 1.0, perto)) discard;
-      }
-    ` };
-  }
-}
-
 // ---------- Espalhar pelo mapa ----------
 // "removedFor" diz o que já foi apanhado num bloco, segundo o jogo gravado
-// "focus" é o ponto para onde a câmara olha: as árvores à frente dele ficam transparentes
-export function buildVegetation(grounds: Terrain[], scene: B.Scene, focus: B.Vector3, removedFor: (key: string) => number[]) {
+export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: (key: string) => number[]) {
   const models = buildModels(scene);
-  new SeeThrough(models.pinheiro.material!, () => scene.activeCamera!.globalPosition, focus);
   for (const k of KINDS) models[k].setEnabled(false); // os modelos só servem de molde
   const live = new Map<string, Chunk>();
   const cleared: [number, number, number, number, boolean][] = [];

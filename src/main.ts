@@ -3,6 +3,7 @@
 import * as B from "@babylonjs/core";
 import { buildVegetation, CHUNK } from "./vegetation";
 import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, reseat, wallGround, type Piece } from "./building";
+import { showBehind } from "./silhouette";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
@@ -117,7 +118,7 @@ async function start() {
     Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json")]);
 
   const canvas = $<HTMLCanvasElement>("mundo");
-  const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false });
+  const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true });
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
 
   // 1) escolher a personagem
@@ -173,9 +174,8 @@ async function start() {
   sun.intensity = 0.95;
   sun.diffuse = B.Color3.FromHexString("#fff1d6");
 
-  const focus = new B.Vector3();   // o peito do boneco
   const ground3d = buildGround(terrain.all, scene);
-  const veg = buildVegetation(terrain.all, scene, focus, key => chunks.get(key)?.removidos ?? []);
+  const veg = buildVegetation(terrain.all, scene, key => chunks.get(key)?.removidos ?? []);
   // ao cair ou mudar de sítio, tudo o que está à volta é feito logo
   const settle = () => { ground3d.update(pos, true); veg.update(pos, true); };
 
@@ -198,6 +198,7 @@ async function start() {
 
   const player = buildCharacter(scene, def);
   player.root.scaling.setAll(def.size * PLAYER_SCALE);
+  showBehind(scene, player.root.getChildMeshes());
   player.shadow.scaling.setAll(PLAYER_SCALE * def.size);
   $("quem").textContent = name;
 
@@ -883,7 +884,6 @@ async function start() {
     if (seat) player.root.position.copyFrom(seat.at);
     else player.root.position.set(pos.x, pos.y, pos.z);
     player.root.rotation.set(seat ? seat.pitch : 0, heading, 0);
-    focus.copyFrom(player.root.position); focus.y += 1.2;
     player.animate(walkT, moving, performance.now() / 1000, !!seat);
     player.shadow.setEnabled(!seat);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
