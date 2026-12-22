@@ -79,6 +79,16 @@
   <section id="opcoes" class="painel" hidden aria-label="Opções">
     <header><h2>Opções</h2><button id="opcoes-fechar" type="button">Fechar</button></header>
     <div id="opcoes-inicio">
+      <div id="opcoes-boneco">
+        <h3>O teu boneco</h3>
+        <label for="boneco-nome">Nome</label>
+        <input id="boneco-nome" maxlength="16" autocomplete="off" enterkeyhint="done">
+        <div id="boneco-corpo" role="group" aria-label="Boneco"></div>
+        <div id="opcoes-foto">
+          <div id="cara" class="cara"></div>
+          <p>Foto de frente, sem chapéu. Não sai deste aparelho.</p>
+        </div>
+      </div>
       <fieldset id="opcoes-ver">
         <legend>O que se vê no ecrã</legend>
         <label>Onde estou<input type="checkbox" role="switch" name="sitio"></label>
@@ -87,11 +97,6 @@
         <label>Inventário<input type="checkbox" role="switch" name="inventario"></label>
         <label>Nomes nos botões<input type="checkbox" role="switch" name="nomes"></label>
       </fieldset>
-      <div id="opcoes-cara">
-        <h3>A cara do boneco</h3>
-        <p>Usa uma foto de frente, com boa luz e sem chapéu. A foto não sai deste aparelho.</p>
-        <div id="cara" class="cara"></div>
-      </div>
       <p>Recomeçar apaga este jogo e volta à escolha da personagem.</p>
       <button id="cair" type="button">Recomeçar o jogo</button>
     </div>

@@ -80,6 +80,11 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 
 O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
 
+## Mudar o boneco a meio do jogo
+
+- Nas Opções, em "O teu boneco": o nome, o boneco (1 ou 2) e a cara de uma foto. Muda logo, sem recomeçar, e não se perde nada.
+- Ao trocar de boneco, a cara da foto vai atrás, a não ser que o outro já tenha uma sua.
+
 ## A cara de uma foto
 
 - No ecrã de escolha e nas Opções, "Usar uma foto" põe no boneco uma cara em triângulos com as cores da foto, o tom de pele, o cabelo e, se houver, a barba. O × volta à cara de origem.

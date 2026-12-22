@@ -53,6 +53,7 @@ export class Team {
   constructor(private readonly scene: B.Scene, private readonly models: AnimalModels, private readonly foot: Footing, hip: number) {
     this.seat = new B.Vector3(0, BENCH - hip, 0.2);   // hip: altura da anca do jogador, para ficar sentado no banco
   }
+  setHip(hip: number) { this.seat.y = BENCH - hip; }
 
   get pull() { return this.animal ? SPECIES[this.animal.id].pull! : null; }
   get ready() { return !!this.animal && !!this.cart; }
