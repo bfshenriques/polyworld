@@ -45,6 +45,10 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/trex.ts` | O bando de T-Rex do Montana |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
+| `src/photo.ts` | Lê uma foto no aparelho e encontra nela a cara e o cabelo |
+| `src/head.ts` | Faz a cara, o cabelo e a barba do boneco em triângulos, a partir do que se encontrou na foto |
+| `src/face-ui.ts` | Os botões para escolher a foto, pôr ou tirar a barba e voltar à cara de origem |
+| `public/cara/` | Os dois modelos que encontram a cara e o cabelo (MediaPipe, da Google, licença Apache 2.0) |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/animals.ts` | Animais: espécies, modelos e manadas |
 | `src/cart.ts` | O animal domado e a carroça |
@@ -75,6 +79,16 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 ## Menu Fabricar
 
 O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
+
+## A cara de uma foto
+
+- No ecrã de escolha e nas Opções, "Usar uma foto" põe no boneco uma cara em triângulos com as cores da foto, o tom de pele, o cabelo e, se houver, a barba. O × volta à cara de origem.
+- **A foto não sai do aparelho** e não fica guardada. Gravam-se só os triângulos e as cores, no armazém `jogador` (registo `caras`), e ficam ao recomeçar o jogo.
+- O leitor de fotos (uns 14 MB) só se descarrega quando alguém escolhe a primeira foto.
+- **Não atualizar o `@mediapipe/tasks-vision` sem ver isto:** está fixo na 0.10.21 porque a 1.5.0 envia estatísticas de uso para a Google.
+- **Barba:** conta como barba quando o bigode, o queixo e o maxilar são mais escuros do que as bochechas (`hasBeard`, em `src/head.ts`). Uma sombra forte ou uma barba muito curta podem enganar, por isso há o botão "Barba".
+- **Limites:** não faz óculos nem chapéus, e recusa fotos com a cara muito de lado.
+- **Ligar e desligar:** `foto` em `src/features.ts`.
 
 ## Desafios
 

@@ -1,7 +1,7 @@
 // Gravação do progresso neste browser, com IndexedDB.
 // Dois armazéns:
 //   "jogador": um registo com o nome, a personagem, a posição, o inventário e a fogueira,
-//              e outro com a parte do mapa por onde já se passou
+//              outro com a parte do mapa por onde já se passou e outro com as caras feitas a partir de fotos
 //   "mundo":   um registo por bloco (chunk) do mapa que mudou, com o que lá foi apanhado
 //              e o que lá foi construído.
 //              Os blocos que ninguém tocou não se guardam: são gerados sempre iguais.
@@ -11,6 +11,7 @@
 import type { Piece } from "./building";
 import type { AnimalSave } from "./cart";
 import type { FlagSave } from "./flags";
+import type { Faces } from "./face-ui";
 
 const DB_NAME = "polyworld";
 const DB_VERSION = 1;
@@ -18,6 +19,7 @@ const PLAYER = "jogador";
 const WORLD = "mundo";
 const PLAYER_KEY = "atual";
 const EXPLORED_KEY = "explorado";
+const FACES_KEY = "caras";
 // Sobe este número se o formato mudar de forma que os jogos antigos deixem de fazer sentido
 export const SAVE_FORMAT = 1;
 
@@ -107,6 +109,15 @@ export function saveExplored(bits: Uint8Array) {
   return run(PLAYER, "readwrite", s => { s.put(bits, EXPLORED_KEY); });
 }
 
+// As caras feitas a partir de fotos (só triângulos e cores, nunca a foto). Falta nos jogos mais antigos.
+export async function loadFaces(): Promise<Faces> {
+  return (await run<Faces | undefined>(PLAYER, "readonly", s => s.get(FACES_KEY))) ?? {};
+}
+
+export function saveFaces(f: Faces) {
+  return run(PLAYER, "readwrite", s => { s.put(f, FACES_KEY); });
+}
+
 export async function loadWorld(): Promise<ChunkSave[]> {
   return (await run<ChunkSave[]>(WORLD, "readonly", s => s.getAll())) ?? [];
 }
@@ -115,14 +126,14 @@ export function saveChunk(c: ChunkSave) {
   return run(WORLD, "readwrite", s => { s.put(c); });
 }
 
-// "Recomeçar": apaga o jogador e todas as alterações ao mundo
+// "Recomeçar": apaga o jogador e todas as alterações ao mundo. As caras ficam, como os nomes das personagens.
 export async function clearSave() {
   const db = await open();
   if (!db) return;
   await new Promise<void>(resolve => {
     try {
       const tx = db.transaction([PLAYER, WORLD], "readwrite");
-      tx.objectStore(PLAYER).clear();
+      for (const key of [PLAYER_KEY, EXPLORED_KEY]) tx.objectStore(PLAYER).delete(key);
       tx.objectStore(WORLD).clear();
       tx.oncomplete = () => resolve();
       tx.onerror = tx.onabort = () => resolve();

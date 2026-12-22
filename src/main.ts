@@ -6,6 +6,7 @@ import { Builds, BLUEPRINTS, type Blueprint, WALL_COST, S as CELL, H as LEVEL, b
 import { showBehind } from "./silhouette";
 import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
+import { mountFaceUI } from "./face-ui";
 import { drawIcons, setButton, type IconId } from "./icons";
 import { mountScreenUI } from "./screen";
 import type { Item } from "./vegetation";
@@ -28,7 +29,7 @@ import { buildSpace } from "./space";
 import { buildLandmarks } from "./landmarks";
 import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
-import { loadPlayer, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
+import { loadFaces, loadPlayer, saveFaces, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const BOAT = 3.5;          // vezes mais depressa no barco rápido
 const SPEED = 9;           // km por segundo de jogo
@@ -158,7 +159,8 @@ async function start() {
   let saved = await loadPlayer(mapId);
   if (saved && CHARACTERS[saved.personagem]?.id !== saved.personagemId) saved = null;
   status.hidden = true;
-  const pick = saved ? saved.personagem : await chooseCharacter(engine, names);
+  const faces = await loadFaces();
+  const pick = saved ? saved.personagem : await chooseCharacter(engine, names, faces, () => void saveFaces(faces));
   const def = CHARACTERS[pick];
   const name = saved ? saved.nome : $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
   status.hidden = false;
@@ -218,7 +220,7 @@ async function start() {
   let rocketSite = saved?.foguetao ?? null;
   const rocket = new Rocket(scene, (x, z) => terrain.heightAt(x, z), { say: msg => say(msg), landed: () => rocketLanded() });
 
-  const player = buildCharacter(scene, def);
+  const player = buildCharacter(scene, def, FEATURES.foto ? faces[def.id] : undefined);
   player.root.scaling.setAll(def.size * PLAYER_SCALE);
   showBehind(scene, player.root.getChildMeshes());
   player.shadow.scaling.setAll(PLAYER_SCALE * def.size);
@@ -1159,6 +1161,20 @@ async function start() {
   status.hidden = true;
   document.body.classList.remove("a-escolher");
   $("ajuda").hidden = false;
+
+  // A cara de uma foto, nas Opções: fecha o painel e mostra o boneco de perto, virado para a câmara
+  $("opcoes-cara").hidden = !FEATURES.foto;
+  if (FEATURES.foto) mountFaceUI($("cara"), faces[def.id] ?? null, signal, f => {
+    if (f) faces[def.id] = f; else delete faces[def.id];
+    void saveFaces(faces);
+    player.setFace(f);
+    showOptions(false);
+    if (flight.active || team?.riding) return;
+    heading = Math.atan2(camera.position.x - pos.x, camera.position.z - pos.z);
+    const far = camera.radius, near = Math.min(far, 11);
+    camera.radius = near;
+    setTimeout(() => { if (!ended && camera.radius === near) camera.radius = far; }, 4000);
+  });
 
   // "Recomeçar" está nas Opções, longe do Fabricar. Pede confirmação e só depois apaga o mundo e volta à escolha.
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
