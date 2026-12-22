@@ -21,6 +21,8 @@ import { AnimalModels, Herds, SPECIES, turn, type Beast } from "./animals";
 import { TAME_COST, Team } from "./cart";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
+import { Rocket, ROCKET_OPTION } from "./rocket";
+import { buildSpace } from "./space";
 import { buildLandmarks } from "./landmarks";
 import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
@@ -188,6 +190,7 @@ async function start() {
     if (ended) return;
     ground3d.recheck(); veg.recheck();
     flagModels.settle();
+    rocket.settle();
     fire?.node.position.set(fire.x, terrain.heightAt(fire.x, fire.z), fire.z);
   };
 
@@ -207,6 +210,10 @@ async function start() {
   seabed.material = bm;
   seabed.position.y = SEABED - 0.25;
   seabed.isPickable = false;
+
+  // o foguetão, e onde está pousado enquanto não se usa
+  let rocketSite = saved?.foguetao ?? null;
+  const rocket = new Rocket(scene, (x, z) => terrain.heightAt(x, z), { say: msg => say(msg), landed: () => rocketLanded() });
 
   const player = buildCharacter(scene, def);
   player.root.scaling.setAll(def.size * PLAYER_SCALE);
@@ -326,7 +333,7 @@ async function start() {
   // Teclado
   const keys = new Set<string>();
   window.addEventListener("keydown", e => {
-    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    if ((e.target as HTMLElement).tagName === "INPUT" || rocket.flying) return;
     const k = e.key.toLowerCase();
     if (placing) {
       if (!e.repeat && k === "r") spinPlacing();
@@ -338,7 +345,7 @@ async function start() {
     if (!e.repeat && k === "m") mapUI.toggle();
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
-    if (k === "escape") { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); select(null); }
+    if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -358,7 +365,12 @@ async function start() {
       say(team?.animal ? `Carroça pronta! O ${speciesName(team.animal.id)} já a puxa. Podes subir.` : "Carroça pronta! Agora doma um cavalo, um boi ou um burro para a puxar.");
     }
     else say(`Fizeste: ${rc.name}!`);
-  }, FEATURES.bandeiras ? [FLAG_OPTION, ...BLUEPRINTS] : BLUEPRINTS, id => (id === FLAG_OPTION.id ? plantFlag() : startPlacing(id)));
+  }, [
+    ...(FEATURES.bandeiras ? [FLAG_OPTION] : []),
+    // surpresa: só aparece no menu quando já há materiais que cheguem (e não há outro à espera)
+    ...(FEATURES.foguetao ? [{ ...ROCKET_OPTION, shown: () => inv.canPay(ROCKET_OPTION.cost) && !rocketSite }] : []),
+    ...BLUEPRINTS,
+  ], id => (id === FLAG_OPTION.id ? plantFlag() : id === ROCKET_OPTION.id ? placeRocket() : startPlacing(id)));
   // Painel de opções: abre sempre no início, nunca já na confirmação
   const showOptions = (v: boolean) => {
     $("opcoes").hidden = !v;
@@ -370,7 +382,7 @@ async function start() {
   const jumpTo = async (x: number, z: number) => {
     say("A viajar…");
     await arrive(x, z);
-    if (ended) return;
+    if (ended || rocket.flying) return;
     flight.stop(); refreshFlight();
     team?.leaveBehind(); // o animal vai lá ter
     refreshCart();
@@ -384,9 +396,9 @@ async function start() {
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
-  type Target = { item: Item } | { beast: Beast } | { coast: true } | null;
+  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | null;
   let target: Target = null;
-  const actionBtn = $<HTMLButtonElement>("acao");
+  const actionBtn = $<HTMLButtonElement>("acao"), rocketBtn = $("foguetao"), launchBar = $("partida");
   const touch = matchMedia("(pointer:coarse)").matches;
   const LABEL: Record<string, string> = {
     pinheiro: "Cortar pinheiro", carvalho: "Cortar carvalho", sobreiro: "Cortar sobreiro", abeto: "Cortar abeto", betula: "Cortar bétula",
@@ -397,14 +409,18 @@ async function start() {
     const onLand = terrain.isLand(pos.x, pos.z);
     const it = onLand && !airborne ? veg.nearest(pos.x, pos.z, REACH) : null;
     const beast = onLand && !airborne && team && !team.riding ? herds!.nearestTame(pos.x, pos.z, 3.4, team.animal?.id) : null;
+    if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
     // um animal é maior do que uma árvore: conta como estando mais perto
-    if (beast && (!it || Math.hypot(beast.x - pos.x, beast.z - pos.z) - 1.5 < Math.hypot(it.x - pos.x, it.z - pos.z))) target = { beast };
+    else if (beast && (!it || Math.hypot(beast.x - pos.x, beast.z - pos.z) - 1.5 < Math.hypot(it.x - pos.x, it.z - pos.z))) target = { beast };
     else if (it) target = { item: it };
     else if (onLand && !airborne && [0, 1, 2, 3, 4, 5, 6, 7].some(i => !terrain.isLand(pos.x + Math.cos(i * 0.785) * 2.2, pos.z + Math.sin(i * 0.785) * 2.2))) target = { coast: true };
     else target = null;
-    const label = !target ? "" : "coast" in target ? "Encher água"
+    const byRocket = !!target && "rocket" in target;
+    if (!byRocket) askLaunch(false);
+    rocketBtn.hidden = !rocketSite || byRocket;
+    const label = !target ? "" : "rocket" in target ? "Entrar no foguetão" : "coast" in target ? "Encher água"
       : "beast" in target ? `${team?.animal ? "Trocar por" : "Domar"} ${speciesName(target.beast.a.id)}` : LABEL[target.item.kind];
-    actionBtn.hidden = !target || !!placing;
+    actionBtn.hidden = !target || !!placing || !launchBar.hidden;
     if (target) actionBtn.innerHTML = (touch ? "" : "<kbd>E</kbd>") + label;
   };
   // tirar uma coisa do mapa e gravar o bloco onde estava
@@ -416,6 +432,7 @@ async function start() {
   };
   const act = () => {
     if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || mapUI.isOpen() || placing) return;
+    if ("rocket" in target) { askLaunch(true); return; }
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     if ("beast" in target) { tame(target.beast); return; }
     const it = target.item;
@@ -451,7 +468,7 @@ async function start() {
   if (saved?.dragao?.encontrado) seen.add("dragao");
   const landmarks = buildLandmarks(scene, terrain, groundY, seen);
   for (const l of landmarks.list) veg.clear(l.x - l.clear, l.z - l.clear, l.x + l.clear, l.z + l.clear);
-  const byLandmark = (p: Piece) => corners(p).some(([x, z]) => landmarks.occupied(x, z));
+  const byLandmark = (p: Piece) => corners(p).some(([x, z]) => landmarks.occupied(x, z) || rocket.near(x, z));
 
   // Registos do armazém "mundo", um por bloco: o que foi apanhado e o que foi construído
   const chunks = new Map<string, ChunkSave>();
@@ -668,7 +685,7 @@ async function start() {
   });
   function plantFlag() {
     let x = pos.x + Math.sin(heading) * 1.6, z = pos.z + Math.cos(heading) * 1.6;
-    if (!terrain.isLand(x, z) || builds.blocks(pos.x, pos.z, x, z, 0.45)) { x = pos.x; z = pos.z; }
+    if (!terrain.isLand(x, z) || rocket.near(x, z) || builds.blocks(pos.x, pos.z, x, z, 0.45)) { x = pos.x; z = pos.z; }
     if (airborne || !terrain.isLand(x, z)) { say("As bandeiras plantam-se em terra firme."); return; }
     if (flags.some(f => Math.hypot(f.x - x, f.z - z) < 3)) { say("Já tens uma bandeira aqui."); return; }
     if (!inv.pay(FLAG_OPTION.cost)) return;
@@ -705,6 +722,7 @@ async function start() {
     dragao: { sitio: dragonSpot, encontrado: dragon.awake },
     vistos: [...seen].filter(id => id !== "dragao"),
     bandeiras: flags,
+    foguetao: rocketSite,
     animal: team ? team.save() : saved?.animal,
     atualizado: Date.now(),
   });
@@ -735,7 +753,7 @@ async function start() {
   // ---------- Animais e carroça ----------
   // As manadas nascem sempre nos mesmos sítios; não se gravam. Não entram no mar, nas paredes, nos marcos nem no covil do dragão.
   type Free = (x0: number, z0: number, x1: number, z1: number) => boolean;
-  const clearPath: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6);
+  const clearPath: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6) && !rocket.near(x1, z1);
   const herdFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1) && !landmarks.occupied(x1, z1);
   // o animal do jogador vai com ele até aos marcos, só não os atravessa
   const teamFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1) && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1);
@@ -782,7 +800,7 @@ async function start() {
   const hasBoat = () => FEATURES.barco && inv.has("barco");
   const canSail = () => inv.has("jangada") || hasBoat();
   // aterra-se em terra, longe das paredes, dos marcos e do covil do dragão
-  const flight = new Flight(scene, terrain, (x, z) => !landmarks.occupied(x, z) && Math.hypot(x - lair.x, z - lair.z) > 6
+  const flight = new Flight(scene, terrain, (x, z) => !landmarks.occupied(x, z) && !rocket.near(x, z, 3) && Math.hypot(x - lair.x, z - lair.z) > 6
     && ![[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => builds.blocks(x - dx, z - dz, x + dx, z + dz, 0.6)), def.size * PLAYER_SCALE);
   const flyBtn = $("voar");
   let walkRadius = 0;           // a distância da câmara antes de levantar voo
@@ -812,6 +830,72 @@ async function start() {
     me: () => pos, hasPlane, fly,
   });
   refreshFlight();
+
+  // ---------- Foguetão ----------
+  // Fica pousado onde se fez até ser usado. Durante a viagem o jogador conta como estando ao pé dele:
+  // quem recarregar a página a meio volta a encontrá-lo por usar.
+  function askLaunch(v: boolean) {
+    if (v && team?.riding) { say("Desce primeiro da carroça."); return; }
+    launchBar.hidden = !v;
+    if (v) actionBtn.hidden = true;
+  }
+  function placeRocket() {
+    if (rocketSite || !inv.canPay(ROCKET_OPTION.cost)) return;
+    const site = airborne ? null : rocket.findSite(pos.x, pos.z, heading, (x, z) => terrain.isLand(x, z) && !landmarks.occupied(x, z)
+      && Math.hypot(x - lair.x, z - lair.z) > 6 && !builds.blocks(pos.x, pos.z, x, z, 0.6)
+      && !flags.some(f => Math.hypot(f.x - x, f.z - z) < 1.5) && !(fire && Math.hypot(fire.x - x, fire.z - z) < 2));
+    if (!site) { say("O foguetão precisa de um sítio plano e livre, em terra."); return; }
+    rocketSite = site;
+    inv.pay(ROCKET_OPTION.cost);
+    for (const it of veg.inside(site.x - 3, site.z - 3, site.x + 3, site.z + 3)) if (it.kind !== "nascente") take(it);
+    rocket.put(site);
+    findTarget(); saveNow();
+    say("Foguetão pronto! Quando quiseres, entra.");
+  }
+  const cameraWas = { radius: 0, alpha: 0, beta: 0 };
+  function launchRocket() {
+    if (!rocketSite || rocket.flying || !target || !("rocket" in target)) return;
+    const { x, z } = rocketSite;
+    askLaunch(false); stopPlacing(); select(null);
+    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close();
+    keys.clear();
+    cameraWas.radius = camera.radius; cameraWas.alpha = camera.alpha; cameraWas.beta = camera.beta;
+    player.root.scaling.setAll(0.0001);   // está lá dentro
+    player.shadow.setEnabled(false);
+    document.body.classList.add("a-viajar");
+    saveNow();
+    rocket.launch(() => buildSpace(engine, terrain.planet, $("mapa-img").dataset.src!, x, z));
+  }
+  function rocketLanded() {
+    rocketSite = null;
+    player.root.scaling.setAll(def.size * PLAYER_SCALE);
+    player.shadow.setEnabled(true);
+    camera.radius = cameraWas.radius; camera.alpha = cameraWas.alpha; camera.beta = cameraWas.beta;
+    scene.fogColor = sky; scene.clearColor = B.Color4.FromColor3(sky);
+    document.body.classList.remove("a-viajar");
+    findTarget();
+    discover("lua");
+  }
+  // um passo da viagem, enquanto se vê a Terra: a câmara segue o foguetão e o céu escurece com a altura
+  function rideRocket(dt: number) {
+    camera.radius += (30 - camera.radius) * Math.min(1, dt * 1.5);
+    camera.target.copyFrom(rocket.center);
+    clearView(dt);
+    const c = B.Color3.Lerp(sky, B.Color3.FromHexString("#070b1d"), rocket.dark);
+    scene.fogColor = c; scene.clearColor = B.Color4.FromColor3(c);
+    ground3d.update(pos); veg.update(pos);
+  }
+  $("partida-sim").addEventListener("click", launchRocket, { signal });
+  $("partida-nao").addEventListener("click", () => { askLaunch(false); findTarget(); }, { signal });
+  rocketBtn.addEventListener("click", async () => {
+    if (!rocketSite) return;
+    const { x, z } = rocketSite;
+    await arrive(x, z);
+    const spots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [x + Math.cos(i * 0.785) * 3.2, z + Math.sin(i * 0.785) * 3.2]);
+    const [sx, sz] = spots.find(([a, b]) => terrain.isLand(a, b) && !builds.blocks(x, z, a, b, 0.45)) ?? spots[0];
+    await jumpTo(sx, sz);
+    say("De volta ao foguetão.");
+  }, { signal });
 
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
@@ -879,6 +963,7 @@ async function start() {
     if (team && inv.has("carroca")) team.addCart();
     if (team && saved.animal && SPECIES[saved.animal.especie]?.pull) team.restore(saved.animal.especie, saved.pos.x, saved.pos.z, saved.direcao || 0, saved.animal.naCarroca);
     refreshCart();
+    if (saved.foguetao && FEATURES.foguetao) rocket.put(saved.foguetao);
     await arrive(saved.pos.x, saved.pos.z);
     if (saved.fogueira) placeFire(saved.fogueira.x, saved.fogueira.z);
     pos.set(saved.pos.x, terrain.heightAt(saved.pos.x, saved.pos.z), saved.pos.z);
@@ -903,6 +988,8 @@ async function start() {
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+    rocket.animate(dt, performance.now() / 1000);
+    if (rocket.flying) { rideRocket(dt); return; }
     let ix = joy.x, iy = joy.y;
     if (keys.has("w") || keys.has("arrowup")) iy += 1;
     if (keys.has("s") || keys.has("arrowdown")) iy -= 1;
@@ -953,7 +1040,7 @@ async function start() {
       const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
       const inMap = terrain.inMap(nx, nz);
       const walled = builds.blocks(pos.x, pos.z, nx, nz, 0.45) // as paredes não se atravessam
-        || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz);
+        || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz) || rocket.blocks(pos.x, pos.z, nx, nz);
       const front = pull ? team!.front(nx, nz, heading) : null;
       if (inMap && !terrain.ready(nx, nz)) {
         if (performance.now() - seaWarned > 4000) { seaWarned = performance.now(); say("Este bocado do mundo ainda está a chegar…"); }
@@ -1051,7 +1138,7 @@ async function start() {
     }
   });
 
-  engine.runRenderLoop(() => scene.render());
+  engine.runRenderLoop(() => (rocket.space?.scene ?? scene).render());
   window.addEventListener("resize", () => engine.resize(), { signal });
   status.hidden = true;
   document.body.classList.remove("a-escolher");
@@ -1080,7 +1167,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "desafios", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "foguetao", "partida", "desafios", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

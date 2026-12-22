@@ -31,6 +31,8 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/planet.ts` | O resto do planeta: ladrilhos de relevo pedidos à medida que se anda, lagos, climas e a volta ao mundo |
 | `src/places.ts` | Cidades e lugares do mundo, e os nomes dos mares e lagos |
 | `src/plane.ts` | O avião e o barco rápido: modelos e voo |
+| `src/rocket.ts` | O foguetão: modelo, sítio onde pousa, descolagem e aterragem |
+| `src/space.ts` | A cena do espaço: Terra, Lua, estrelas e o caminho do foguetão |
 | `src/map.ts` | O mapa-mundo, para escolher para onde voar |
 | `src/explored.ts` | A parte do mapa por onde já se passou |
 | `src/ground.ts` | A malha e as cores do chão, feitas aos blocos à volta do boneco |
@@ -70,6 +72,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 - Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal.
+- A **Volta à Lua** cumpre-se quando o foguetão volta a pousar (ver "Foguetão").
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
 - A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
@@ -154,6 +157,15 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - O barco usa-se sozinho ao entrar na água e anda 3,5 vezes mais depressa do que a jangada.
 - Ao recarregar a página a meio de um voo, volta-se ao sítio de onde se levantou.
 - **Ligar e desligar:** `aviao` e `barco` em `src/features.ts`.
+
+## Foguetão
+
+- Custa 500 de cada material (madeira, pedra, água, comida e metal). Só aparece no separador *Viagem* quando o jogador os tem todos, e enquanto não houver outro à espera. O custo está em `ROCKET_OPTION`, em `src/rocket.ts`.
+- Fica pousado à frente do boneco, num sítio plano e livre. Ao pé dele aparece "Entrar no foguetão", que pede confirmação. Ao longe, o botão "Voltar ao foguetão" leva até lá.
+- A viagem dura pouco mais de um minuto: descola, vê-se a Terra a ficar pequena, dá volta e meia à Lua e pousa no mesmo sítio. A Terra é pintada com o mapa do jogo, com o sítio da partida virado para a Lua.
+- **Só dá para uma viagem:** ao pousar desfaz-se. Para outra, juntam-se outra vez os materiais.
+- Grava-se no registo do jogador (campo `foguetao`). Quem recarregar a página a meio da viagem encontra-o por usar.
+- **Ligar e desligar:** `foguetao` em `src/features.ts`.
 
 ## Os Açores e o dragão
 

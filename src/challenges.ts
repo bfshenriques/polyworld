@@ -10,6 +10,7 @@ export const CHALLENGES = [
   { id: "eiffel", name: "Torre Eiffel", found: "Encontraste a Torre Eiffel!" },
   { id: "coliseu", name: "Coliseu", found: "Encontraste o Coliseu!" },
   { id: "trex", name: "Bando de T-Rex", found: "Encontraste o bando de T-Rex!" },
+  { id: "lua", name: "Volta à Lua", found: "Deste a volta à Lua e voltaste ao mesmo sítio!" },
 ] as const;
 export type ChallengeId = (typeof CHALLENGES)[number]["id"];
 
@@ -27,7 +28,7 @@ export function mountChallengesUI(seen: Set<string>, signal: AbortSignal, onOpen
       li.append(
         Object.assign(document.createElement("i"), { textContent: ok ? "✓" : "?", ariaHidden: "true" }),
         Object.assign(document.createElement("b"), { textContent: c.name }),
-        Object.assign(document.createElement("span"), { textContent: ok ? "Já visto" : "Por ver" }),
+        Object.assign(document.createElement("span"), { textContent: c.id === "lua" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" }),
       );
       return li;
     }));

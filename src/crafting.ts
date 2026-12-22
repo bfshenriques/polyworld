@@ -89,7 +89,10 @@ const TOOL_ICONS: Record<string, string> = {
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 // Obras que também aparecem no menu (vêm de building.ts)
-export interface BuildOption { id: string; theme: Theme; name: string; what: string; cost: Partial<Record<Res, number>>; verb?: string }
+export interface BuildOption {
+  id: string; theme: Theme; name: string; what: string; cost: Partial<Record<Res, number>>; verb?: string;
+  shown?: () => boolean;   // só aparece no menu quando isto der true
+}
 
 export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void,
   builds: BuildOption[] = [], onBuild: (id: string) => void = () => {}) {
@@ -125,7 +128,7 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
         <div class="rc-txt"><h3>${rc.name}</h3><p>${rc.what}</p><div class="custos">${cost}</div></div>
         <button type="button" data-id="${rc.id}" ${inv.canMake(rc) ? "" : "disabled"}>${owned ? "Já tens" : "Fazer"}</button>
       </li>`;
-    }).join("") + builds.filter(b => b.theme === theme).map(b => `<li>
+    }).join("") + builds.filter(b => b.theme === theme && (b.shown?.() ?? true)).map(b => `<li>
         <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p><div class="custos">${costHTML(b.cost)}</div></div>
         <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) ? "" : "disabled"}>${b.verb ?? "Construir"}</button>
       </li>`).join("");
