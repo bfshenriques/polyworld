@@ -33,7 +33,8 @@ export const ICONS = {
   bagas: svg('<circle cx="8.5" cy="15" r="4.3" fill="#e2444b"/><circle cx="15.5" cy="16" r="4.3" fill="#c9303a"/><circle cx="12" cy="9.5" r="3.9" fill="#f0595f"/>' + line("M12 5.5c1-2 3-2.5 4-2", "#7cc267", 2)),
   agua: svg('<path d="M12 2.5c4.5 5.5 6.5 8.5 6.5 11.8a6.5 6.5 0 0 1-13 0c0-3.3 2-6.3 6.5-11.8z" fill="#3fa9d6"/>' + line("M8.7 14.5A3.4 3.4 0 0 0 12 17.8", "#bfe6f5", 1.8)),
   domar: svg(PAW.replace("#8a5a34", "#f3d3a4")),
-  trocar: svg(`<g transform="translate(4.8 5) scale(.6)">${PAW.replace("#8a5a34", "#f3d3a4")}</g>` + line("M3 10a9.5 9.5 0 0 1 17-3.5M20.5 2.5v4.2h-4.2M21 14a9.5 9.5 0 0 1-17 3.5M3.5 21.5v-4.2h4.2", "#9ed08a", 2)),
+  animais: svg(PAW),
+  cerca: svg(line("M2 10h20M2 16h20", "#d9a86c", 2.6) + '<path d="M4 20.5V7l2-2.5L8 7v13.5zM16 20.5V7l2-2.5L20 7v13.5z" fill="#a8743f"/>'),
 };
 export type IconId = keyof typeof ICONS;
 

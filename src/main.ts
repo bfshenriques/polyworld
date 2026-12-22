@@ -20,7 +20,11 @@ import { mountMapUI } from "./map";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { buildIslands, Island, type IslandsFile } from "./islands";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
-import { AnimalModels, Herds, SPECIES, turn, type Beast } from "./animals";
+import { AnimalModels, Herds, SPECIES, theSpecies, turn, type Beast, type SpeciesId } from "./animals";
+import { mountAnimalsUI, type FollowerRow } from "./animals-ui";
+import { Flock, MAX_FOLLOWERS, type Follower } from "./flock";
+import { canChange, findEnclosure, Pens, type Enclosure, type Pen } from "./pens";
+import { Skills, SKILLS } from "./skills";
 import { TAME_COST, Team } from "./cart";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
@@ -110,7 +114,8 @@ function loadNames() {
 }
 function saveName(i: number, v: string) { try { localStorage.setItem("terra.nome" + i, v); } catch { /* sem armazenamento */ } }
 
-const speciesName = (id: Beast["a"]["id"]) => SPECIES[id].name.toLowerCase();
+const speciesName = (id: SpeciesId) => SPECIES[id].name.toLowerCase();
+const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
 let saveGame: () => Promise<unknown> = async () => {}; // grava a ronda que estiver a decorrer
 
 async function start() {
@@ -347,13 +352,13 @@ async function start() {
       if (k === "escape") { stopPlacing(); return; }
     }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
-    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); craftUI.toggle(); }
+    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); craftUI.toggle(); }
     if (!e.repeat && k === "m") mapUI.toggle();
     if (!e.repeat && k === "i") screenUI.toggleBag();
     if (!e.repeat && k === "h") screenUI.toggleAll();
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
-    if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); select(null); }
+    if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -366,11 +371,12 @@ async function start() {
   // ---------- Inventário e apanhar coisas ----------
   const inv = new Inventory();
   inv.onChange(() => saveSoon());
+  const skills = new Skills(saved?.habilidades);
   const craftUI = mountInventoryUI(inv, signal, (rc: Recipe) => {
     if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
     else if (rc.id === "carroca") {
       team?.addCart(); refreshCart();
-      say(team?.animal ? `Carroça pronta! O ${speciesName(team.animal.id)} já a puxa. Podes subir.` : "Carroça pronta! Agora doma um cavalo, um boi ou um burro para a puxar.");
+      say(team?.animal ? `Carroça pronta! ${capital(theSpecies(team.animal.id))} já a puxa. Podes subir.` : "Carroça pronta! Agora doma um cavalo, um boi ou um burro para a puxar.");
     }
     else say(`Fizeste: ${rc.name}!`);
   }, [
@@ -378,7 +384,12 @@ async function start() {
     // surpresa: só aparece no menu quando já há materiais que cheguem (e não há outro à espera)
     ...(FEATURES.foguetao ? [{ ...ROCKET_OPTION, shown: () => inv.canPay(ROCKET_OPTION.cost) && !rocketSite }] : []),
     ...BLUEPRINTS,
-  ], id => (id === FLAG_OPTION.id ? plantFlag() : id === ROCKET_OPTION.id ? placeRocket() : startPlacing(id)));
+    ...skills.options(),
+  ], id => (SKILLS.some(k => k.id === id) ? learn(id) : id === FLAG_OPTION.id ? plantFlag() : id === ROCKET_OPTION.id ? placeRocket() : startPlacing(id)));
+  function learn(id: string) {
+    const msg = skills.learn(id, inv);
+    if (msg) { saveNow(); say(msg, true); }
+  }
   // Painel de opções: abre sempre no início, nunca já na confirmação
   const showOptions = (v: boolean) => {
     $("opcoes").hidden = !v;
@@ -386,16 +397,16 @@ async function start() {
     $("opcoes-certeza").hidden = true;
   };
   const screenUI = mountScreenUI(signal, {
-    hide: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); },
+    hide: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); },
   });
-  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); }, { signal });
+  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); }, { signal });
   // viajar depressa: o boneco cai do céu no sítio
   const jumpTo = async (x: number, z: number) => {
     say("A viajar…");
     await arrive(x, z);
     if (ended || rocket.flying) return;
     flight.stop(); refreshFlight();
-    team?.leaveBehind(); // o animal vai lá ter
+    team?.leaveBehind(); flock?.leaveBehind(); // os animais vão lá ter
     refreshCart();
     pos.set(x, terrain.heightAt(x, z) + 6, z);
     fallV = 0; airborne = 1;
@@ -407,7 +418,7 @@ async function start() {
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
-  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | null;
+  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | null;
   let target: Target = null;
   const actionBtn = $<HTMLButtonElement>("acao"), rocketBtn = $("foguetao"), launchBar = $("partida");
   const touch = matchMedia("(pointer:coarse)").matches;
@@ -421,8 +432,10 @@ async function start() {
   const findTarget = () => {
     const onLand = terrain.isLand(pos.x, pos.z);
     const it = onLand && !airborne ? veg.nearest(pos.x, pos.z, REACH) : null;
-    const beast = onLand && !airborne && team && !team.riding ? herds!.nearestTame(pos.x, pos.z, 3.4, team.animal?.id) : null;
+    const beast = onLand && !airborne && team && !team.riding ? herds!.nearestTame(pos.x, pos.z, 3.4) : null;
+    const pen = onLand && !airborne && pens && toLeave().length ? pens.at(pos.x, pos.z, 1.5) : null;
     if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
+    else if (pen) target = { pen };
     // um animal é maior do que uma árvore: conta como estando mais perto
     else if (beast && (!it || Math.hypot(beast.x - pos.x, beast.z - pos.z) - 1.5 < Math.hypot(it.x - pos.x, it.z - pos.z))) target = { beast };
     else if (it) target = { item: it };
@@ -432,10 +445,10 @@ async function start() {
     if (!byRocket) askLaunch(false);
     rocketBtn.hidden = !rocketSite || byRocket;
     const label = !target ? "" : "rocket" in target ? "Entrar no foguetão" : "coast" in target ? "Encher água"
-      : "beast" in target ? `${team?.animal ? "Trocar por" : "Domar"} ${speciesName(target.beast.a.id)}` : LABEL[target.item.kind];
+      : "beast" in target ? `Domar ${speciesName(target.beast.a.id)}` : "pen" in target ? (toLeave().length > 1 ? "Deixar os animais aqui" : "Deixar o animal aqui") : LABEL[target.item.kind];
     actionBtn.hidden = !target || !!placing || !launchBar.hidden;
     if (!target) return;
-    const icon: IconId = "rocket" in target ? "foguetao" : "coast" in target ? "agua" : "beast" in target ? (team?.animal ? "trocar" : "domar")
+    const icon: IconId = "rocket" in target ? "foguetao" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
       : ACTION_ICON[target.item.kind] ?? "machado";
     setButton(actionBtn, icon, label, touch ? "" : "E");
   };
@@ -447,10 +460,11 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || mapUI.isOpen() || placing) return;
+    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
     if ("rocket" in target) { askLaunch(true); return; }
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     if ("beast" in target) { tame(target.beast); return; }
+    if ("pen" in target) { leaveInPen(target.pen, toLeave()); return; }
     const it = target.item;
     if (it.kind === "nascente") { inv.add("agua", 1); say("+1 água"); return; }
     if (it.kind === "arbusto") { take(it); inv.add("comida", 2); say("+2 comida"); findTarget(); return; }
@@ -523,6 +537,7 @@ async function start() {
     const bp = BLUEPRINTS.find(b => b.id === id);
     if (!bp) return;
     select(null);
+    offerPen(null);
     stopPlacing();
     placing = { bp, spin: 0, pieces: [], sig: "", node: null, ok: false };
     obraBar.hidden = false;
@@ -542,7 +557,7 @@ async function start() {
   function updatePlacing() {
     if (!placing) return;
     const pieces = layout(placing.bp, Math.floor(pos.x / CELL), Math.floor(pos.z / CELL), facingOf(heading), placing.spin, groundY);
-    const clash = pieces.some(p => builds.has(pieceKey(p)) || byLandmark(p));
+    const clash = pieces.some(p => builds.has(pieceKey(p)) || byLandmark(p) || pens?.crossed(p));
     const land = pieces.every(onLandPiece);
     const afford = inv.canPay(placing.bp.cost);
     const ok = !clash && land && afford && !airborne;
@@ -566,9 +581,11 @@ async function start() {
     clearGround(placing.pieces);
     for (const p of placing.pieces) builds.add(p);
     saveBuilds(placing.pieces.map(pieceChunk));
+    const walls = placing.pieces;
     const msg = placing.bp.id === "parede" ? "Parede posta. Toca nela para acrescentar mais." : `${placing.bp.name} construída!`;
     stopPlacing();
     say(msg);
+    lookForPen(walls[0]);
   }
   $("obra-rodar").addEventListener("click", spinPlacing, { signal });
   $("obra-ok").addEventListener("click", confirmPlacing, { signal });
@@ -602,10 +619,12 @@ async function start() {
     selected = null;
     selBar.hidden = true;
     if (!key) return;
+    offerPen(null);
     const p = builds.get(key);
     if (!p) return;
     const arrows = new B.TransformNode("setas", scene);
     const opts: Piece[] = [];
+    const isFence = p.t === "cerca" || p.t === "portao";
     if (p.t !== "telhado") {
       const [[ax, az], [bx, bz]] = corners(p);
       const cx = (ax + bx) / 2, cz = (az + bz) / 2;
@@ -616,29 +635,36 @@ async function start() {
       const nearB = Math.hypot(h.x - bx, h.z - bz) < Math.hypot(h.x - ax, h.z - az);
       const base = p.y + p.l * LEVEL, mid = base + LEVEL / 2;
       const cand: [Piece, B.Vector3, B.Vector3][] = [];
-      if (p.l < 5) cand.push([{ ...p, t: "parede", l: p.l + 1 }, UP, new B.Vector3(cx, base + LEVEL + 0.6, cz)]);
-      const along = (s: number): Piece => ({ ...p, t: "parede", i: p.i + (p.o === "x" ? s : 0), j: p.j + (p.o === "z" ? s : 0) });
+      if (p.l < 5 && !isFence) cand.push([{ ...p, t: "parede", l: p.l + 1 }, UP, new B.Vector3(cx, base + LEVEL + 0.6, cz)]);
+      const along = (s: number): Piece => ({ ...p, t: "parede", e: undefined, i: p.i + (p.o === "x" ? s : 0), j: p.j + (p.o === "z" ? s : 0) });
       cand.push([along(-1), u.scale(-1), new B.Vector3(ax - u.x * 0.7, mid, az - u.z * 0.7)]);
       cand.push([along(1), u, new B.Vector3(bx + u.x * 0.7, mid, bz + u.z * 0.7)]);
       const [ex, ez] = nearB ? [bx, bz] : [ax, az];
       const ei = Math.round(ex / CELL), ej = Math.round(ez / CELL);
       const front: Piece = p.o === "x"
-        ? { ...p, t: "parede", o: "z", i: ei, j: sgn > 0 ? ej : ej - 1 }
-        : { ...p, t: "parede", o: "x", i: sgn > 0 ? ei : ei - 1, j: ej };
+        ? { ...p, t: "parede", e: undefined, o: "z", i: ei, j: sgn > 0 ? ej : ej - 1 }
+        : { ...p, t: "parede", e: undefined, o: "x", i: sgn > 0 ? ei : ei - 1, j: ej };
       cand.push([front, nrm.scale(sgn), new B.Vector3(ex + nrm.x * sgn * 0.9, mid, ez + nrm.z * sgn * 0.9)]);
       for (const [np, dir, at] of cand) {
         if (np.l === 0) np.y = wallGround(np, groundY);  // no chão, cada parede assenta no terreno
-        if (builds.has(pieceKey(np)) || !onLandPiece(np) || byLandmark(np)) continue;
+        if (builds.has(pieceKey(np)) || !onLandPiece(np) || byLandmark(np) || pens?.crossed(np)) continue;
         makeArrow(arrows, dir, at, opts.length);
         opts.push(np);
       }
     }
     selected = { key, arrows, opts };
     highlight(key, true);
-    const what = p.t === "telhado" ? "Telhado" : p.t === "porta" ? "Porta" : "Parede";
+    const what = p.t === "telhado" ? "Telhado" : p.t === "porta" ? "Porta" : p.t === "cerca" ? "Cerca" : p.t === "portao" ? "Portão" : "Parede";
     selTxt.textContent = p.t === "telhado" ? "Telhado." : opts.length ? `${what}: toca numa seta para acrescentar uma parede (2 madeira).` : `${what}: não há onde acrescentar.`;
+    // quem disse que não, ou só aprendeu depois, ainda pode fazer a cerca a partir daqui
+    $("sel-cerca").hidden = !enclosureOf(p);
     selBar.hidden = false;
   }
+  $("sel-cerca").addEventListener("click", () => {
+    const p = selected && builds.get(selected.key);
+    select(null);
+    if (p) offerPen(p);
+  }, { signal });
   const addFromArrow = (n: number) => {
     const np = selected?.opts[n];
     if (!np) return;
@@ -651,18 +677,23 @@ async function start() {
     const old = corners(builds.get(selected!.key)!);
     const farB = Math.min(...old.map(([x, z]) => Math.hypot(x - bx, z - bz))) > Math.min(...old.map(([x, z]) => Math.hypot(x - ax, z - az)));
     select(pieceKey(np), farB ? new B.Vector3(bx, 0, bz) : new B.Vector3(ax, 0, az));
+    lookForPen(np);
   };
   $("sel-tirar").addEventListener("click", () => {
     if (!selected) return;
+    const wall = builds.get(selected.key), open = wall && pens ? pens.ofWall(wall) : [];
+    if (open.some(pen => pen.residents.length)) { say("Há animais nesta cerca. Leva-os contigo primeiro, no botão Animais."); return; }
     const p = builds.remove(selected.key);
     selected.arrows.dispose();
     selected = null;
     selBar.hidden = true;
     if (!p) return;
-    const back = p.t === "telhado" ? 4 : 1;
+    const back = p.t === "telhado" ? 4 : p.t === "portao" ? 0 : 1;   // o portão foi de graça
     inv.add("madeira", back);
+    for (const pen of open) { inv.add("comida", pens!.collect(pen)); pens!.dissolve(pen); }
+    animalsUI?.refresh();
     saveBuilds([pieceChunk(p)]);
-    say(`Retiraste a peça: +${back} madeira`);
+    say((back ? `Retiraste a peça: +${back} madeira.` : "Retiraste o portão.") + (open.length ? " Deixou de ser uma cerca." : ""));
   }, { signal });
   $("sel-fechar").addEventListener("click", () => select(null), { signal });
   scene.onPointerObservable.add(pi => {
@@ -681,7 +712,7 @@ async function start() {
   if (FEATURES.bandeiras) flags.forEach(f => flagModels.add(f));
   $("perde-bandeiras").hidden = !FEATURES.bandeiras;
   const flagsUI = !FEATURES.bandeiras ? null : mountFlagsUI(flags, signal, {
-    open: () => { craftUI.close(); showOptions(false); questsUI.close(); mapUI.close(); stopPlacing(); select(null); },
+    open: () => { craftUI.close(); showOptions(false); questsUI.close(); animalsUI?.close(); mapUI.close(); stopPlacing(); select(null); },
     distance: f => Math.hypot(terrain.gap(pos.x, f.x), f.z - pos.z),
     rename: () => saveSoon(),
     travel: async f => {
@@ -742,6 +773,9 @@ async function start() {
     bandeiras: flags,
     foguetao: rocketSite,
     animal: team ? team.save() : saved?.animal,
+    seguem: flock ? flock.save() : saved?.seguem,
+    cercas: pens ? pens.save() : saved?.cercas,
+    habilidades: skills.toJSON(),
     atualizado: Date.now(),
   });
   const saveMap = () => { const bits = ended ? null : explored.pending(); if (bits) void saveExplored(bits); };
@@ -771,31 +805,160 @@ async function start() {
   // ---------- Animais e carroça ----------
   // As manadas nascem sempre nos mesmos sítios; não se gravam. Não entram no mar, nas paredes, nos marcos nem no covil do dragão.
   type Free = (x0: number, z0: number, x1: number, z1: number) => boolean;
-  const clearPath: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6) && !rocket.near(x1, z1);
-  const herdFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1) && !landmarks.occupied(x1, z1);
+  const clearPath = (x0: number, z0: number, x1: number, z1: number, gates = false) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6, gates) && !rocket.near(x1, z1);
+  const herdFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1, true) && !landmarks.occupied(x1, z1);
   // o animal do jogador vai com ele até aos marcos, só não os atravessa
   const teamFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1) && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1);
   const animals = new AnimalModels(scene);
   const herds = FEATURES.animais ? new Herds(terrain, animals, { height: groundY, free: herdFree }, { x: lair.x, z: lair.z, r: 16 }) : null;
-  // o animal domado e a carroça
+  // o animal que puxa a carroça, os outros que seguem o jogador e as cercas
   const team = herds && FEATURES.carrocas ? new Team(scene, animals, { height: groundY, free: teamFree }, 1.07 * def.size * PLAYER_SCALE) : null;
+  const flock = team ? new Flock(animals, { height: groundY, free: teamFree }) : null;
+  // dentro de uma cerca os animais não passam o portão
+  const penFree: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6, true);
+  const pens = team && FEATURES.cercas ? new Pens(animals, { height: groundY, free: penFree }) : null;
   const cartBtn = $("carroca");
   $("perde-animal").hidden = !team;
   function refreshCart() {
     cartBtn.hidden = !team?.ready;
     setButton(cartBtn, team?.riding ? "descer" : "subir", team?.riding ? "Descer" : "Subir à carroça");
   }
+  const following = () => (team?.animal ? 1 : 0) + (flock?.list.length ?? 0);
   function tame(b: Beast) {
-    if (!team || !herds) return;
-    const name = speciesName(b.a.id);
-    if (!inv.pay(TAME_COST)) { say(`O ${name} quer comida: apanha bagas num arbusto e volta cá.`); return; }
-    const old = team.animal;
-    if (old) herds.release(old, team.x, team.z, team.heading);
+    if (!team || !flock || !herds) return;
+    const the = capital(theSpecies(b.a.id));
+    if (following() >= MAX_FOLLOWERS) { say(`Já levas ${MAX_FOLLOWERS} animais. Deixa-os numa cerca ou solta um, no botão Animais.`); return; }
+    if (!inv.pay(TAME_COST)) { say(`${the} quer comida: apanha bagas num arbusto e volta cá.`); return; }
     herds.take(b);
-    team.setAnimal(b.a, b.x, b.z, b.heading);
-    refreshCart(); findTarget(); saveSoon();
-    say(`O ${name} é teu e vai seguir-te! ` + (team.ready ? `Na carroça, ${team.pull!.what}.` : "Faz uma carroça (em Fabricar, Viagem) para ele a puxar."));
+    const pull = SPECIES[b.a.id].pull, puller = pull && !team.animal;
+    if (puller) team.setAnimal(b.a, b.x, b.z, b.heading);
+    else flock.add(b.a, b.x, b.z, b.heading);
+    herdChanged();
+    say(`${the} vai seguir-te! ` + (!puller ? `Levas ${following()} de ${MAX_FOLLOWERS} animais.` : team.ready ? `Na carroça, ${pull.what}.` : "Faz uma carroça (em Fabricar, Viagem) para ser puxada."));
   }
+  function herdChanged() { refreshCart(); findTarget(); animalsUI?.refresh(); saveSoon(); }
+
+  // ---------- Cercas ----------
+  // Só para quem tem a habilidade de pecuária: sem ela o jogo nem repara que as paredes fecham um espaço
+  const enclosureOf = (p: Piece): Enclosure | null => !pens || !skills.has("pecuaria") ? null
+    : findEnclosure(builds, p, (i, j) => pens.holds(i, j), e => {
+      const gap: Piece = { ...e, t: "parede", l: 0, y: 0 };
+      return onLandPiece(gap) && !byLandmark(gap);
+    });
+  let offered: Piece | null = null;
+  const refused = new Set<string>();             // espaços a que já se disse que não, para não insistir
+  function offerPen(p: Piece | null) {
+    offered = p;
+    $("cerca").hidden = !p;
+  }
+  function lookForPen(p: Piece) {
+    const enc = enclosureOf(p);
+    if (!enc || refused.has(enc.id)) return;
+    select(null);
+    toast.hidden = true;   // no telemóvel tapava a pergunta
+    offerPen(p);
+  }
+  $("cerca-nao").addEventListener("click", () => {
+    const enc = offered && enclosureOf(offered);
+    if (enc) refused.add(enc.id);
+    offerPen(null);
+  }, { signal });
+  $("cerca-sim").addEventListener("click", () => {
+    const enc = offered && enclosureOf(offered);
+    offerPen(null);
+    if (!enc || !pens) return;
+    const walls = [...enc.walls];
+    const gate = enc.gate && pieceKey({ ...enc.gate, t: "parede", l: 0, y: 0 });
+    if (enc.gate && !builds.has(gate!)) {
+      const p: Piece = { t: "parede", o: enc.gate.o, i: enc.gate.i, j: enc.gate.j, l: 0, y: 0 };
+      p.y = wallGround(p, groundY);
+      clearGround([p]);
+      builds.add(p); walls.push(p);
+    }
+    for (const w of walls.filter(w => canChange(builds, w))) builds.change(pieceKey(w), pieceKey(w) === gate ? "portao" : "cerca");
+    for (const [i, j] of enc.cells) for (const it of veg.inside(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)) if (it.kind !== "nascente") take(it);
+    saveBuilds(walls.map(pieceChunk));
+    const pen = pens.create(enc.cells);
+    herdChanged();
+    say(`Agora é uma cerca! Traz até ${pens.capacity(pen)} animais: aqui dentro dão-te comida.`, true);
+  }, { signal });
+
+  // Os que se deixam na cerca com o botão de ação: todos, menos o que puxa a carroça
+  const toLeave = (): FollowerRow[] => followers().filter(f => !f.pulls);
+  const followers = (): FollowerRow[] => [
+    ...(team?.animal ? [{ id: team.animal.id, pulls: !!team.ready, canPull: false, ref: null }] : []),
+    ...(flock?.list ?? []).map(f => ({ id: f.a.id, pulls: false, canPull: !!team?.hasCart && !!SPECIES[f.a.id].pull, ref: f })),
+  ];
+  // tira um animal da fila (ref null: o que puxa a carroça) e diz onde ele está
+  function detach(row: FollowerRow) {
+    const f = row.ref as Follower | null;
+    if (!f) return team!.letGo(pos.x, pos.z)!;
+    flock!.remove(f);
+    f.a.root.setEnabled(true);
+    return f.away ? { a: f.a, x: pos.x, z: pos.z, heading } : f;
+  }
+  const busyRiding = (row: FollowerRow) => {
+    if (!team?.riding || row.ref) return false;
+    say("Desce primeiro da carroça.");
+    return true;
+  };
+  function leaveInPen(pen: Pen, rows: FollowerRow[]) {
+    if (!pens) return;
+    const go = rows.slice(0, pens.room(pen));
+    if (!go.length) { say(`Esta cerca está cheia: leva ${pens.capacity(pen)} animais. Faz outra ou uma maior.`); return; }
+    if (go.some(busyRiding)) return;
+    for (const row of go) { const f = detach(row); pens.put(pen, row.id, f); }
+    herdChanged();
+    say(`${go.length > 1 ? `${go.length} animais ficaram` : `${capital(theSpecies(go[0].id))} ficou`} na cerca. Dá ${pens.rate(pen)} comida por minuto.`
+      + (go.length < rows.length ? " Os outros já não cabem." : ""));
+  }
+  const animalsUI = !team || !flock ? null : mountAnimalsUI(signal, {
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); stopPlacing(); select(null); offerPen(null); },
+    followers, max: MAX_FOLLOWERS,
+    pens: () => (pens?.list ?? []).map(pen => ({
+      pen, place: whereIs(pen.x, pen.z).replace(/^Em /, "em ").replace(/^(\d)/, "a $1"), far: Math.hypot(terrain.gap(pos.x, pen.x), pen.z - pos.z),
+      capacity: pens!.capacity(pen), rate: pens!.rate(pen), full: pens!.isFull(pen),
+    })),
+    nearPen: () => { const pen = pens?.at(pos.x, pos.z, 1.5); return !!pen && pens!.room(pen) > 0; },
+    leave: row => { const pen = pens?.at(pos.x, pos.z, 1.5); if (pen) leaveInPen(pen, [row]); },
+    release: row => {
+      if (busyRiding(row)) return;
+      const f = detach(row);
+      herds!.release(f.a, f.x, f.z, f.heading);
+      herdChanged();
+      say(`Soltaste ${theSpecies(row.id)}.`);
+    },
+    pull: row => {
+      if (team.riding) { say("Desce primeiro da carroça."); return; }
+      const f = detach(row), old = team.letGo(pos.x, pos.z);
+      team.setAnimal(f.a, f.x, f.z, f.heading);
+      if (old) flock.add(old.a, old.x, old.z, old.heading);
+      herdChanged();
+      say(`Agora é ${theSpecies(row.id)} que puxa a carroça.`);
+    },
+    bring: (pen, id) => {
+      if (following() >= MAX_FOLLOWERS) return;
+      const r = pens!.take(pen, id);
+      if (!r) return;
+      // se a cerca for longe, aparece ao pé do jogador
+      if (SPECIES[id].pull && !team.animal) team.setAnimal(r.a, r.x, r.z, r.heading);
+      else flock.add(r.a, r.x, r.z, r.heading);
+      herdChanged();
+      say(`${capital(theSpecies(id))} vai contigo.`);
+    },
+  });
+  // Ao chegar a uma cerca recolhe-se a comida que lá está; quem lá fica recebe-a de vez em quando
+  let lastPen: Pen | null = null, collected = 0;
+  const collectFood = () => {
+    const pen = pens && !airborne ? pens.at(pos.x, pos.z, 2.5) : null;
+    if (pen && pen.food >= 1 && (pen !== lastPen || performance.now() - collected > 15000)) {
+      const n = pens!.collect(pen);
+      collected = performance.now();
+      inv.add("comida", n);
+      say(`+${n} comida, dos teus animais`);
+    }
+    lastPen = pen;
+  };
   function toggleCart() {
     if (!team?.ready || airborne) return;
     if (!team.riding && !terrain.isLand(pos.x, pos.z)) { say("A carroça ficou em terra. Volta para a margem para subires."); return; }
@@ -831,7 +994,7 @@ async function start() {
   function fly(dest: Destination | null) {
     if (!hasPlane()) return;
     stopPlacing(); select(null);
-    if (!flight.active) { team?.leaveBehind(); refreshCart(); walkRadius = camera.radius; }
+    if (!flight.active) { team?.leaveBehind(); flock?.leaveBehind(); refreshCart(); walkRadius = camera.radius; }
     if (dest) void terrain.planet.need(dest.x, dest.z, 500);
     flight.takeOff(pos, heading, dest);
     airborne = 1; fallV = 0;
@@ -844,7 +1007,7 @@ async function start() {
   }
   flyBtn.addEventListener("click", toggleFlight, { signal });
   const mapUI = mountMapUI(terrain, explored, () => (FEATURES.bandeiras ? flags : []), signal, {
-    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); stopPlacing(); select(null); },
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); stopPlacing(); select(null); },
     me: () => pos, hasPlane, fly,
   });
   refreshFlight();
@@ -875,7 +1038,7 @@ async function start() {
     if (!rocketSite || rocket.flying || !target || !("rocket" in target)) return;
     const { x, z } = rocketSite;
     askLaunch(false); stopPlacing(); select(null);
-    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close();
+    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close();
     keys.clear();
     cameraWas.radius = camera.radius; cameraWas.alpha = camera.alpha; cameraWas.beta = camera.beta;
     player.root.scaling.setAll(0.0001);   // está lá dentro
@@ -980,7 +1143,9 @@ async function start() {
     }
     if (team && inv.has("carroca")) team.addCart();
     if (team && saved.animal && SPECIES[saved.animal.especie]?.pull) team.restore(saved.animal.especie, saved.pos.x, saved.pos.z, saved.direcao || 0, saved.animal.naCarroca);
-    refreshCart();
+    if (flock) flock.restore((saved.seguem ?? []).filter(id => SPECIES[id]?.gives));
+    if (pens) pens.restore(saved.cercas ?? []);
+    refreshCart(); animalsUI?.refresh();
     if (saved.foguetao && FEATURES.foguetao) rocket.put(saved.foguetao);
     await arrive(saved.pos.x, saved.pos.z);
     if (saved.fogueira) placeFire(saved.fogueira.x, saved.fogueira.z);
@@ -1002,7 +1167,7 @@ async function start() {
   saveNow();
   saveGame = saveNow;
   let lastSaved = pos.clone(), saveT = 0;
-  let targetT = 0, needT = 0;
+  let targetT = 0, needT = 0, penT = performance.now();
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
@@ -1087,7 +1252,7 @@ async function start() {
 
     // passou a borda do mapa: aparece do outro lado, com tudo à volta igual
     const lap = terrain.lap(pos.x);
-    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); settle(); }
+    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); settle(); }
 
     const onSea = !terrain.isLand(pos.x, pos.z);
     const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
@@ -1104,6 +1269,11 @@ async function start() {
 
     const moving = mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0;
     const seat = team?.update(pos.x, pos.z, heading, moving, !onSea && !airborne, dt, performance.now() / 1000);
+    flock?.update(pos.x, pos.z, team!.tail, !onSea && !airborne, dt, performance.now() / 1000);
+    // com a página escondida o jogo para, e as cercas também
+    pens?.update(pos.x, pos.z, dt, Math.min(1, (performance.now() - penT) / 1000), performance.now() / 1000);
+    penT = performance.now();
+    builds.swing(pos.x, pos.z, dt);
     const pilot = flight.active ? flight.draw(pos, performance.now() / 1000, dt) : null;
     if (pilot) player.root.position.copyFrom(pilot.at);
     else if (seat) player.root.position.copyFrom(seat.at);
@@ -1125,7 +1295,7 @@ async function start() {
     flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;
-    if (targetT <= 0) { targetT = 0.12; findTarget(); }
+    if (targetT <= 0) { targetT = 0.12; findTarget(); collectFood(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
     // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
     const reveal = dragon.waking ? dragon.center : landmarks.showing;
@@ -1138,7 +1308,7 @@ async function start() {
     saveT -= dt;
     if (saveT <= 0) {
       saveT = 3;
-      if (!airborne && B.Vector3.DistanceSquared(lastSaved, pos) > 0.25) { lastSaved = pos.clone(); saveNow(); }
+      if (!airborne && (B.Vector3.DistanceSquared(lastSaved, pos) > 0.25 || pens?.list.some(p => p.residents.length))) { lastSaved = pos.clone(); saveNow(); }
       else saveMap();   // a voar só se grava o que se foi descobrindo
     }
 
@@ -1225,7 +1395,7 @@ async function start() {
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
   const yes = $<HTMLButtonElement>("cair-sim");
   let yesTimer = 0;
-  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); mapUI.close(); showOptions($("opcoes").hidden); }, { signal });
+  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); showOptions($("opcoes").hidden); }, { signal });
   $("opcoes-fechar").addEventListener("click", () => showOptions(false), { signal });
   $("cair").addEventListener("click", () => {
     $("opcoes-inicio").hidden = true; $("opcoes-certeza").hidden = false;
@@ -1244,7 +1414,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "foguetao", "partida", "desafios", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "foguetao", "partida", "desafios", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

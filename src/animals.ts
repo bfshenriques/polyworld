@@ -7,9 +7,9 @@ import { Island } from "./islands";
 import { rng } from "./noise";
 import type { Terrain, World } from "./terrain";
 
-export type SpeciesId = "cavalo" | "boi" | "burro" | "ovelha" | "porco" | "veado" | "rena" | "camelo";
+export type SpeciesId = "cavalo" | "boi" | "vaca" | "burro" | "ovelha" | "porco" | "veado" | "rena" | "camelo";
 
-// Os que se podem domar puxam a carroça, cada um com o seu jeito
+// Os que puxam a carroça, cada um com o seu jeito
 export interface Pull {
   speed: number;                                // vezes a velocidade a pé
   climbs?: boolean;                             // não abranda nas subidas
@@ -27,46 +27,60 @@ interface Species {
   ears: number;
   extra?: "crina" | "chifres" | "la" | "hastes" | "bossas";
   herd: [number, number];                       // quantos andam juntos
+  fem?: boolean;                                // "a vaca", e não "o vaca"
+  spots?: string;                               // cor das malhas
   shy?: boolean;                                // foge do jogador
   pull?: Pull;
+  gives?: { food: number; what: string };       // pode domar-se; dentro de uma cerca, comida por minuto
 }
 export const SPECIES: Record<SpeciesId, Species> = {
   cavalo: {
     name: "Cavalo", size: 1, body: [0.72, 0.78, 1.75], leg: 0.98, legW: 0.2, neck: 0.85, lean: 0.62, head: [0.3, 0.34, 0.72],
     coat: "#9a5a30", limbs: "#7d4626", muzzle: "#6b3c22", dark: "#2c1c16", ears: 0.2, extra: "crina", herd: [2, 4],
-    pull: { speed: 2.6, what: "é o mais rápido" },
+    pull: { speed: 2.6, what: "é o mais rápido" }, gives: { food: 3, what: "leite de égua" },
   },
   boi: {
     name: "Boi", size: 1, body: [0.95, 0.95, 1.9], leg: 0.72, legW: 0.25, neck: 0.45, lean: 1.05, head: [0.44, 0.44, 0.66],
     coat: "#c08a4e", limbs: "#a87440", muzzle: "#ead9bd", dark: "#4a3020", ears: 0.18, extra: "chifres", herd: [2, 5],
-    pull: { speed: 1.7, load: { madeira: 2, pedra: 1 }, what: "carrega mais: ganhas mais madeira e pedra" },
+    pull: { speed: 1.7, load: { madeira: 2, pedra: 1 }, what: "carrega mais: ganhas mais madeira e pedra" }, gives: { food: 3, what: "legumes da terra que lavra" },
+  },
+  vaca: {
+    name: "Vaca", fem: true, size: 0.96, body: [0.95, 0.95, 1.85], leg: 0.72, legW: 0.23, neck: 0.45, lean: 1.05, head: [0.42, 0.42, 0.66],
+    coat: "#f4efe6", limbs: "#e4dccf", muzzle: "#e8b4a4", dark: "#2f2a2a", spots: "#2f2a2a", ears: 0.18, extra: "chifres", herd: [2, 5],
+    gives: { food: 6, what: "leite" },
   },
   burro: {
     name: "Burro", size: 0.84, body: [0.68, 0.74, 1.5], leg: 0.82, legW: 0.19, neck: 0.68, lean: 0.75, head: [0.32, 0.36, 0.7],
     coat: "#8b8179", limbs: "#7b726b", muzzle: "#eee6da", dark: "#3b332f", ears: 0.44, extra: "crina", herd: [1, 3],
-    pull: { speed: 2, climbs: true, what: "sobe as serras sem abrandar" },
+    pull: { speed: 2, climbs: true, what: "sobe as serras sem abrandar" }, gives: { food: 3, what: "leite de burra" },
   },
   ovelha: {
-    name: "Ovelha", size: 0.72, body: [0.85, 0.85, 1.3], leg: 0.5, legW: 0.15, neck: 0.3, lean: 0.9, head: [0.3, 0.34, 0.5],
+    name: "Ovelha", fem: true, size: 0.72, body: [0.85, 0.85, 1.3], leg: 0.5, legW: 0.15, neck: 0.3, lean: 0.9, head: [0.3, 0.34, 0.5],
     coat: "#f1ece0", limbs: "#4a423d", muzzle: "#4a423d", dark: "#2a2422", ears: 0.18, extra: "la", herd: [3, 6],
+    gives: { food: 4, what: "leite e queijo" },
   },
   porco: {
     name: "Porco preto", size: 0.68, body: [0.8, 0.78, 1.45], leg: 0.4, legW: 0.18, neck: 0.2, lean: 1.4, head: [0.44, 0.42, 0.6],
     coat: "#4d4240", limbs: "#3d3432", muzzle: "#8c6f68", dark: "#1f1918", ears: 0.24, herd: [2, 5],
+    gives: { food: 4, what: "cogumelos que descobre" },
   },
   veado: {
     name: "Veado", size: 0.92, body: [0.58, 0.64, 1.4], leg: 1, legW: 0.14, neck: 0.72, lean: 0.5, head: [0.27, 0.3, 0.55],
     coat: "#a8683a", limbs: "#8a5430", muzzle: "#e6d3b6", dark: "#3a2a20", ears: 0.24, extra: "hastes", herd: [1, 3], shy: true,
   },
   rena: {
-    name: "Rena", size: 0.92, body: [0.68, 0.72, 1.5], leg: 0.86, legW: 0.17, neck: 0.6, lean: 0.85, head: [0.3, 0.32, 0.6],
+    name: "Rena", fem: true, size: 0.92, body: [0.68, 0.72, 1.5], leg: 0.86, legW: 0.17, neck: 0.6, lean: 0.85, head: [0.3, 0.32, 0.6],
     coat: "#8f7a68", limbs: "#6c5a4c", muzzle: "#f0ebe2", dark: "#3b2f28", ears: 0.18, extra: "hastes", herd: [3, 5], shy: true,
   },
   camelo: {
     name: "Camelo", size: 1.02, body: [0.78, 0.8, 1.7], leg: 1.15, legW: 0.19, neck: 1.05, lean: 0.75, head: [0.28, 0.32, 0.6],
     coat: "#cfa565", limbs: "#b98f52", muzzle: "#dfc08a", dark: "#5f4526", ears: 0.13, extra: "bossas", herd: [2, 4],
+    gives: { food: 4, what: "leite de camela" },
   },
 };
+
+// "o cavalo", "a vaca"
+export const theSpecies = (id: SpeciesId) => `${SPECIES[id].fem ? "a" : "o"} ${SPECIES[id].name.toLowerCase()}`;
 
 // ---------- Modelos ----------
 // Cada espécie tem três moldes (tronco, cabeça e pata); os animais são instâncias deles, baratas de desenhar.
@@ -87,6 +101,10 @@ function buildMould(s: B.Scene, id: SpeciesId, mat: B.Material): Mould {
       const a = (i % 6) / 6 * Math.PI * 2, side = i < 6 ? -1 : 1;
       body.push(paint(place(ico(s, 0.24), Math.cos(a) * w * 0.36, mid + Math.sin(a) * h * 0.34, side * l * 0.25), i % 2 ? d.coat : "#e4decf"));
     }
+  }
+  // malhas: manchas achatadas, encostadas ao tronco
+  if (d.spots) for (const [x, y, z, r] of [[1, 0.1, 0.3, 0.5], [1, 0.05, -0.28, 0.62], [-1, 0.12, 0.02, 0.6], [-1, 0, -0.36, 0.44], [-1, 0.05, 0.38, 0.4]]) {
+    body.push(paint(place(ico(s, 0.5), x * w * 0.36, mid + y * h, z * l, w * 0.36, r, r * 1.2), d.spots));
   }
   if (d.extra === "bossas") for (const z of [-0.36, 0.28]) body.push(paint(place(cyl(s, 0.5, 0.12, 0.6), 0, mid + h * 0.62, z), d.limbs));
   // cauda
@@ -214,17 +232,17 @@ export function stand(root: B.TransformNode, foot: Footing, x: number, z: number
 // ---------- Onde vive cada um ----------
 type Mix = [SpeciesId, number][];
 const ZONES: Record<Zone, Mix> = {
-  temperado: [["cavalo", 3], ["boi", 3], ["ovelha", 2], ["burro", 1], ["veado", 2]],
-  mediterraneo: [["burro", 3], ["cavalo", 2], ["boi", 2], ["ovelha", 2], ["porco", 1]],
-  boreal: [["veado", 3], ["rena", 2], ["cavalo", 2], ["boi", 1]],
+  temperado: [["cavalo", 3], ["vaca", 3], ["boi", 2], ["ovelha", 2], ["burro", 1], ["veado", 2]],
+  mediterraneo: [["burro", 3], ["cavalo", 2], ["vaca", 2], ["boi", 1], ["ovelha", 2], ["porco", 1]],
+  boreal: [["veado", 3], ["rena", 2], ["cavalo", 2], ["vaca", 1], ["boi", 1]],
   artico: [["rena", 5], ["ovelha", 2], ["cavalo", 2]],
   estepe: [["cavalo", 4], ["boi", 2], ["ovelha", 2]],
   deserto: [["camelo", 5], ["burro", 2]],
-  tropical: [["porco", 3], ["boi", 3], ["veado", 2], ["burro", 1]],
-  savana: [["boi", 3], ["cavalo", 2], ["veado", 3], ["burro", 1], ["camelo", 1]],
+  tropical: [["porco", 3], ["vaca", 1], ["boi", 2], ["veado", 2], ["burro", 1]],
+  savana: [["vaca", 1], ["boi", 2], ["cavalo", 2], ["veado", 3], ["burro", 1], ["camelo", 1]],
   gelo: [["rena", 1]],
 };
-const AMERICA: Mix = [["cavalo", 4], ["burro", 3], ["boi", 3], ["veado", 1]];
+const AMERICA: Mix = [["cavalo", 4], ["burro", 3], ["vaca", 2], ["boi", 2], ["veado", 1]];
 function mixAt(t: Terrain, c: number, r: number): Mix {
   if (t instanceof Region) {
     const zone = t.zone(c, r), { lat, lon } = t.latLon(t.x(c), t.z(r));
@@ -237,12 +255,12 @@ function mixAt(t: Terrain, c: number, r: number): Mix {
     if (t.info.herds) return t.info.herds;
     if (zone) return ZONES[zone];
   }
-  if (t.flora === "ilha") return [["boi", 5], ["cavalo", 1], ["burro", 1]];              // Açores: vacas por todo o lado
+  if (t.flora === "ilha") return [["vaca", 4], ["boi", 2], ["cavalo", 1], ["burro", 1]];              // Açores: vacas por todo o lado
   const { lat, lon } = t.latLon(t.x(c), t.z(r));
-  if (lat > 41 && lon > -7.4) return [["burro", 4], ["boi", 2], ["ovelha", 2], ["veado", 2], ["cavalo", 1]];  // Trás-os-Montes
-  if (lat > 40.3) return [["boi", 3], ["cavalo", 2], ["ovelha", 2], ["burro", 1], ["veado", 2]];
-  if (lat > 38.8) return [["cavalo", 4], ["boi", 2], ["ovelha", 2], ["burro", 1], ["veado", 1]];
-  return [["porco", 3], ["cavalo", 2], ["boi", 2], ["burro", 2], ["ovelha", 2]];         // Alentejo e Algarve
+  if (lat > 41 && lon > -7.4) return [["burro", 4], ["vaca", 1], ["boi", 2], ["ovelha", 2], ["veado", 2], ["cavalo", 1]];  // Trás-os-Montes
+  if (lat > 40.3) return [["vaca", 3], ["boi", 2], ["cavalo", 2], ["ovelha", 2], ["burro", 1], ["veado", 2]];
+  if (lat > 38.8) return [["cavalo", 4], ["vaca", 2], ["boi", 1], ["ovelha", 2], ["burro", 1], ["veado", 1]];
+  return [["porco", 3], ["cavalo", 2], ["vaca", 2], ["boi", 1], ["burro", 2], ["ovelha", 2]];         // Alentejo e Algarve
 }
 
 // ---------- Manadas ----------
@@ -265,6 +283,7 @@ export interface Beast {
 export class Herds {
   private readonly live = new Map<string, { x: number; z: number; beasts: Beast[] }>();
   private readonly gone = new Set<string>();     // os que o jogador levou desta vez
+  private freed = 0;                             // quantos o jogador soltou
   private lastX = 1e9; private lastZ = 1e9;
   constructor(private readonly world: World, private readonly models: AnimalModels, private readonly foot: Footing,
     private readonly avoid: { x: number; z: number; r: number }) {}
@@ -370,12 +389,12 @@ export class Herds {
     b.a.animate(b.walkT, b.pace, b.graze, time + b.homeX);
   }
 
-  // o animal que se pode domar mais perto do jogador ("except": a espécie que ele já tem)
-  nearestTame(x: number, z: number, reach: number, except?: SpeciesId): Beast | null {
+  // o animal que se pode domar mais perto do jogador
+  nearestTame(x: number, z: number, reach: number): Beast | null {
     let best: Beast | null = null, bd = reach;
     for (const g of this.live.values()) for (const b of g.beasts) {
       const d = Math.hypot(b.x - x, b.z - z);
-      if (d < bd && b.a.id !== except && SPECIES[b.a.id].pull) { bd = d; best = b; }
+      if (d < bd && SPECIES[b.a.id].gives) { bd = d; best = b; }
     }
     return best;
   }
@@ -390,7 +409,7 @@ export class Herds {
   // volta a ser livre, no sítio onde está
   release(a: Animal, x: number, z: number, heading: number) {
     a.setHarness(false);
-    const key = `solto${this.gone.size}`;
+    const key = `solto${this.freed++}`;
     this.live.set(key, { x, z, beasts: [this.beast(a, x, z, heading, `${key}#0`)] });
   }
 }

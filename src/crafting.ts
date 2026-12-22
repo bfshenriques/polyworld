@@ -13,11 +13,12 @@ export const RESOURCES: { id: Res; label: string; icon: string }[] = [
 ];
 
 // Separadores do menu Fabricar. Para acrescentar um tema basta uma linha aqui e usá-lo nas receitas ou nas obras.
-export type Theme = "ferramentas" | "viagem" | "casas";
+export type Theme = "ferramentas" | "viagem" | "casas" | "habilidades";
 export const THEMES: { id: Theme; label: string; icon: string }[] = [
   { id: "ferramentas", label: "Ferramentas", icon: '<svg viewBox="0 0 24 24"><path d="M7 21 15 6" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M11 3c4-1 8 1 9 6-3-1-5-1-8 0z" fill="#8b96a1"/></svg>' },
   { id: "viagem", label: "Viagem", icon: '<svg viewBox="0 0 24 24"><path d="M12 3v13" stroke="#8a5a34" stroke-width="2"/><path d="M13 4l7 9h-7z" fill="#d9573b"/><path d="M11 7 6 13h5z" fill="#e9a13b"/><path d="M3 16h18l-3 5H6z" fill="#8a5a34"/></svg>' },
   { id: "casas", label: "Casas", icon: '<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5z" fill="#d9a86c"/><path d="M2 12 12 3l10 9z" fill="#b5482f"/><path d="M10 15h4v6h-4z" fill="#6f4526"/></svg>' },
+  { id: "habilidades", label: "Habilidades", icon: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.3 6.9 1-5 4.8 1.2 6.9L12 17.7 5.9 21l1.2-6.9-5-4.8 6.9-1z" fill="#e9b13b"/></svg>' },
 ];
 
 export type ItemId = "machado" | "picareta" | "fogueira" | "jangada" | "carroca" | "barco" | "aviao";
@@ -92,6 +93,7 @@ const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt
 export interface BuildOption {
   id: string; theme: Theme; name: string; what: string; cost: Partial<Record<Res, number>>; verb?: string;
   shown?: () => boolean;   // só aparece no menu quando isto der true
+  owned?: () => string;    // se já não se pode repetir, o que o botão diz ("Já sabes")
 }
 
 export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void,
@@ -130,10 +132,10 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
       </li>`;
     }).join("") + builds.filter(b => b.theme === theme && (b.shown?.() ?? true)).map(b => `<li>
         <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p><div class="custos">${costHTML(b.cost)}</div></div>
-        <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) ? "" : "disabled"}>${b.verb ?? "Construir"}</button>
+        <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) && !b.owned?.() ? "" : "disabled"}>${b.owned?.() || (b.verb ?? "Construir")}</button>
       </li>`).join("");
   };
-  tabs.innerHTML = THEMES.map(t =>
+  tabs.innerHTML = THEMES.filter(t => [...RECIPES, ...builds].some(r => r.theme === t.id)).map(t =>
     `<button type="button" role="tab" id="tema-${t.id}" data-tema="${t.id}" aria-controls="receitas">${t.icon}<span>${t.label}</span></button>`).join("");
   const showTheme = (id: Theme) => {
     theme = id;
@@ -150,8 +152,8 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault(); e.stopPropagation();
-    const i = THEMES.findIndex(t => t.id === theme);
-    showTheme(THEMES[(i + step + THEMES.length) % THEMES.length].id);
+    const ids = Array.from(tabs.querySelectorAll<HTMLElement>("[data-tema]")).map(t => t.dataset.tema as Theme);
+    showTheme(ids[(ids.indexOf(theme) + step + ids.length) % ids.length]);
     document.getElementById("tema-" + theme)!.focus();
   }, { signal });
   list.addEventListener("click", e => {

@@ -7,5 +7,6 @@ export const FEATURES = {
   barco: true,       // fazer um barco rápido, em vez da jangada
   foguetao: true,    // fazer um foguetão e dar a volta à Lua
   foto: true,        // pôr no boneco a cara de uma foto
-  carrocas: true,    // domar um cavalo, boi ou burro e fazer uma carroça (só com os animais ligados)
+  carrocas: true,    // domar animais e fazer uma carroça (só com os animais ligados)
+  cercas: true,      // a habilidade de pecuária e as cercas que dão comida (só com as carroças ligadas)
 };

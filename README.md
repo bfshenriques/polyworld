@@ -51,7 +51,11 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `public/cara/` | Os dois modelos que encontram a cara e o cabelo (MediaPipe, da Google, licença Apache 2.0) |
 | `src/building.ts` | Construção em madeira: grelha de paredes, portas e telhados, modelos de casas e colisão com as paredes |
 | `src/animals.ts` | Animais: espécies, modelos e manadas |
-| `src/cart.ts` | O animal domado e a carroça |
+| `src/cart.ts` | O animal que puxa a carroça, e a carroça |
+| `src/flock.ts` | Os outros animais domados, que seguem o jogador em fila |
+| `src/pens.ts` | Cercas: detetar o espaço fechado, os animais lá dentro e a comida que dão |
+| `src/animals-ui.ts` | O inventário de animais |
+| `src/skills.ts` | Habilidades: o que se aprende e quanto custa |
 | `src/features.ts` | Funcionalidades que se ligam e desligam com `true` ou `false` |
 | `src/flags.ts` | Bandeiras: o modelo no mapa e a lista para viajar até elas |
 | `src/save.ts` | Gravação do progresso no browser (IndexedDB): jogador e blocos do mundo alterados |
@@ -78,7 +82,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 
 ## Menu Fabricar
 
-O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
+O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
 
 ## Mudar o boneco a meio do jogo
 
@@ -115,20 +119,37 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem* e *Casas*), definidos e
 
 ## Animais
 
-- Oito espécies, em manadas: cavalo, boi, burro, ovelha, porco preto, veado, rena e camelo. Cada uma é uma ficha em `SPECIES`, em `src/animals.ts` (tamanhos, cores, orelhas, chifres).
-- **Onde vivem:** `mixAt` diz o que há em cada região. Burros em Trás-os-Montes, porcos pretos no Alentejo, bois nos Açores, renas no Ártico, camelos no deserto.
+- Nove espécies, em manadas: cavalo, boi, vaca, burro, ovelha, porco preto, veado, rena e camelo. Cada uma é uma ficha em `SPECIES`, em `src/animals.ts` (tamanhos, cores, orelhas, chifres).
+- **Onde vivem:** `mixAt` diz o que há em cada região. Burros em Trás-os-Montes, porcos pretos no Alentejo, vacas nos Açores, renas no Ártico, camelos no deserto.
 - **O que fazem:** pastam e andam à volta do seu sítio. Os mansos param a olhar para o jogador; os veados e as renas fogem. Não entram no mar nem nos marcos, e não atravessam paredes.
 - As manadas são geradas à medida que se anda (até 65 km), sempre nos mesmos sítios, e não se gravam.
 - **Ligar e desligar:** `animais` em `src/features.ts`.
 
 ## Carroças
 
-- Ao pé de um cavalo, boi ou burro aparece "Domar" (2 comida). O animal fica com arreios vermelhos e segue o jogador. Só se tem um de cada vez: ao trocar, o outro volta a ser livre.
+- Ao pé de um animal manso (todos menos o veado e a rena) aparece "Domar" (2 comida). Fica com arreios vermelhos e segue o jogador. Podem ser até 5 (`MAX_FOLLOWERS`, em `src/flock.ts`).
+- O primeiro cavalo, boi ou burro é o que puxa a carroça. No botão "Animais" escolhe-se outro ("Pôr a puxar") ou solta-se um.
 - A **Carroça** (10 madeira e 2 pedra, em *Viagem*) faz-se uma vez e prende-se ao animal. "Subir à carroça" (ou F) para conduzir, "Descer" para voltar a andar a pé.
 - Cada um tem o seu jeito, no campo `pull` de `SPECIES`: o cavalo é o mais rápido, o burro não abranda nas subidas e o boi traz mais madeira e pedra.
 - A carroça não anda na água. Quando o jogador vai de jangada ou viaja para uma bandeira ou para a fogueira, o animal aparece ao pé dele em terra.
-- Grava-se no registo do jogador (campo `animal`); a carroça está nas ferramentas.
+- Grava-se no registo do jogador (campo `animal`, e `seguem` para os outros); a carroça está nas ferramentas.
 - **Ligar e desligar:** `carrocas` em `src/features.ts`. Precisa dos animais ligados.
+
+## Habilidades
+
+- Aprendem-se uma vez, em troca de material, no separador *Habilidades*. Por agora só há a **Pecuária** (20 madeira e 10 comida).
+- **Para outra habilidade ou para mudar o custo:** uma linha em `SKILLS`, em `src/skills.ts`, e `skills.has("id")` onde ela fizer falta. Grava-se no registo do jogador (campo `habilidades`).
+
+## Cercas
+
+- Só para quem sabe pecuária. Sem ela, o jogo não deteta nem diz nada.
+- Quando as paredes de madeira do chão fecham um espaço, ou só falta uma, o jogo pergunta se é para fazer uma cerca. Com "Sim", as paredes passam a cerca e a abertura a portão. Com "Agora não" não volta a perguntar por esse espaço, mas tocar numa das paredes mostra "Fazer cerca". As casas com telhado não contam.
+- Ao pé da cerca, "Deixar os animais aqui" põe lá os que seguem o jogador, menos o que puxa a carroça. Cabem 2 por quadrado da grelha.
+- Cada animal dá comida por minuto (`gives`, em `SPECIES`): vaca 6; ovelha, porco preto e camelo 4; cavalo, boi e burro 3. Conta com o jogo aberto, mesmo longe, até 10 minutos de produção. Recolhe-se ao chegar perto.
+- O botão "Animais" mostra os que seguem o jogador e os que estão em cada cerca, e deixa levar um de volta.
+- Uma cerca com animais não se desfaz: primeiro é preciso levá-los.
+- Gravam-se no registo do jogador (campo `cercas`); as tábuas, com as outras construções.
+- **Ligar e desligar:** `cercas` em `src/features.ts`. Precisa das carroças ligadas.
 
 ## Construir em madeira
 

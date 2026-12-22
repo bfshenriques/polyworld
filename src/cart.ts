@@ -56,6 +56,7 @@ export class Team {
   setHip(hip: number) { this.seat.y = BENCH - hip; }
 
   get pull() { return this.animal ? SPECIES[this.animal.id].pull! : null; }
+  get hasCart() { return !!this.cart; }
   get ready() { return !!this.animal && !!this.cart; }
   save(): AnimalSave | undefined { return this.animal ? { especie: this.animal.id, naCarroca: this.riding } : undefined; }
 
@@ -65,6 +66,18 @@ export class Team {
     this.straighten();
     this.cart?.root.setEnabled(true);
   }
+  // Fica sem animal (foi para uma cerca, foi solto ou vai outro puxar). Devolve-o, com o sítio onde está.
+  // Se ainda não apareceu em lado nenhum, conta como estando ao pé do jogador.
+  letGo(px: number, pz: number) {
+    const a = this.animal;
+    if (!a) return null;
+    a.root.setEnabled(true);
+    this.animal = null; this.riding = false;
+    this.cart?.root.setEnabled(false);
+    return this.away ? { a, x: px, z: pz, heading: this.heading } : { a, x: this.x, z: this.z, heading: this.heading };
+  }
+  // comprimento da fila atrás do jogador: os outros animais vêm a seguir
+  get tail() { return !this.animal || this.riding ? FOLLOW + (this.riding ? 0.6 : 0) : this.cart ? FOLLOW + HITCH + 2.4 : FOLLOW + 2.4; }
   restore(id: SpeciesId, px: number, pz: number, heading: number, riding: boolean) {
     this.setAnimal(this.models.create(id), px, pz, heading);
     this.riding = riding && !!this.cart;

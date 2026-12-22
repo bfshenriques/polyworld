@@ -7,8 +7,10 @@ import type { Res, Theme } from "./crafting";
 export const S = 2.2;      // lado de uma célula da grelha (= largura de uma parede)
 export const H = 2.0;      // altura de um nível (um pouco mais alto do que o boneco)
 const T = 0.26;            // espessura da parede
+const FENCE = 1.2;         // altura de uma cerca
 
-export type PieceType = "parede" | "porta" | "telhado";
+// "cerca" e "portao": o que as paredes passam a ser quando fecham um espaço para animais (pens.ts)
+export type PieceType = "parede" | "porta" | "telhado" | "cerca" | "portao";
 // o = "x": parede de (i, j) a (i+1, j);  o = "z": parede de (i, j) a (i, j+1)
 // telhado: cobre as células i..i+w-1 por j..j+d-1, assente no nível l
 export interface Piece {
@@ -17,6 +19,7 @@ export interface Piece {
   o: "x" | "z";
   y: number;               // altura do chão desta peça (base do nível 0)
   w?: number; d?: number;
+  e?: [number, number];    // cerca e portão: altura do chão em cada ponta, porque acompanham a encosta
 }
 export const pieceKey = (p: Piece) => p.t === "telhado" ? `t,${p.i},${p.j},${p.l}` : `${p.o},${p.i},${p.j},${p.l}`;
 
@@ -123,7 +126,10 @@ export function reseat(pieces: Piece[], raise: (y: number, x: number, z: number)
     const y = door ? doorGround(door, groundY) : raise(first.y + 0.05, ...corners(first)[0]) - 0.05;
     for (const p of group) moves.push([p, y]);
   }
-  for (const [p, y] of moves) p.y = y;
+  for (const [p, y] of moves) {
+    p.y = y;
+    if (p.e) p.e = endsGround(p, groundY);
+  }
 }
 
 // Cantos (no mundo) que uma peça ocupa
@@ -139,6 +145,9 @@ export function wallGround(p: Piece, groundY: (x: number, z: number) => number) 
   const [[ax, az], [bx, bz]] = corners(p);
   return Math.min(groundY(ax, az), groundY(bx, bz)) - 0.05;
 }
+
+export const endsGround = (p: Piece, groundY: (x: number, z: number) => number) =>
+  corners(p).map(([x, z]) => groundY(x, z)) as [number, number];
 
 // ---------- Desenho ----------
 export interface Mats { planks: B.StandardMaterial[]; dark: B.StandardMaterial; roof: B.StandardMaterial }
@@ -180,6 +189,31 @@ export function buildPiece(p: Piece, scene: B.Scene, mats: Mats, pickable: boole
     roof.isPickable = pickable;
     if (pickable) roof.metadata = { build: key };
     box(w + 0.1, 0.12, d + 0.1, p.i * S + w / 2, base + 0.06, p.j * S + d / 2, mats.dark).isPickable = false;
+    return node;
+  }
+  if (p.t === "cerca" || p.t === "portao") {
+    // desenhada da ponta mais baixa da grelha para a outra, com as tábuas inclinadas como o chão
+    const [ya, yb] = p.e ?? endsGround(p, groundY);
+    node.position.set(p.i * S, ya, p.j * S);
+    if (p.o === "z") node.rotation.y = -Math.PI / 2;
+    const gate = p.t === "portao", tall = gate ? FENCE + 0.55 : FENCE;
+    for (const [x, y] of [[0, 0], [S, yb - ya]]) {
+      box(0.24, tall + 0.6, 0.24, x, y + tall / 2 - 0.3, 0, mats.dark);
+      if (gate) box(0.34, 0.14, 0.34, x, y + tall, 0, mats.roof);
+    }
+    const slope = Math.atan2(yb - ya, S), length = Math.hypot(S, yb - ya);
+    const rail = (y: number, k: number) => {
+      const b = box(length, 0.17, 0.1, S / 2, (yb - ya) / 2 + y, 0, mats.planks[k]);
+      b.rotation.z = slope;
+      return b;
+    };
+    if (!gate) { rail(0.35, 1); rail(0.7, 0); rail(1.05, 2); return node; }
+    // a folha do portão roda à volta do primeiro poste (ver Builds.swing)
+    const leaf = new B.TransformNode("folha", scene);
+    leaf.parent = node;
+    const cross = rail(0.7, 1);
+    cross.rotation.z += 0.28;
+    for (const b of [rail(0.35, 2), rail(1.05, 2), cross]) { b.parent = leaf; b.scaling.x = 0.88; }
     return node;
   }
   // a peça é desenhada ao longo de x e depois rodada se for "z"
@@ -224,10 +258,28 @@ export class Builds {
     return v.p;
   }
 
-  // As paredes do chão travam o boneco (as portas deixam passar).
-  // Testa se andar de (x0, z0) para (x1, z1) atravessa uma delas, com uma folga r.
-  blocks(x0: number, z0: number, x1: number, z1: number, r: number) {
-    const wall = (o: "x" | "z", i: number, j: number) => this.pieces.get(`${o},${i},${j},0`)?.p.t === "parede";
+  // Uma parede passa a cerca ou a portão
+  change(key: string, t: "cerca" | "portao") {
+    const p = this.remove(key);
+    if (p) this.add({ ...p, t, e: endsGround(p, this.groundY) });
+  }
+  // Os portões abrem-se quando o jogador se aproxima
+  swing(x: number, z: number, dt: number) {
+    for (const { p, node } of this.pieces.values()) {
+      if (p.t !== "portao") continue;
+      const near = Math.hypot(x - node.position.x - (p.o === "x" ? S / 2 : 0), z - node.position.z - (p.o === "z" ? S / 2 : 0)) < 3.2;
+      const leaf = node.getChildTransformNodes(true).find(n => n.name === "folha");
+      if (leaf) leaf.rotation.y += ((near ? 1.5 : 0) - leaf.rotation.y) * Math.min(1, dt * 6);
+    }
+  }
+
+  // As paredes do chão e as cercas travam o boneco (as portas e os portões deixam passar).
+  // Testa se andar de (x0, z0) para (x1, z1) atravessa uma delas, com uma folga r. "gates": os portões também travam.
+  blocks(x0: number, z0: number, x1: number, z1: number, r: number, gates = false) {
+    const wall = (o: "x" | "z", i: number, j: number) => {
+      const t = this.pieces.get(`${o},${i},${j},0`)?.p.t;
+      return t === "parede" || t === "cerca" || (gates && t === "portao");
+    };
     const cross = (a0: number, a1: number, other: number, o: "x" | "z") => {
       if (a1 === a0) return false;
       const e = a1 + Math.sign(a1 - a0) * r;
