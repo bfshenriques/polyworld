@@ -6,6 +6,7 @@ export type Ground = (x: number, z: number) => number;
 // O que cada construtor devolve. As coordenadas são a partir do centro do marco.
 export interface Model {
   look: number;                                  // altura para onde a câmara olha quando se descobre
+  star?(): { x: number; z: number };             // para onde olha, se o mais importante não estiver no centro
   solid(x: number, z: number): boolean;          // aqui não se passa
   // "since" são os segundos desde a descoberta (Infinity se já vem de um jogo gravado, -1 se falta descobrir)
   animate?(time: number, dt: number, px: number, pz: number, since: number): void;
