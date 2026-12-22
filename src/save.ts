@@ -35,6 +35,7 @@ export interface PlayerSave {
   dragao?: { sitio: number; encontrado: boolean }; // desafio dos Açores (falta nos jogos mais antigos)
   vistos?: string[];         // marcos já descobertos, pelos ids de challenges.ts (o dragão fica em "dragao")
   bandeiras?: FlagSave[];    // bandeiras plantadas (falta nos jogos mais antigos)
+  foguetao?: { x: number; z: number } | null; // o foguetão por usar (falta nos jogos mais antigos)
   animal?: AnimalSave;       // o animal domado (falta nos jogos mais antigos); a carroça está nas ferramentas
   atualizado: number;        // Date.now()
 }
