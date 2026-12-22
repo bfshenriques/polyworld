@@ -1,6 +1,8 @@
 // Inventário, receitas e a interface que os mostra.
 // A lógica (o que se tem, o que custa) está separada do desenho no ecrã.
 
+import { FEATURES } from "./features";
+
 export type Res = "madeira" | "pedra" | "agua" | "comida" | "metal";
 export const RESOURCES: { id: Res; label: string; icon: string }[] = [
   { id: "madeira", label: "Madeira", icon: '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4" fill="#8a5a34"/><ellipse cx="19" cy="12" rx="3" ry="4" fill="#d9a86c"/><ellipse cx="19" cy="12" rx="1.3" ry="1.8" fill="#a8763f"/></svg>' },
@@ -18,7 +20,7 @@ export const THEMES: { id: Theme; label: string; icon: string }[] = [
   { id: "casas", label: "Casas", icon: '<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5z" fill="#d9a86c"/><path d="M2 12 12 3l10 9z" fill="#b5482f"/><path d="M10 15h4v6h-4z" fill="#6f4526"/></svg>' },
 ];
 
-export type ItemId = "machado" | "picareta" | "fogueira" | "jangada";
+export type ItemId = "machado" | "picareta" | "fogueira" | "jangada" | "carroca";
 export interface Recipe {
   id: ItemId; theme: Theme; name: string; what: string;
   cost: Partial<Record<Res, number>>;
@@ -29,7 +31,10 @@ export const RECIPES: Recipe[] = [
   { id: "picareta", theme: "ferramentas", name: "Picareta", what: "Partes rochas de uma vez e tiras metal das rochas da serra.", cost: { madeira: 3, pedra: 3 }, tool: true },
   { id: "fogueira", theme: "viagem", name: "Fogueira", what: "Um acampamento onde estás. Podes voltar lá a qualquer momento.", cost: { madeira: 5, pedra: 3 }, tool: false },
   { id: "jangada", theme: "viagem", name: "Jangada", what: "Podes andar no mar e atravessar rios e estuários.", cost: { madeira: 12 }, tool: true },
+  { id: "carroca", theme: "viagem", name: "Carroça", what: "Puxada por um cavalo, um boi ou um burro. Para domar um, dá-lhe 2 comida.", cost: { madeira: 10, pedra: 2 }, tool: true },
 ];
+// desligadas em features.ts: não aparecem, mas quem já as fez não as perde
+const shown = (id: ItemId) => id !== "carroca" || (FEATURES.animais && FEATURES.carrocas);
 
 export class Inventory {
   res: Record<Res, number> = { madeira: 0, pedra: 0, agua: 0, comida: 0, metal: 0 };
@@ -88,16 +93,17 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
     return `<span class="custo ${ok ? "ok" : "falta"}">${icon(r as Res)}${inv.res[r as Res]}/${n}</span>`;
   }).join("");
   const render = () => {
+    const tools = [...inv.tools].filter(shown);
     bar.innerHTML = RESOURCES.map(r =>
       `<div class="slot" title="${r.label}">${r.icon}<b>${inv.res[r.id]}</b><span>${r.label}</span></div>`).join("") +
-      (inv.tools.size ? `<div class="ferr">${[...inv.tools].map(t => `<span>${esc(RECIPES.find(r => r.id === t)!.name)}</span>`).join("")}</div>` : "");
+      (tools.length ? `<div class="ferr">${tools.map(t => `<span>${esc(RECIPES.find(r => r.id === t)!.name)}</span>`).join("")}</div>` : "");
     tabs.querySelectorAll<HTMLButtonElement>("[role=tab]").forEach(t => {
       const on = t.dataset.tema === theme;
       t.setAttribute("aria-selected", String(on));
       t.tabIndex = on ? 0 : -1;
     });
     list.setAttribute("aria-labelledby", "tema-" + theme);
-    list.innerHTML = RECIPES.filter(rc => rc.theme === theme).map(rc => {
+    list.innerHTML = RECIPES.filter(rc => rc.theme === theme && shown(rc.id)).map(rc => {
       const owned = rc.tool && inv.has(rc.id);
       const cost = costHTML(rc.cost);
       return `<li>

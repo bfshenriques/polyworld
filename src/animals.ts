@@ -8,6 +8,13 @@ import type { Terrain, World } from "./terrain";
 
 export type SpeciesId = "cavalo" | "boi" | "burro" | "ovelha" | "porco" | "veado" | "rena" | "camelo";
 
+// Os que se podem domar puxam a carroça, cada um com o seu jeito
+export interface Pull {
+  speed: number;                                // vezes a velocidade a pé
+  climbs?: boolean;                             // não abranda nas subidas
+  load?: { madeira: number; pedra: number };    // material a mais por cada árvore ou rocha
+  what: string;
+}
 interface Species {
   name: string;
   size: number;                                 // escala geral
@@ -20,19 +27,23 @@ interface Species {
   extra?: "crina" | "chifres" | "la" | "hastes" | "bossas";
   herd: [number, number];                       // quantos andam juntos
   shy?: boolean;                                // foge do jogador
+  pull?: Pull;
 }
 export const SPECIES: Record<SpeciesId, Species> = {
   cavalo: {
     name: "Cavalo", size: 1, body: [0.72, 0.78, 1.75], leg: 0.98, legW: 0.2, neck: 0.85, lean: 0.62, head: [0.3, 0.34, 0.72],
     coat: "#9a5a30", limbs: "#7d4626", muzzle: "#6b3c22", dark: "#2c1c16", ears: 0.2, extra: "crina", herd: [2, 4],
+    pull: { speed: 2.6, what: "é o mais rápido" },
   },
   boi: {
     name: "Boi", size: 1, body: [0.95, 0.95, 1.9], leg: 0.72, legW: 0.25, neck: 0.45, lean: 1.05, head: [0.44, 0.44, 0.66],
     coat: "#c08a4e", limbs: "#a87440", muzzle: "#ead9bd", dark: "#4a3020", ears: 0.18, extra: "chifres", herd: [2, 5],
+    pull: { speed: 1.7, load: { madeira: 2, pedra: 1 }, what: "carrega mais: ganhas mais madeira e pedra" },
   },
   burro: {
     name: "Burro", size: 0.84, body: [0.68, 0.74, 1.5], leg: 0.82, legW: 0.19, neck: 0.68, lean: 0.75, head: [0.32, 0.36, 0.7],
     coat: "#8b8179", limbs: "#7b726b", muzzle: "#eee6da", dark: "#3b332f", ears: 0.44, extra: "crina", herd: [1, 3],
+    pull: { speed: 2, climbs: true, what: "sobe as serras sem abrandar" },
   },
   ovelha: {
     name: "Ovelha", size: 0.72, body: [0.85, 0.85, 1.3], leg: 0.5, legW: 0.15, neck: 0.3, lean: 0.9, head: [0.3, 0.34, 0.5],
@@ -58,7 +69,7 @@ export const SPECIES: Record<SpeciesId, Species> = {
 
 // ---------- Modelos ----------
 // Cada espécie tem três moldes (tronco, cabeça e pata); os animais são instâncias deles, baratas de desenhar.
-interface Mould { body: B.Mesh; head: B.Mesh; leg: B.Mesh }
+interface Mould { body: B.Mesh; head: B.Mesh; leg: B.Mesh; harness: B.Mesh }
 
 function buildMould(s: B.Scene, id: SpeciesId, mat: B.Material): Mould {
   const d = SPECIES[id];
@@ -123,13 +134,16 @@ function buildMould(s: B.Scene, id: SpeciesId, mat: B.Material): Mould {
     paint(place(cyl(s, d.leg * 0.6, d.legW * 0.85, d.legW * 0.75, 5), 0, -d.leg * 0.66, 0), d.limbs),
     paint(place(cyl(s, 0.12, d.legW * 0.95, d.legW * 1.15, 5), 0, -d.leg + 0.06, 0.02), d.dark),
   ];
+  // arreios vermelhos, para se ver qual é o animal do jogador
+  const strap = (z: number, sw: number, sh: number) => paint(place(cyl(s, 0.13, 1, 1, 8), 0, mid + h * 0.03, z, w * sw, 1, h * sh, Math.PI / 2), "#c8372d");
+  const harness = [strap(l * 0.2, 1.05, 1.06), strap(-l * 0.12, 1.05, 1.04)];
 
   const done = (name: string, parts: B.Mesh[]) => {
     const m = merge(`${id}_${name}`, parts, mat);
     m.isVisible = false;                        // o molde não se vê, só as instâncias
     return m;
   };
-  return { body: done("tronco", body), head: done("cabeca", head), leg: done("pata", leg) };
+  return { body: done("tronco", body), head: done("cabeca", head), leg: done("pata", leg), harness: done("arreios", harness) };
 }
 
 export interface Animal {
@@ -137,6 +151,7 @@ export interface Animal {
   readonly root: B.TransformNode;
   // moving: 0 parado, 1 a passo, 2 a correr; graze: 0 cabeça levantada, 1 a pastar
   animate(walkT: number, moving: number, graze: number, time: number): void;
+  setHarness(on: boolean): void;
   dispose(): void;
 }
 export class AnimalModels {
@@ -161,6 +176,8 @@ export class AnimalModels {
     const head = add(mould.head, 0, d.leg + h * 0.6, l * 0.36);
     // diagonais juntas, como a trote
     const legs = [[-1, 1], [1, -1], [1, 1], [-1, -1]].map(([x, z]) => add(mould!.leg, x * w * 0.27, d.leg, z * l * 0.33));
+    const harness = add(mould.harness);
+    harness.setEnabled(false);
     // até onde a cabeça desce para chegar à erva
     const down = Math.min(1.5, 2.35 - d.lean);
     return {
@@ -171,6 +188,7 @@ export class AnimalModels {
         head.rotation.x = graze * (down + Math.sin(time * 3) * 0.05) + Math.sin(walkT * 2) * 0.05 * Math.min(1, moving);
         head.rotation.y = (1 - graze) * (1 - Math.min(1, moving)) * Math.sin(time * 0.7) * 0.2;
       },
+      setHarness(on) { harness.setEnabled(on); },
       dispose() { root.dispose(); },
     };
   }
@@ -182,10 +200,10 @@ export interface Footing {
   // pode-se ir de um ponto ao outro? (em terra e sem paredes pelo meio)
   free(x0: number, z0: number, x1: number, z1: number): boolean;
 }
-const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
+export const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
 
 // Assenta um animal no terreno, inclinado com a encosta
-function stand(root: B.TransformNode, foot: Footing, x: number, z: number, heading: number, reach: number) {
+export function stand(root: B.TransformNode, foot: Footing, x: number, z: number, heading: number, reach: number) {
   const sx = Math.sin(heading) * reach, sz = Math.cos(heading) * reach;
   const a = foot.height(x + sx, z + sz), b = foot.height(x - sx, z - sz);
   root.position.set(x, Math.max((a + b) / 2, foot.height(x, z)) - 0.03, z);
@@ -219,16 +237,18 @@ const VIEW = 65;         // km a que as manadas aparecem
 const FORGET = 85;       // km a que são deitadas fora
 const MAX_ALT = 1500;    // metros: mais acima só há rocha
 
-interface Beast {
+export interface Beast {
   a: Animal; x: number; z: number; heading: number;
   homeX: number; homeZ: number;
   toX: number; toZ: number;
   wait: number;            // segundos até voltar a andar
   walkT: number; pace: number; graze: number;
+  key: string;             // bloco e número dentro da manada
 }
 
 export class Herds {
   private readonly live = new Map<string, { x: number; z: number; beasts: Beast[] }>();
+  private readonly gone = new Set<string>();     // os que o jogador levou desta vez
   private lastX = 1e9; private lastZ = 1e9;
   constructor(private readonly world: World, private readonly models: AnimalModels, private readonly foot: Footing,
     private readonly avoid: { x: number; z: number; r: number }) {}
@@ -255,13 +275,13 @@ export class Herds {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rand(), d = n > 1 ? 1.8 + rand() * 2.4 : 0;
       const bx = x + Math.cos(a) * d, bz = z + Math.sin(a) * d, heading = rand() * Math.PI * 2;
-      if (!this.foot.free(x, z, bx, bz)) continue;
-      out.push(this.beast(this.models.create(id), bx, bz, heading));
+      if (this.gone.has(`${key}#${i}`) || !this.foot.free(x, z, bx, bz)) continue;
+      out.push(this.beast(this.models.create(id), bx, bz, heading, `${key}#${i}`));
     }
     return out;
   }
-  private beast(a: Animal, x: number, z: number, heading: number): Beast {
-    const b: Beast = { a, x, z, heading, homeX: x, homeZ: z, toX: x, toZ: z, wait: Math.random() * 6, walkT: 0, pace: 0, graze: 0 };
+  private beast(a: Animal, x: number, z: number, heading: number, key: string): Beast {
+    const b: Beast = { a, x, z, heading, homeX: x, homeZ: z, toX: x, toZ: z, wait: Math.random() * 6, walkT: 0, pace: 0, graze: 0, key };
     stand(a.root, this.foot, x, z, heading, 0.6);
     return b;
   }
@@ -323,5 +343,29 @@ export class Herds {
     b.graze += ((eating ? 1 : 0) - b.graze) * Math.min(1, dt * 2.5);
     if (speed || b.pace > 0.02 || far < 5.5) stand(b.a.root, this.foot, b.x, b.z, b.heading, 0.6);
     b.a.animate(b.walkT, b.pace, b.graze, time + b.homeX);
+  }
+
+  // o animal que se pode domar mais perto do jogador ("except": a espécie que ele já tem)
+  nearestTame(x: number, z: number, reach: number, except?: SpeciesId): Beast | null {
+    let best: Beast | null = null, bd = reach;
+    for (const g of this.live.values()) for (const b of g.beasts) {
+      const d = Math.hypot(b.x - x, b.z - z);
+      if (d < bd && b.a.id !== except && SPECIES[b.a.id].pull) { bd = d; best = b; }
+    }
+    return best;
+  }
+  // sai da manada: passa a ser do jogador
+  take(b: Beast) {
+    this.gone.add(b.key);
+    for (const g of this.live.values()) {
+      const i = g.beasts.indexOf(b);
+      if (i >= 0) g.beasts.splice(i, 1);
+    }
+  }
+  // volta a ser livre, no sítio onde está
+  release(a: Animal, x: number, z: number, heading: number) {
+    a.setHarness(false);
+    const key = `solto${this.gone.size}`;
+    this.live.set(key, { x, z, beasts: [this.beast(a, x, z, heading, `${key}#0`)] });
   }
 }

@@ -51,6 +51,7 @@
     <button id="desafios-abrir" type="button">Desafios</button>
     <button id="fogo" type="button" hidden>Voltar à fogueira</button>
     <button id="bandeiras-abrir" type="button" hidden>Bandeiras</button>
+    <button id="carroca" type="button" hidden>Subir à carroça</button>
   </div>
   <div id="aviso" hidden></div>
 
@@ -70,7 +71,7 @@
       <button id="cair" type="button">Recomeçar o jogo</button>
     </div>
     <div id="opcoes-certeza" hidden>
-      <p><strong>Apagar tudo?</strong> Perdes as casas<span id="perde-bandeiras" hidden>, as bandeiras</span>, as ferramentas e os materiais. Não dá para voltar atrás.</p>
+      <p><strong>Apagar tudo?</strong> Perdes as casas<span id="perde-bandeiras" hidden>, as bandeiras</span><span id="perde-animal" hidden>, o teu animal</span>, as ferramentas e os materiais. Não dá para voltar atrás.</p>
       <button id="cair-nao" type="button" class="sim">Não, continuar a jogar</button>
       <button id="cair-sim" type="button">Sim, apagar tudo</button>
     </div>
@@ -97,7 +98,7 @@
   </div>
 
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
-  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Tocar numa parede: setas para acrescentar · Rodar: arrastar · Zoom: roda</p>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Carroça: F · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>
