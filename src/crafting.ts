@@ -20,7 +20,7 @@ export const THEMES: { id: Theme; label: string; icon: string }[] = [
   { id: "casas", label: "Casas", icon: '<svg viewBox="0 0 24 24"><path d="M5 11h14v10H5z" fill="#d9a86c"/><path d="M2 12 12 3l10 9z" fill="#b5482f"/><path d="M10 15h4v6h-4z" fill="#6f4526"/></svg>' },
 ];
 
-export type ItemId = "machado" | "picareta" | "fogueira" | "jangada" | "carroca";
+export type ItemId = "machado" | "picareta" | "fogueira" | "jangada" | "carroca" | "barco" | "aviao";
 export interface Recipe {
   id: ItemId; theme: Theme; name: string; what: string;
   cost: Partial<Record<Res, number>>;
@@ -32,9 +32,12 @@ export const RECIPES: Recipe[] = [
   { id: "fogueira", theme: "viagem", name: "Fogueira", what: "Um acampamento onde estás. Podes voltar lá a qualquer momento.", cost: { madeira: 5, pedra: 3 }, tool: false },
   { id: "jangada", theme: "viagem", name: "Jangada", what: "Podes andar no mar e atravessar rios e estuários.", cost: { madeira: 12 }, tool: true },
   { id: "carroca", theme: "viagem", name: "Carroça", what: "Puxada por um cavalo, um boi ou um burro. Para domar um, dá-lhe 2 comida.", cost: { madeira: 10, pedra: 2 }, tool: true },
+  { id: "barco", theme: "viagem", name: "Barco rápido", what: "Anda no mar três vezes mais depressa do que a jangada. O metal vem das rochas da serra, com uma picareta.", cost: { madeira: 25, metal: 1 }, tool: true },
+  { id: "aviao", theme: "viagem", name: "Avião", what: "Voas para qualquer parte do mundo. Escolhe o destino no Mapa ou pilota tu.", cost: { madeira: 30, pedra: 5, metal: 3 }, tool: true },
 ];
 // desligadas em features.ts: não aparecem, mas quem já as fez não as perde
-const shown = (id: ItemId) => id !== "carroca" || (FEATURES.animais && FEATURES.carrocas);
+const shown = (id: ItemId) =>
+  id === "carroca" ? FEATURES.animais && FEATURES.carrocas : id === "aviao" ? FEATURES.aviao : id === "barco" ? FEATURES.barco : true;
 
 export class Inventory {
   res: Record<Res, number> = { madeira: 0, pedra: 0, agua: 0, comida: 0, metal: 0 };
@@ -79,6 +82,8 @@ const TOOL_ICONS: Record<string, string> = {
   machado: '<svg viewBox="0 0 24 24"><path d="M7 21 15 6" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M11 3c4-1 8 1 9 6-3-1-5-1-8 0z" fill="#8b96a1"/></svg>',
   picareta: '<svg viewBox="0 0 24 24"><path d="M6 21 14 8" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M4 6c6-4 14-1 17 8-4-4-9-7-17-8z" fill="#7d8a96"/></svg>',
   jangada: '<svg viewBox="0 0 24 24"><path d="M12 3v12" stroke="#6f4526" stroke-width="2"/><path d="M13 4l7 9h-7z" fill="#d9573b"/><rect x="2" y="15" width="20" height="4" rx="2" fill="#a8743f"/><path d="M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#3fa9d6" stroke-width="1.8" fill="none"/></svg>',
+  barco: '<svg viewBox="0 0 24 24"><path d="M2 12h20l-4 6H6z" fill="#d9573b"/><path d="M9 12V7h5l3 5z" fill="#bfe6f5"/><path d="M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#3fa9d6" stroke-width="1.8" fill="none"/></svg>',
+  aviao: '<svg viewBox="0 0 24 24"><path d="M12 2c1.4 0 2 1.6 2 3.5V9l8 4.5V16l-8-2v4l2.5 2v1.5L12 20.5 7.5 21.5V20l2.5-2v-4l-8 2v-2.5L10 9V5.5C10 3.6 10.6 2 12 2z" fill="#d9573b"/></svg>',
   carroca: '<svg viewBox="0 0 24 24"><path d="M3 7h14v7H3z" fill="#a8743f"/><path d="M17 12h5" stroke="#6f4526" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="16" r="4.5" fill="#d9a86c" stroke="#6f4526" stroke-width="2"/><circle cx="9" cy="16" r="1.2" fill="#6f4526"/></svg>',
 };
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));

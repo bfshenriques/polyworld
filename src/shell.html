@@ -37,6 +37,8 @@
 
   <div id="botoes">
     <button id="fabricar" type="button">Fabricar</button>
+    <button id="mapa-abrir" type="button">Mapa</button>
+    <button id="voar" type="button" hidden>Voar</button>
     <button id="desafios-abrir" type="button">Desafios</button>
     <button id="fogo" type="button" hidden>Voltar à fogueira</button>
     <button id="bandeiras-abrir" type="button" hidden>Bandeiras</button>
@@ -77,6 +79,12 @@
     <ul id="desafios-lista"></ul>
   </section>
 
+  <section id="mapa" class="painel" hidden aria-label="Mapa do mundo">
+    <header><h2>Mapa</h2><button id="mapa-fechar" type="button">Fechar</button></header>
+    <div id="mapa-rolo"><div id="mapa-mundo"><img id="mapa-img" data-src="mundo/mapa.png" alt="Mapa do mundo" draggable="false"></div></div>
+    <footer><p id="mapa-txt"></p><button id="mapa-voar" type="button" class="sim" hidden>Voar para lá</button></footer>
+  </section>
+
   <div id="obra" class="barra" hidden>
     <p id="obra-txt"></p>
     <div><button id="obra-rodar" type="button">Rodar</button><button id="obra-ok" type="button" class="sim">Pôr aqui</button><button id="obra-nao" type="button">Cancelar</button></div>
@@ -87,5 +95,5 @@
   </div>
 
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
-  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Carroça: F · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Carroça: F · Mapa: M · Voar: V · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
 </div>

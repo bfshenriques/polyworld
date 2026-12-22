@@ -1,7 +1,7 @@
 // Gera uma página única (sem Vite) para pré-visualizar ou partilhar: babylon.js vem de um CDN.
 // Uso: node tools/build_page.mjs [--local]   (--local usa node_modules/babylonjs, para testes offline)
 import { build } from "esbuild";
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync, cpSync } from "node:fs";
 
 const local = process.argv.includes("--local");
 const out = local ? "page-test" : "page";
@@ -13,6 +13,7 @@ const js = (await build({
 const babylon = local ? "babylon.js" : "https://cdn.jsdelivr.net/npm/babylonjs@9.28.0/babylon.js";
 if (local) copyFileSync("node_modules/babylonjs/babylon.js", `${out}/babylon.js`);
 for (const f of ["terrain.json", "acores.json", "europa.json"]) copyFileSync(`public/${f}`, `${out}/${f}`);
+cpSync("public/mundo", `${out}/mundo`, { recursive: true });
 writeFileSync(`${out}/index.html`, `<meta charset="utf-8">
 <title>Protótipo Terra</title>
 <meta name="claude:search" content="Protótipo de jogo 3D no browser com o relevo real de Portugal em estilo low poly. Um boneco de chapéu é largado num ponto aleatório e anda pelo terreno com teclado ou joystick, vendo onde está, a altitude e a distância percorrida. Parece um pequeno jogo de exploração de mundo aberto.">

@@ -3,5 +3,7 @@
 export const FEATURES = {
   bandeiras: true,   // plantar bandeiras e viajar depressa até elas
   animais: true,     // manadas de animais pelo mapa
+  aviao: true,       // fazer um avião e voar pelo mundo
+  barco: true,       // fazer um barco rápido, em vez da jangada
   carrocas: true,    // domar um cavalo, boi ou burro e fazer uma carroça (só com os animais ligados)
 };

@@ -3,12 +3,13 @@
 // O mapa está dividido em blocos (chunks) e só existem os que estão perto do jogador: são gerados
 // quando ele se aproxima (sempre iguais) e deitados fora quando se afasta.
 import * as B from "@babylonjs/core";
-import { Europe, europeBiome } from "./europe";
+import { Region, europeBiome } from "./europe";
 import { patches, rng } from "./noise";
 import type { Terrain } from "./terrain";
 
-export type Kind = "pinheiro" | "carvalho" | "sobreiro" | "rocha" | "arbusto" | "nascente" | "abeto" | "betula";
-const KINDS: Kind[] = ["pinheiro", "carvalho", "sobreiro", "rocha", "arbusto", "nascente", "abeto", "betula"];
+export type Kind = "pinheiro" | "carvalho" | "sobreiro" | "rocha" | "arbusto" | "nascente" | "abeto" | "betula"
+  | "palmeira" | "acacia" | "selva" | "cato";
+const KINDS: Kind[] = ["pinheiro", "carvalho", "sobreiro", "rocha", "arbusto", "nascente", "abeto", "betula", "palmeira", "acacia", "selva", "cato"];
 
 // Uma coisa no mapa que se pode apanhar (árvore, rocha, arbusto) ou usar (nascente)
 export interface Item {
@@ -74,6 +75,7 @@ function extras(meters: number, rand: () => number): Kind[] {
 // quanto se aumenta cada árvore em relação ao modelo: largura e altura
 const TREE_SIZE: [Kind, number, number][] = [
   ["pinheiro", 1.7, 2.1], ["carvalho", 1.7, 2.3], ["sobreiro", 1.4, 2.7], ["abeto", 1.7, 2.3], ["betula", 1.7, 2.1],
+  ["palmeira", 1.6, 1.9], ["acacia", 1.6, 2], ["selva", 1.7, 2.4], ["cato", 1.3, 1.5],
 ];
 function part(mesh: B.Mesh, hex: string, y: number, sy = 1) {
   mesh.position.y = y; mesh.scaling.y = sy;
@@ -112,6 +114,39 @@ function buildModels(scene: B.Scene) {
     betula: B.Mesh.MergeMeshes([
       trunk(1.1, 0.17, "#ece7dc"),
       part(M.CreateIcoSphere("copa", { radius: 0.62, subdivisions: 1 }, scene), "#8fb84a", 1.65, 1.35),
+    ], true)!,
+    palmeira: B.Mesh.MergeMeshes([
+      trunk(1.9, 0.2, "#a07a4c"),
+      ...Array.from({ length: 7 }, (_, i) => {
+        // folhas em leque, a cair para fora
+        const a = (i / 7) * Math.PI * 2;
+        const f = M.CreateCylinder("folha", { height: 1, diameterTop: 0, diameterBottom: 0.42, tessellation: 4 }, scene);
+        f.scaling.z = 0.3;
+        f.bakeCurrentTransformIntoVertices();
+        f.rotation.set(0, a, i % 2 ? -1.9 : -1.5);
+        f.position.set(Math.cos(a) * 0.45, 0, -Math.sin(a) * 0.45);
+        return part(f, i % 2 ? "#4d9a45" : "#5cab4d", i % 2 ? 1.78 : 1.92);
+      }),
+    ], true)!,
+    acacia: B.Mesh.MergeMeshes([
+      trunk(1.3, 0.2, "#7b5a3c"),
+      part(M.CreateCylinder("copa", { height: 0.3, diameterTop: 1.5, diameterBottom: 2.1, tessellation: 8 }, scene), "#8a9a3e", 1.4),
+      part(M.CreateCylinder("copa2", { height: 0.22, diameterTop: 0.7, diameterBottom: 1.3, tessellation: 7 }, scene), "#99a846", 1.62),
+    ], true)!,
+    selva: B.Mesh.MergeMeshes([
+      trunk(1.7, 0.24, "#8b735a"),
+      part(M.CreateIcoSphere("copa", { radius: 0.95, subdivisions: 1 }, scene), "#2f7d3c", 1.9, 0.6),
+      part(M.CreateIcoSphere("copa2", { radius: 0.62, subdivisions: 1 }, scene), "#43954a", 2.3, 0.6),
+    ], true)!,
+    cato: B.Mesh.MergeMeshes([
+      part(M.CreateCylinder("tronco", { height: 1.7, diameterTop: 0.34, diameterBottom: 0.38, tessellation: 7 }, scene), "#5b8f4a", 0.85),
+      ...[[-1, 0.75], [1, 1]].flatMap(([side, y]) => {
+        const arm = M.CreateCylinder("braco", { height: 0.45, diameter: 0.22, tessellation: 6 }, scene);
+        arm.rotation.z = Math.PI / 2; arm.position.x = side * 0.32;
+        const up = M.CreateCylinder("bracoCima", { height: 0.6, diameter: 0.22, tessellation: 6 }, scene);
+        up.position.x = side * 0.5;
+        return [part(arm, "#548545", y), part(up, "#65994f", y + 0.25)];
+      }),
     ], true)!,
     rocha: part(M.CreateIcoSphere("rocha", { radius: 0.55, subdivisions: 0 }, scene), "#8f877e", 0.15, 0.7),
     arbusto: B.Mesh.MergeMeshes([
@@ -159,7 +194,9 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
   const generate = (t: Terrain, c0: number, r0: number, x: number, z: number): Chunk => {
     const lists = Object.fromEntries(KINDS.map(k => [k, [] as number[]])) as Record<Kind, number[]>;
     const found: { kind: Kind; x: number; z: number; mountain: boolean; idx: number }[] = [];
-    const rand = rng(r0 * (t.flora === "europa" ? 4096 : 1000) + c0);
+    // a planta do deserto muda de continente (na Europa fica como estava)
+    const dry = t.flora !== "mundo" ? undefined : t.latLon(x, z).lon < -30 ? "cato" : "palmeira";
+    const rand = rng(r0 * (t.flora === "europa" ? 4096 : t.flora === "mundo" ? 16384 : 1000) + t.wrap(c0));
     const put = (kind: Kind, x: number, z: number, meters: number) => {
       if (!t.isLand(x, z)) return;
       const size = kind === "rocha" ? 0.7 + rand() * 1.6 : kind === "nascente" ? 1 : 0.6 + rand() * 0.5;
@@ -177,16 +214,16 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
       lists[kind].push(...mat.asArray());
     };
     for (let r = r0; r < Math.min(r0 + CHUNK, t.h - 1); r++) {
-      for (let c = c0; c < Math.min(c0 + CHUNK, t.w - 1); c++) {
+      for (let c = c0; c < Math.min(c0 + CHUNK, t.lastCol); c++) {
         const m = t.m(c, r);
         if (m < 0 || !t.hasCell(c, r)) continue;
-        if (t instanceof Europe && !t.likePortugal(c, r)) {
+        if (t instanceof Region && !t.likePortugal(c, r)) {
           // aqui há planícies muito baixas longe do mar: só as praias ficam sem nada
           if (t.coastal(c, r)) continue;
           const slope = Math.max(Math.abs(t.m(c + 1, r) - m), Math.abs(t.m(c, r + 1) - m)) / 2300;
-          const snow = t.snowLine(r), zone = t.zone(c, r);
-          if (m < snow && zone !== "deserto") for (const kind of extras(Math.max(m, 35), rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
-          for (const kind of europeBiome(zone, m, snow, slope, patches(c, r, 7, 11), rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          const snow = t.snowLine(c, r), zone = t.zone(c, r);
+          if (m < snow && zone !== "deserto" && zone !== "gelo") for (const kind of extras(Math.max(m, 35), rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
+          for (const kind of europeBiome(zone, m, snow, slope, patches(t.wrap(c), r, 7, 11), rand, dry)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
           continue;
         }
         for (const kind of extras(m, rand)) put(kind, t.x(c + rand()), t.z(r + rand()), m);
@@ -207,7 +244,7 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
     for (const k of KINDS) {
       const arr = lists[k];
       if (!arr.length) continue;
-      const mesh = models[k].clone(`${k}_${t.id}${r0}_${c0}`);
+      const mesh = models[k].clone(`${k}_${t.id}${r0}_${t.wrap(c0)}`);
       // Cada bloco precisa da sua própria geometria: as posições das instâncias ficam
       // guardadas na geometria, e clones que a partilham desenhariam todos as mesmas árvores.
       mesh.makeGeometryUnique();
@@ -215,7 +252,7 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
       slotOf[k] = { mesh, data: new Float32Array(arr), ready: false };
       slots.push(slotOf[k]);
     }
-    const key = `${t.id}${r0}_${c0}`;
+    const key = `${t.id}${r0}_${t.wrap(c0)}`;
     const items: Item[] = found.map((f, n) => ({
       kind: f.kind, x: f.x, z: f.z, mountain: f.mountain, idx: f.idx, slot: slotOf[f.kind],
       hp: f.kind === "rocha" ? 3 : 3, alive: true, chunk: key, n,
@@ -259,8 +296,8 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
       }
       todo = [];
       for (const t of grounds) t.blocksNear(player.x, player.z, VIEW, CHUNK, (c0, r0, x, z, d) => {
-        const key = `${t.id}${r0}_${c0}`;
-        if (!live.has(key)) todo.push({ key, t, c0, r0, x, z, d });
+        const key = `${t.id}${r0}_${t.wrap(c0)}`;
+        if (!live.has(key) && t.ready(c0, r0, CHUNK)) todo.push({ key, t, c0, r0, x, z, d });
       });
       todo.sort((a, b) => b.d - a.d);
     }
@@ -271,6 +308,9 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
       show(ch, true);
     }
   };
+
+  // chegou mais relevo: volta a ver o que falta
+  const recheck = () => { last.x = 1e9; };
 
   // A coisa mais próxima do jogador (dentro de "reach"), para a apanhar
   const nearest = (x: number, z: number, reach: number): Item | null => {
@@ -313,5 +353,5 @@ export function buildVegetation(grounds: Terrain[], scene: B.Scene, removedFor: 
     return out;
   };
 
-  return { update, nearest, remove, shake, removedIn, clear, inside };
+  return { update, recheck, nearest, remove, shake, removedIn, clear, inside };
 }

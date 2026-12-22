@@ -1,5 +1,7 @@
-// Relevo: Portugal, as ilhas e o resto da Europa são grelhas independentes, cada uma no seu sítio do mundo.
+// Relevo: Portugal, as ilhas, o resto da Europa e o resto do planeta são grelhas independentes, cada uma no seu sítio do mundo.
 // Para acrescentar uma ilha basta outra grelha: o continente e os jogos gravados não mudam.
+
+import type { Planet } from "./planet";
 
 export const EXAG = 12;           // exagero vertical (grava-se com o jogo: se mudar, as casas voltam a assentar no chão)
 const ISLAND_TOP = 2.2;           // km: a esta altitude as ilhas têm a mesma altura que o resto do mundo
@@ -12,7 +14,7 @@ export interface TerrainFile {
   crater?: { lat: number; lon: number };
 }
 // Onde fica uma grelha no mundo e quanto se aumenta em relação ao tamanho real
-export type Flora = "ilha" | "europa";
+export type Flora = "ilha" | "europa" | "mundo";
 export interface Placement {
   id: string; x: number; z: number; scale: number; flora?: Flora;
   dx?: number; dz?: number;   // tamanho da célula, para continuar a grelha de outra
@@ -41,6 +43,12 @@ export class Terrain {
   m(c: number, r: number) { return this.meters[r * this.w + c]; }
   // a célula é desta grelha? (a Europa deixa o sítio de Portugal para a grelha dele)
   hasCell(_c: number, _r: number) { return true; }
+  // O planeta dá a volta e o relevo dele chega aos pedaços; nas outras grelhas isto não faz diferença
+  wrap(c: number) { return c; }                                     // coluna dentro da grelha
+  get lastCol() { return this.w - 1; }                              // onde acabam as células
+  ready(_c0: number, _r0: number, _size: number) { return true; }   // já se conhece o relevo deste bloco?
+  // água acima do nível do mar: tem altitude, mas não é terra
+  isLake(_c: number, _r: number) { return false; }
   // Nas ilhas as encostas do meio sobem mais do que o cume, para o vulcão ser um cone e não uma torre
   y(meters: number) {
     if (meters < 0) return SEABED;
@@ -79,7 +87,7 @@ export class Terrain {
     const { c, r } = this.toGrid(x, z);
     const ci = Math.round(c), ri = Math.round(r);
     if (ci < 0 || ri < 0 || ci >= this.w || ri >= this.h) return false;
-    return this.m(ci, ri) >= 0;
+    return this.m(ci, ri) >= 0 && !this.isLake(ci, ri);
   }
   // altura do mundo, interpolada pelos triângulos tal como a malha os desenha
   heightAt(x: number, z: number) {
@@ -109,11 +117,11 @@ export class Terrain {
   }
 }
 
-// O mundo todo: Portugal, ilhas e a Europa à volta. Onde duas grelhas se tapam, vale a primeira.
+// O mundo todo: Portugal, ilhas, a Europa à volta e o resto do planeta. Onde duas grelhas se tapam, vale a primeira.
 export class World {
   readonly all: Terrain[];
-  constructor(readonly main: Terrain, readonly islands: Terrain[], readonly europe: Terrain) {
-    this.all = [main, ...islands, europe];
+  constructor(readonly main: Terrain, readonly islands: Terrain[], readonly europe: Terrain, readonly planet: Planet) {
+    this.all = [main, ...islands, europe, planet];
   }
   patchAt(x: number, z: number) { return this.all.find(t => t.covers(x, z)) ?? null; }
   isLand(x: number, z: number) { return this.patchAt(x, z)?.isLand(x, z) ?? false; }
@@ -130,12 +138,40 @@ export class World {
     const { c, r } = t.toGrid(x, z);
     return t.m(Math.round(c), Math.round(r));
   }
-  // Pode-se andar por toda a grelha da Europa, que inclui o sítio das outras
-  inMap(x: number, z: number) { return this.europe.covers(x, z, 2); }
+  // Só se acaba o mapa junto aos polos: para os lados dá a volta
+  inMap(x: number, z: number) { return this.planet.covers(x, z, 3); }
+  // já chegou o relevo deste sítio?
+  ready(x: number, z: number) {
+    const t = this.patchAt(x, z);
+    if (!t) return true;
+    const { c, r } = t.toGrid(x, z);
+    return t.ready(Math.floor(c), Math.floor(r), 1);
+  }
+  // quem passa a borda do mapa aparece do outro lado: quanto é preciso somar a x
+  lap(x: number) {
+    const { turn } = this.planet, west = this.planet.x(0);
+    return x < west ? turn : x >= west + turn ? -turn : 0;
+  }
+  // de um ponto a outro pelo lado mais curto do planeta
+  gap(fromX: number, toX: number) {
+    const { turn } = this.planet, d = toX - fromX;
+    return d - Math.round(d / turn) * turn;
+  }
+  // a terra mais próxima de um ponto (entre as que já se conhecem), onde "ok" deixar
+  shore(x: number, z: number, reach: number, ok: (x: number, z: number) => boolean = () => true) {
+    for (let d = 0; d <= reach; d += 2) {
+      const n = Math.max(1, Math.ceil(d * 2));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+        if (this.inMap(px, pz) && this.isLand(px, pz) && this.ready(px, pz) && ok(px, pz)) return { x: px, z: pz };
+      }
+    }
+    return null;
+  }
   // nome do bloco onde fica um ponto, igual ao que a vegetação usa
   chunkAt(x: number, z: number, size: number) {
     const t = this.patchAt(x, z) ?? this.main;
     const { c, r } = t.toGrid(x, z);
-    return `${t.id}${Math.floor(r / size) * size}_${Math.floor(c / size) * size}`;
+    return `${t.id}${Math.floor(r / size) * size}_${Math.floor(t.wrap(c) / size) * size}`;
   }
 }

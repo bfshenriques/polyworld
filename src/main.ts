@@ -1,4 +1,4 @@
-// Protótipo: relevo real da Europa em low poly e um boneco que anda por cima.
+// Protótipo: relevo real do planeta em low poly e um boneco que anda por cima.
 // Mundo: 1 unidade = 1 km na horizontal; a altura é exagerada (EXAG, em terrain.ts) para se ver o relevo.
 import * as B from "@babylonjs/core";
 import { buildVegetation, CHUNK } from "./vegetation";
@@ -8,7 +8,11 @@ import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import type { Item } from "./vegetation";
 import { Terrain, World, EXAG, SEABED, type TerrainFile } from "./terrain";
-import { Europe, EUROPE_PLACES, seaName, type EuropeFile } from "./europe";
+import { Europe, type EuropeFile } from "./europe";
+import { Planet, type PlanetFile } from "./planet";
+import { nearestPlace, waterName, WORLD_PLACES } from "./places";
+import { buildBoat, Flight, type Destination } from "./plane";
+import { mountMapUI } from "./map";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
 import { AnimalModels, Herds, SPECIES, turn, type Beast } from "./animals";
@@ -20,6 +24,7 @@ import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
+const BOAT = 3.5;          // vezes mais depressa no barco rápido
 const SPEED = 9;           // km por segundo de jogo
 const PLAYER_SCALE = 0.7;  // o boneco é um gigante simpático, para se ver no mapa
 
@@ -54,20 +59,12 @@ function nearest(lat: number, lon: number) {
   }
   return best;
 }
-const ALL_PLACES = [...PLACES, ...EUROPE_PLACES];
-function describe(lat: number, lon: number, atSea = false) {
-  let best = PLACES[0], bd = Infinity;
-  for (const p of ALL_PLACES) {
-    const dy = (p[1] - lat) * 111.32, dx = (p[2] - lon) * 111.32 * Math.cos(lat * Math.PI / 180);
-    const d = Math.hypot(dx, dy);
-    if (d < bd) { bd = d; best = p; }
-  }
-  if (atSea && bd > 60) return seaName(lat, lon);
-  if (bd < 4) return `Em ${best[0]}`;
-  const ang = Math.atan2((lon - best[2]) * Math.cos(lat * Math.PI / 180), lat - best[1]) * 180 / Math.PI;
-  const dirs = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
-  const dir = dirs[Math.round(((ang + 360) % 360) / 45) % 8];
-  return `${Math.round(bd)} km a ${dir} de ${best[0]}`;
+const ALL_PLACES = [...PLACES, ...WORLD_PLACES];
+// "water": o nome da água, se for o caso; vale quando não há nenhuma terra conhecida perto
+function describe(lat: number, lon: number, water = "") {
+  const { name, far, dir } = nearestPlace(lat, lon, ALL_PLACES);
+  if (water && far > 60) return water;
+  return far < 4 ? `Em ${name}` : `${Math.round(far)} km a ${dir} de ${name}`;
 }
 
 // ---------- Interface ----------
@@ -114,8 +111,9 @@ async function start() {
   const status = $("estado");
   document.body.classList.add("a-escolher");
   const mapFile = (name: string) => fetch(BUILD ? `${name}?v=${BUILD}` : name).then(r => r.json());
-  const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile]> =
-    Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json")]);
+  const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile, PlanetFile]> =
+    Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json"), mapFile("mundo/indice.json")]);
+  const mapPiece = (name: string) => fetch(name).then(r => { if (!r.ok) throw new Error(`${name}: ${r.status}`); return r.arrayBuffer(); });
 
   const canvas = $<HTMLCanvasElement>("mundo");
   const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true });
@@ -128,9 +126,10 @@ async function start() {
     input.value = n;
     input.addEventListener("input", () => saveName(i, input.value.trim() || CHARACTERS[i].defaultName));
   });
-  const terrainP = terrainFiles.then(([main, azores, europe]) => {
+  const terrainP = terrainFiles.then(([main, azores, europe, planet]) => {
     const mainland = new Terrain(main);
-    return new World(mainland, [new Terrain(azores, AZORES.place(mainland))], new Europe(europe, mainland));
+    const eu = new Europe(europe, mainland);
+    return new World(mainland, [new Terrain(azores, AZORES.place(mainland))], eu, new Planet(planet, eu, mapPiece));
   });
 
   // Cada volta do ciclo é um jogo novo: escolher personagem, jogar até "Recomeçar"
@@ -146,7 +145,7 @@ async function start() {
   // Há um jogo guardado neste browser? Então retoma-se sem passar pela escolha.
   const terrain = await terrainP;
   const azores = terrain.islands[0];
-  // só conta a grelha de Portugal: acrescentar ilhas ou a Europa não estraga os jogos já gravados
+  // só conta a grelha de Portugal: acrescentar ilhas ou o resto do mundo não estraga os jogos já gravados
   const mapId = `${terrain.main.w}x${terrain.main.h}`;
   let saved = await loadPlayer(mapId);
   if (saved && CHARACTERS[saved.personagem]?.id !== saved.personagemId) saved = null;
@@ -178,6 +177,16 @@ async function start() {
   const veg = buildVegetation(terrain.all, scene, key => chunks.get(key)?.removidos ?? []);
   // ao cair ou mudar de sítio, tudo o que está à volta é feito logo
   const settle = () => { ground3d.update(pos, true); veg.update(pos, true); };
+
+  // Pede o relevo à volta de um sítio e espera por ele, mas não para sempre: sem rede, joga-se com o que há
+  const arrive = (x: number, z: number, reach = 450) =>
+    Promise.race([terrain.planet.need(x, z, reach), new Promise(r => setTimeout(r, 8000))]);
+  terrain.planet.onLoad = () => {
+    if (ended) return;
+    ground3d.recheck(); veg.recheck();
+    flagModels.settle();
+    fire?.node.position.set(fire.x, terrain.heightAt(fire.x, fire.z), fire.z);
+  };
 
   const water = B.MeshBuilder.CreateGround("mar", { width: 3000, height: 3000 }, scene);
   const wm = new B.StandardMaterial("marMat", scene);
@@ -211,6 +220,9 @@ async function start() {
     const log = B.MeshBuilder.CreateCylinder("tronco", { height: 2.9, diameter: 0.6, tessellation: 6 }, scene);
     log.rotation.x = Math.PI / 2; log.position.set(x, 0.05, 0); log.material = raftMat; log.parent = raft;
   }
+
+  const boat = buildBoat(scene);
+  boat.parent = player.root; boat.position.y = -0.1;
 
   // Fogueira: só existe uma, muda de sítio quando se faz outra
   let fire: { node: B.TransformNode; flames: B.Mesh[]; x: number; z: number } | null = null;
@@ -287,7 +299,7 @@ async function start() {
   const whereIs = (x: number, z: number) => {
     const ll = terrain.latLon(x, z);
     if (terrain.patchAt(x, z) === azores) return describeAzores(ll!.lat, ll!.lon);
-    return ll ? describe(ll.lat, ll.lon, !terrain.isLand(x, z)) : "Oceano Atlântico";
+    return ll ? describe(ll.lat, ll.lon, terrain.isLand(x, z) ? "" : waterName(ll.lat, ll.lon, terrain.metersAt(x, z) >= 0)) : "Oceano Atlântico";
   };
 
   const drop = () => {
@@ -317,9 +329,11 @@ async function start() {
       if (k === "escape") { stopPlacing(); return; }
     }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
-    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); craftUI.toggle(); }
+    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); craftUI.toggle(); }
+    if (!e.repeat && k === "m") mapUI.toggle();
+    if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
-    if (k === "escape") { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); select(null); }
+    if (k === "escape") { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -346,18 +360,22 @@ async function start() {
     $("opcoes-inicio").hidden = false;
     $("opcoes-certeza").hidden = true;
   };
-  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); }, { signal });
+  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); }, { signal });
   // viajar depressa: o boneco cai do céu no sítio
-  const jumpTo = (x: number, z: number) => {
+  const jumpTo = async (x: number, z: number) => {
+    say("A viajar…");
+    await arrive(x, z);
+    if (ended) return;
+    flight.stop(); refreshFlight();
     team?.leaveBehind(); // o animal vai lá ter
     refreshCart();
     pos.set(x, terrain.heightAt(x, z) + 6, z);
     fallV = 0; airborne = 1;
     camera.target.copyFrom(pos); settle();
   };
-  $("fogo").addEventListener("click", () => {
+  $("fogo").addEventListener("click", async () => {
     if (!fire) return;
-    jumpTo(fire.x + 1.5, fire.z);
+    await jumpTo(fire.x + 1.5, fire.z);
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
@@ -367,6 +385,7 @@ async function start() {
   const touch = matchMedia("(pointer:coarse)").matches;
   const LABEL: Record<string, string> = {
     pinheiro: "Cortar pinheiro", carvalho: "Cortar carvalho", sobreiro: "Cortar sobreiro", abeto: "Cortar abeto", betula: "Cortar bétula",
+    palmeira: "Cortar palmeira", acacia: "Cortar acácia", selva: "Cortar árvore da selva", cato: "Cortar cato",
     rocha: "Partir rocha", arbusto: "Apanhar bagas", nascente: "Encher água",
   };
   const findTarget = () => {
@@ -391,7 +410,7 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || placing) return;
+    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || mapUI.isOpen() || placing) return;
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     if ("beast" in target) { tame(target.beast); return; }
     const it = target.item;
@@ -403,6 +422,7 @@ async function start() {
     veg.shake(it, isRock ? 0.08 : 0.22);
     if (it.hp > 0) { say(isRock ? "Toc! Mais umas pancadas…" : "Toc! Mais uns golpes…"); return; }
     take(it);
+    if (it.kind === "cato") { inv.add("agua", 2); say("+2 água, de dentro do cato"); findTarget(); return; }
     // com um boi e a carroça traz-se mais de cada vez
     const extra = team?.ready ? team.pull?.load : undefined;
     const wood = 3 + (extra?.madeira ?? 0), stone = 2 + (extra?.pedra ?? 0);
@@ -621,14 +641,16 @@ async function start() {
   if (FEATURES.bandeiras) flags.forEach(f => flagModels.add(f));
   $("perde-bandeiras").hidden = !FEATURES.bandeiras;
   const flagsUI = !FEATURES.bandeiras ? null : mountFlagsUI(flags, signal, {
-    open: () => { craftUI.close(); showOptions(false); questsUI.close(); stopPlacing(); select(null); },
-    distance: f => Math.hypot(f.x - pos.x, f.z - pos.z),
+    open: () => { craftUI.close(); showOptions(false); questsUI.close(); mapUI.close(); stopPlacing(); select(null); },
+    distance: f => Math.hypot(terrain.gap(pos.x, f.x), f.z - pos.z),
     rename: () => saveSoon(),
-    travel: f => {
+    travel: async f => {
+      say("A viajar…");
+      await arrive(f.x, f.z);
       // cai ao lado da bandeira, em terra e do mesmo lado das paredes que ela
       const spots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [f.x + Math.cos(i * 0.785) * 1.5, f.z + Math.sin(i * 0.785) * 1.5]);
       const [x, z] = spots.find(([sx, sz]) => terrain.isLand(sx, sz) && !builds.blocks(f.x, f.z, sx, sz, 0.45)) ?? [f.x, f.z];
-      jumpTo(x, z);
+      await jumpTo(x, z);
       say(`Chegaste à bandeira: ${f.nome}`);
     },
     remove: f => {
@@ -655,7 +677,7 @@ async function start() {
   }
 
   // ---------- Painel de desafios ----------
-  const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); stopPlacing(); select(null); });
+  const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); mapUI.close(); stopPlacing(); select(null); });
   const discover = (id: ChallengeId) => {
     seen.add(id);
     questsUI.refresh();
@@ -668,7 +690,8 @@ async function start() {
   let saveTimer = 0;
   const snapshot = (): PlayerSave => ({
     formato: SAVE_FORMAT, mapa: mapId, nome: name, personagem: pick, personagemId: def.id,
-    pos: { x: pos.x, y: pos.y, z: pos.z }, direcao: heading, percorrido: distance,
+    // a voar grava-se o sítio de onde se levantou, para nunca se retomar o jogo no meio do mar
+    pos: flight.active ? { x: flight.from.x, y: 0, z: flight.from.z } : { x: pos.x, y: pos.y, z: pos.z }, direcao: heading, percorrido: distance,
     inventario: inv.toJSON(), fogueira: fire ? { x: fire.x, z: fire.z } : null,
     dragao: { sitio: dragonSpot, encontrado: dragon.awake },
     vistos: [...seen].filter(id => id !== "dragao"),
@@ -743,6 +766,42 @@ async function start() {
   cartBtn.addEventListener("click", toggleCart, { signal });
   refreshCart();
 
+  // ---------- Avião e mapa-mundo ----------
+  const hasPlane = () => FEATURES.aviao && inv.has("aviao");
+  const hasBoat = () => FEATURES.barco && inv.has("barco");
+  const canSail = () => inv.has("jangada") || hasBoat();
+  // aterra-se em terra, longe das paredes, dos marcos e do covil do dragão
+  const flight = new Flight(scene, terrain, (x, z) => !landmarks.occupied(x, z) && Math.hypot(x - lair.x, z - lair.z) > 6
+    && ![[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => builds.blocks(x - dx, z - dz, x + dx, z + dz, 0.6)), def.size * PLAYER_SCALE);
+  const flyBtn = $("voar");
+  let walkRadius = 0;           // a distância da câmara antes de levantar voo
+  function refreshFlight() {
+    flyBtn.hidden = !hasPlane() && !flight.active;
+    flyBtn.textContent = flight.active ? "Aterrar" : "Voar";
+    if (!flight.active && walkRadius) { camera.radius = walkRadius; walkRadius = 0; }
+  }
+  inv.onChange(refreshFlight);
+  function fly(dest: Destination | null) {
+    if (!hasPlane()) return;
+    stopPlacing(); select(null);
+    if (!flight.active) { team?.leaveBehind(); refreshCart(); walkRadius = camera.radius; }
+    if (dest) void terrain.planet.need(dest.x, dest.z, 500);
+    flight.takeOff(pos, heading, dest);
+    airborne = 1; fallV = 0;
+    refreshFlight(); findTarget();
+    say(dest ? `Destino: ${dest.name}` : "A voar! Carrega em Aterrar quando quiseres descer.");
+  }
+  function toggleFlight() {
+    if (!flight.active) { if (!airborne) fly(null); return; }
+    if (!flight.descending && !flight.land(pos)) say("Aqui só há água. Procura terra para aterrar.");
+  }
+  flyBtn.addEventListener("click", toggleFlight, { signal });
+  const mapUI = mountMapUI(terrain, () => (FEATURES.bandeiras ? flags : []), signal, {
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); stopPlacing(); select(null); },
+    me: () => pos, hasPlane, fly,
+  });
+  refreshFlight();
+
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
   const updateQuest = () => {
@@ -760,14 +819,14 @@ async function start() {
     let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth = "";
     if (dragon.awake && here !== terrain.main) {
       to = home; title = "Lisboa";
-      tip = `a ${Math.round(Math.hypot(home.x - pos.x, home.z - pos.z))} km`;
+      tip = `a ${Math.round(Math.hypot(terrain.gap(pos.x, home.x), home.z - pos.z))} km`;
     } else if (onIsland) {
       const h = heat(d);
       tip = h.label; warmth = h.id;
     } else {
       to = { x: azores.cx, z: azores.cz };
-      const far = Math.round(azores.distance(pos.x, pos.z));
-      tip = (far ? `a ${far} km` : "mesmo aqui") + (inv.has("jangada") ? "" : ". Precisas de uma jangada.");
+      const far = Math.round(azores.distance(azores.cx - terrain.gap(pos.x, azores.cx), pos.z));
+      tip = (far ? `a ${far} km` : "mesmo aqui") + (canSail() || hasPlane() ? "" : ". Precisas de uma jangada.");
     }
     questTitle.textContent = title;
     questTip.textContent = tip;
@@ -775,7 +834,7 @@ async function start() {
     questArrow.toggleAttribute("hidden", !to);
     if (!to) return;
     // a contar com o lado para onde a câmara está virada
-    const dx = to.x - pos.x, dz = to.z - pos.z, a = camera.alpha;
+    const dx = terrain.gap(pos.x, to.x), dz = to.z - pos.z, a = camera.alpha;
     const ahead = -dx * Math.cos(a) - dz * Math.sin(a), side = -dx * Math.sin(a) + dz * Math.cos(a);
     questArrow.style.transform = `rotate(${Math.atan2(side, ahead)}rad)`;
   };
@@ -788,6 +847,7 @@ async function start() {
     const old = built.filter(c => (c.relevo ?? 6) !== EXAG);
     if (old.length) {
       const was = old[0].relevo ?? 6;
+      await Promise.all(old.map(c => { const [[x, z]] = corners(c.construcoes![0]); return arrive(x, z, 60); }));
       // da altura antiga tira-se a altitude em metros, e dela a altura que esse chão tem agora
       const raise = (y: number, x: number, z: number) => (terrain.patchAt(x, z) ?? terrain.main).y(Math.max(0, (y - 0.04) / was * 1000));
       reseat(old.flatMap(c => c.construcoes!), raise, groundY);
@@ -801,6 +861,7 @@ async function start() {
     if (team && inv.has("carroca")) team.addCart();
     if (team && saved.animal && SPECIES[saved.animal.especie]?.pull) team.restore(saved.animal.especie, saved.pos.x, saved.pos.z, saved.direcao || 0, saved.animal.naCarroca);
     refreshCart();
+    await arrive(saved.pos.x, saved.pos.z);
     if (saved.fogueira) placeFire(saved.fogueira.x, saved.fogueira.z);
     pos.set(saved.pos.x, terrain.heightAt(saved.pos.x, saved.pos.z), saved.pos.z);
     heading = saved.direcao || 0;
@@ -815,7 +876,7 @@ async function start() {
   saveNow();
   saveGame = saveNow;
   let lastSaved = pos.clone(), saveT = 0;
-  let targetT = 0;
+  let targetT = 0, needT = 0;
 
   scene.onBeforeRenderObservable.add(() => {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
@@ -827,7 +888,31 @@ async function start() {
     const mag = Math.min(1, Math.hypot(ix, iy));
     const run = keys.has("shift") ? 2 : 1;
 
-    if (mag > 0.05 && !airborne) {
+    // o relevo vai-se pedindo com avanço, na direção em que se anda
+    needT -= dt;
+    if (needT <= 0) {
+      needT = 0.5;
+      const lead = flight.active ? flight.speed * 3 : 0;
+      void terrain.planet.need(pos.x, pos.z, 700);
+      if (lead > 100) void terrain.planet.need(pos.x + Math.sin(flight.heading) * lead, pos.z + Math.cos(flight.heading) * lead, 600);
+    }
+
+    if (flight.active) {
+      // a mesma direção que a pé: para a frente é para onde a câmara está virada
+      const a = Math.atan2(-Math.cos(camera.alpha), -Math.sin(camera.alpha)) + Math.atan2(ix, iy);
+      const x = pos.x, y = pos.y, z = pos.z;
+      const news = flight.step(pos, { mag, angle: a, fast: run > 1 }, dt);
+      camera.target.addInPlaceFromFloats(pos.x - x, pos.y - y, pos.z - z);
+      distance += Math.hypot(pos.x - x, pos.z - z);
+      heading = flight.heading;
+      if (flight.dest) camera.alpha = turn(camera.alpha, Math.atan2(-Math.cos(heading), -Math.sin(heading)), dt * 1.2);
+      if (walkRadius < 38) camera.radius += (38 - camera.radius) * Math.min(1, dt * 1.5) * (flight.descending ? 0 : 1);
+      if (news === "landed") {
+        airborne = 0;
+        refreshFlight(); saveNow();
+        say(`Aterraste: ${whereIs(pos.x, pos.z)}`);
+      } else if (news === "noland") say("Chegaste, mas aqui só há água. Procura terra para aterrar.");
+    } else if (mag > 0.05 && !airborne) {
       // direção relativa à câmara
       const fwd = new B.Vector3(-Math.cos(camera.alpha), 0, -Math.sin(camera.alpha));
       const right = new B.Vector3(fwd.z, 0, -fwd.x);
@@ -841,12 +926,16 @@ async function start() {
         step = SPEED * pull.speed * (run > 1 ? 1.4 : 1) * mag * Math.max(0.05, Math.cos(target - heading)) * dt;
         dir.set(Math.sin(heading), 0, Math.cos(heading));
       }
+      if (hasBoat() && !terrain.isLand(pos.x, pos.z)) step *= BOAT;
       const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
       const inMap = terrain.inMap(nx, nz);
       const walled = builds.blocks(pos.x, pos.z, nx, nz, 0.45) // as paredes não se atravessam
         || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz);
       const front = pull ? team!.front(nx, nz, heading) : null;
-      if (walled) { /* fica parado, mas pode rodar */ }
+      if (inMap && !terrain.ready(nx, nz)) {
+        if (performance.now() - seaWarned > 4000) { seaWarned = performance.now(); say("Este bocado do mundo ainda está a chegar…"); }
+      }
+      else if (walled) { /* fica parado, mas pode rodar */ }
       else if (front && inMap && !(terrain.isLand(nx, nz) && terrain.isLand(front.x, front.z))) {
         if (performance.now() - seaWarned > 4000) {
           seaWarned = performance.now();
@@ -854,7 +943,7 @@ async function start() {
         }
       }
       else if (front && !teamFree(pos.x, pos.z, front.x, front.z)) { /* o animal tem uma parede ou um marco à frente */ }
-      else if (inMap && (terrain.isLand(nx, nz) || inv.has("jangada"))) {
+      else if (inMap && (terrain.isLand(nx, nz) || canSail())) {
         // subir custa: abranda em encostas
         const rise = terrain.heightAt(nx, nz) - terrain.heightAt(pos.x, pos.z);
         const slow = rise > 0 && !pull?.climbs ? 1 / (1 + (rise / step) * 1.2) : 1;
@@ -863,15 +952,21 @@ async function start() {
         walkT += dt * 12 * mag * run;
       } else if (performance.now() - seaWarned > 4000) {
         seaWarned = performance.now();
-        say(inMap ? "Mar à vista. Faz uma jangada (12 madeira) para ires aos Açores e a outras terras." : "Chegaste ao fim do mapa, por agora.");
+        say(inMap ? "Mar à vista. Faz uma jangada (12 madeira) para ires aos Açores e a outras terras." : "Aqui acaba o mapa: só há gelo até ao polo.");
       }
       if (!pull) heading = turn(heading, target, dt * 10);
     }
 
+    // passou a borda do mapa: aparece do outro lado, com tudo à volta igual
+    const lap = terrain.lap(pos.x);
+    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); settle(); }
+
     const onSea = !terrain.isLand(pos.x, pos.z);
     const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
-    raft.setEnabled(onSea && !airborne);
-    if (airborne) {
+    raft.setEnabled(onSea && !airborne && !hasBoat());
+    boat.setEnabled(onSea && !airborne && hasBoat());
+    if (flight.active) { /* a altura é a do voo */ }
+    else if (airborne) {
       fallV -= 40 * dt;
       pos.y += fallV * dt;
       if (pos.y <= ground) { pos.y = ground; airborne = 0; }
@@ -881,13 +976,15 @@ async function start() {
 
     const moving = mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0;
     const seat = team?.update(pos.x, pos.z, heading, moving, !onSea && !airborne, dt, performance.now() / 1000);
-    if (seat) player.root.position.copyFrom(seat.at);
+    const pilot = flight.active ? flight.draw(pos, performance.now() / 1000, dt) : null;
+    if (pilot) player.root.position.copyFrom(pilot.at);
+    else if (seat) player.root.position.copyFrom(seat.at);
     else player.root.position.set(pos.x, pos.y, pos.z);
-    player.root.rotation.set(seat ? seat.pitch : 0, heading, 0);
-    player.animate(walkT, moving, performance.now() / 1000, !!seat);
-    player.shadow.setEnabled(!seat);
+    player.root.rotation.set(seat ? seat.pitch : 0, heading, pilot?.bank ?? 0);
+    player.animate(walkT, moving, performance.now() / 1000, !!seat || !!pilot);
+    player.shadow.setEnabled(!seat && !pilot);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
-    ground3d.update(pos);
+    ground3d.update(pos, false, flight.active ? 3 : 1);
     veg.update(pos);
     landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
     // o mar acompanha o jogador, para nunca acabar
@@ -896,7 +993,7 @@ async function start() {
     updateQuest();
     crater.animate(performance.now() / 1000);
     dragon.animate(performance.now() / 1000, dt, pos.x, pos.z);
-    herds?.update(pos.x, pos.z, dt, performance.now() / 1000);
+    if (!flight.active) herds?.update(pos.x, pos.z, dt, performance.now() / 1000);
     flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;
@@ -922,7 +1019,7 @@ async function start() {
       flagsUI?.updateDistances();
       hudPlace.textContent = whereIs(pos.x, pos.z);
       const ll = terrain.latLon(pos.x, pos.z);
-      hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° N  ${Math.abs(ll.lon).toFixed(2)}° ${ll.lon < 0 ? "O" : "E"}` : "Mar alto";
+      hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° ${ll.lat < 0 ? "S" : "N"}  ${Math.abs(ll.lon).toFixed(2)}° ${ll.lon < 0 ? "O" : "E"}` : "Mar alto";
       const m = terrain.metersAt(pos.x, pos.z);
       hudAlt.textContent = `${Math.max(0, Math.round(m / 10) * 10)} m`;
       hudDist.textContent = `${distance.toFixed(0)} km`;
@@ -939,7 +1036,7 @@ async function start() {
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
   const yes = $<HTMLButtonElement>("cair-sim");
   let yesTimer = 0;
-  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); showOptions($("opcoes").hidden); }, { signal });
+  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); mapUI.close(); showOptions($("opcoes").hidden); }, { signal });
   $("opcoes-fechar").addEventListener("click", () => showOptions(false), { signal });
   $("cair").addEventListener("click", () => {
     $("opcoes-inicio").hidden = true; $("opcoes-certeza").hidden = false;
@@ -958,7 +1055,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "bandeiras-abrir", "bandeiras", "carroca", "desafios", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "desafios", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

@@ -58,6 +58,8 @@ export class FlagModels {
     pano.scaling.x = 1.25;
     this.nodes.set(f, { root, cloth });
   }
+  // chegou mais relevo: as bandeiras longe assentam no chão, que antes não se conhecia
+  settle() { for (const [f, { root }] of this.nodes) root.position.y = this.groundY(f.x, f.z); }
   remove(f: FlagSave) { this.nodes.get(f)?.root.dispose(); this.nodes.delete(f); }
   animate(time: number) {
     for (const { root, cloth } of this.nodes.values()) cloth.rotation.y = 0.5 + Math.sin(time * 2.2 + root.position.x) * 0.3;
