@@ -19,6 +19,8 @@ Abre o endereço que aparece (por exemplo `http://localhost:5173`). Como o `dev`
 2. No repositório: Settings → Pages → Source: **GitHub Actions**.
 3. O workflow em `.github/workflows/pages.yml` compila e publica a cada push. O link fica em `https://<utilizador>.github.io/<repositorio>/`.
 
+Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao separador, depois de gravar (`src/update.ts`).
+
 ## Onde está cada coisa
 
 | Ficheiro | O que faz |

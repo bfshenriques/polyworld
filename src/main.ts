@@ -16,6 +16,7 @@ import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
 import { buildLandmarks } from "./landmarks";
 import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
+import { BUILD, keepUpdated } from "./update";
 import { loadPlayer, savePlayer, loadWorld, saveChunk, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const SPEED = 9;           // km por segundo de jogo
@@ -105,11 +106,13 @@ function loadNames() {
 function saveName(i: number, v: string) { try { localStorage.setItem("terra.nome" + i, v); } catch { /* sem armazenamento */ } }
 
 const speciesName = (id: Beast["a"]["id"]) => SPECIES[id].name.toLowerCase();
+let saveGame: () => Promise<unknown> = async () => {}; // grava a ronda que estiver a decorrer
 
 async function start() {
+  keepUpdated(() => saveGame());
   const status = $("estado");
   document.body.classList.add("a-escolher");
-  const mapFile = (name: string) => fetch(name).then(r => r.json());
+  const mapFile = (name: string) => fetch(BUILD ? `${name}?v=${BUILD}` : name).then(r => r.json());
   const terrainFiles: Promise<[TerrainFile, TerrainFile, EuropeFile]> =
     Promise.all([mapFile("terrain.json"), mapFile("acores.json"), mapFile("europa.json")]);
 
@@ -655,7 +658,7 @@ async function start() {
   });
   const saveNow = () => {
     clearTimeout(saveTimer); saveTimer = 0;
-    if (!ended) void savePlayer(snapshot());
+    return ended ? Promise.resolve() : savePlayer(snapshot());
   };
   // junta várias mudanças seguidas (por exemplo, fabricar gasta e ganha coisas) numa só gravação
   function saveSoon() {
@@ -778,6 +781,7 @@ async function start() {
     drop();
   }
   saveNow();
+  saveGame = saveNow;
   let lastSaved = pos.clone(), saveT = 0;
   let targetT = 0;
 

@@ -74,6 +74,13 @@ export class Inventory {
 }
 
 // ---------- Interface ----------
+// O que já se fez e fica (ferramentas, jangada…) aparece no inventário com um desenho, como os materiais
+const TOOL_ICONS: Record<string, string> = {
+  machado: '<svg viewBox="0 0 24 24"><path d="M7 21 15 6" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M11 3c4-1 8 1 9 6-3-1-5-1-8 0z" fill="#8b96a1"/></svg>',
+  picareta: '<svg viewBox="0 0 24 24"><path d="M6 21 14 8" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M4 6c6-4 14-1 17 8-4-4-9-7-17-8z" fill="#7d8a96"/></svg>',
+  jangada: '<svg viewBox="0 0 24 24"><path d="M12 3v12" stroke="#6f4526" stroke-width="2"/><path d="M13 4l7 9h-7z" fill="#d9573b"/><rect x="2" y="15" width="20" height="4" rx="2" fill="#a8743f"/><path d="M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#3fa9d6" stroke-width="1.8" fill="none"/></svg>',
+  carroca: '<svg viewBox="0 0 24 24"><path d="M3 7h14v7H3z" fill="#a8743f"/><path d="M17 12h5" stroke="#6f4526" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="16" r="4.5" fill="#d9a86c" stroke="#6f4526" stroke-width="2"/><circle cx="9" cy="16" r="1.2" fill="#6f4526"/></svg>',
+};
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
 // Obras que também aparecem no menu (vêm de building.ts)
@@ -96,7 +103,10 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
     const tools = [...inv.tools].filter(shown);
     bar.innerHTML = RESOURCES.map(r =>
       `<div class="slot" title="${r.label}">${r.icon}<b>${inv.res[r.id]}</b><span>${r.label}</span></div>`).join("") +
-      (tools.length ? `<div class="ferr">${tools.map(t => `<span>${esc(RECIPES.find(r => r.id === t)!.name)}</span>`).join("")}</div>` : "");
+      (tools.length ? `<div class="ferr">${tools.map(t => {
+        const name = esc(RECIPES.find(r => r.id === t)!.name);
+        return `<div class="slot" title="${name}">${TOOL_ICONS[t] ?? ""}<span>${name}</span></div>`;
+      }).join("")}</div>` : "");
     tabs.querySelectorAll<HTMLButtonElement>("[role=tab]").forEach(t => {
       const on = t.dataset.tema === theme;
       t.setAttribute("aria-selected", String(on));
