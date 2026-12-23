@@ -69,6 +69,7 @@ const ENTRIES: Entry[] = [
   tool("jangada", TRAVEL),
   tool("barco", TRAVEL, FEATURES.barco),
   tool("aviao", TRAVEL, FEATURES.aviao),
+  { ...tool("bussola", TRAVEL), tip: "Faz-se no botão Desafios, e é lá que escolhes para onde aponta." },
   ability("pilotar", TRAVEL, ICONS.voar, {
     steps: s => [
       { text: "Ter um avião", done: s.inv.has("aviao") },

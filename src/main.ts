@@ -771,7 +771,17 @@ async function start() {
   const explored = new Explored(terrain, known);
 
   // ---------- Painel de desafios ----------
-  const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); animalsUI?.close(); helpUI.close(); mapUI.close(); stopPlacing(); select(null); });
+  let aim: ChallengeId | null = CHALLENGES.find(c => c.id === saved?.bussola)?.id ?? null;   // para onde aponta a bússola
+  const questsUI = mountChallengesUI(seen, inv, signal, {
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); animalsUI?.close(); helpUI.close(); mapUI.close(); stopPlacing(); select(null); },
+    made: () => say("Bússola pronta! Agora escolhe um desafio."),
+    target: () => aim,
+    point: id => {
+      aim = id;
+      saveSoon();
+      if (id) say(`A bússola aponta para: ${CHALLENGES.find(c => c.id === id)!.name}`);
+    },
+  });
   const discover = (id: ChallengeId) => {
     seen.add(id);
     questsUI.refresh();
@@ -789,6 +799,7 @@ async function start() {
     inventario: inv.toJSON(), fogueira: fire ? { x: fire.x, z: fire.z } : null,
     dragao: { sitio: dragonSpot, encontrado: dragon.awake },
     vistos: [...seen].filter(id => id !== "dragao"),
+    bussola: aim,
     bandeiras: flags,
     foguetao: rocketSite,
     animal: team ? team.save() : saved?.animal,
@@ -1203,6 +1214,9 @@ async function start() {
 
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
+  // O sítio do desafio que se escolheu na bússola. A Lua não fica em sítio nenhum: vai-se lá de foguetão.
+  const aimAt = (id: ChallengeId): { x: number; z: number } | null =>
+    id === "dragao" ? lair : id === "lua" ? rocketSite : landmarks.list.find(l => l.id === id) ?? null;
   const updateQuest = () => {
     const here = terrain.patchAt(pos.x, pos.z);
     const onIsland = here === azores && terrain.isLand(pos.x, pos.z);
@@ -1215,8 +1229,16 @@ async function start() {
     if (mark) { landmarks.find(mark); discover(mark); }
     // O cartão é uma placa: um lugar, a seta e a distância, sem dizer o que lá está. Aponta para os Açores;
     // depois de descobertos, a quem anda fora de Portugal aponta Lisboa, para voltar a casa.
+    // Com a bússola, aponta para o desafio escolhido.
     let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth = "";
-    if (dragon.awake && here !== terrain.main) {
+    const compass = inv.has("bussola") ? aim : null;
+    document.body.classList.toggle("com-bussola", !!compass);
+    if (compass) {
+      to = aimAt(compass);
+      title = CHALLENGES.find(c => c.id === compass)!.name;
+      const far = to && Math.round(Math.hypot(terrain.gap(pos.x, to.x), to.z - pos.z));
+      tip = far === null ? "Precisas de um foguetão." : (compass === "lua" ? "Foguetão " : "") + (far > 2 ? `a ${far} km` : "mesmo aqui");
+    } else if (dragon.awake && here !== terrain.main) {
       to = home; title = "Lisboa";
       tip = `a ${Math.round(Math.hypot(terrain.gap(pos.x, home.x), home.z - pos.z))} km`;
     } else if (onIsland) {

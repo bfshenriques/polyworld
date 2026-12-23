@@ -80,6 +80,12 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 
 /* o que se escolheu ver (screen.ts). O nome dos botões só se esconde à vista: os leitores de ecrã continuam a lê-lo */
 .sem-sitio #hud,.sem-posicao #hud dl,.sem-seta #desafio,.sem-inventario #inv{display:none}
+/* a bússola ligada vê-se sempre, mesmo com o resto do cartão fechado */
+.com-bussola #desafio{display:flex}
+.com-bussola.sem-sitio:not(.limpo) #hud{display:block}
+.com-bussola.sem-sitio #hud>:not(#desafio){display:none}
+.com-bussola.sem-sitio #desafio{margin:0;padding:0;border:0}
+.com-bussola #desafio-seta{width:44px;height:44px;padding:7px;border:3px solid #c98a2b;border-radius:50%;background:#fffcf4}
 .sem-nomes :is(.botoes,#acao) .nome{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sem-nomes .botoes button{width:44px;padding:0}
 .limpo :is(#hud,#botoes,#inv,#ajuda,#canto button:not(#esconder)){display:none}
@@ -219,11 +225,22 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 #desafios-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #desafios-lista li{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;background:#ece6d6;color:#4b475c}
 #desafios-lista i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fffcf4;color:#6b6880;font:700 18px "Fredoka",system-ui,sans-serif}
-#desafios-lista b{flex:1;font:700 17px "Fredoka",system-ui,sans-serif}
+#desafios-lista div{flex:1}
+#desafios-lista b,#desafios-lista span{display:block}
+#desafios-lista b{font:700 17px "Fredoka",system-ui,sans-serif}
 #desafios-lista span{font-size:14px;font-weight:700}
 #desafios-lista .visto{background:#e1f0d6;color:var(--ink)}
 #desafios-lista .visto i{background:#2f6b2a;color:#fff}
 #desafios-lista .visto span{color:#2f6b2a}
+#desafios-lista button{flex:none}
+#desafios-lista .apontado{box-shadow:inset 0 0 0 3px var(--accent)}
+#bussola{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;padding:12px;border-radius:14px;background:#fbe6b8}
+#bussola>svg{flex:none;width:44px;height:44px}
+#bussola>div{flex:1}
+#bussola h3{margin:0;font:700 18px "Fredoka",system-ui,sans-serif}
+#bussola p{margin:0;font-size:15px}
+#bussola .custos{margin-top:6px}
+#bussola button:disabled{background:#d8d3c4;border-color:#d8d3c4;color:#4b475c;cursor:default}
 
 /* ajuda: uma linha por coisa a desbloquear, que abre com os passos */
 #guia{height:min(640px,calc(100% - 40px));overflow:hidden}
