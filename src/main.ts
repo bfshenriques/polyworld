@@ -12,6 +12,7 @@ import { mountScreenUI } from "./screen";
 import type { Item } from "./vegetation";
 import { Terrain, World, EXAG, SEABED, type TerrainFile } from "./terrain";
 import { Europe, type EuropeFile } from "./europe";
+import { mountHelpUI } from "./help";
 import { Explored } from "./explored";
 import { Planet, type PlanetFile } from "./planet";
 import { isRex } from "./trex";
@@ -355,14 +356,15 @@ async function start() {
       if (k === "escape") { stopPlacing(); return; }
     }
     if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); act(); }
-    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); craftUI.toggle(); }
+    if (!e.repeat && k === "c") { showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); craftUI.toggle(); }
     if (!e.repeat && k === "m") mapUI.toggle();
+    if (!e.repeat && k === "?") helpUI.toggle();
     if (!e.repeat && k === "i") screenUI.toggleBag();
     if (!e.repeat && k === "h") screenUI.toggleAll();
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
     if (!e.repeat && k === "g" && !rideBtn.hidden) toggleRide();
-    if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); select(null); }
+    if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); select(null); }
     keys.add(k);
   }, { signal });
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
@@ -401,9 +403,9 @@ async function start() {
     $("opcoes-certeza").hidden = true;
   };
   const screenUI = mountScreenUI(signal, {
-    hide: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); },
+    hide: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); },
   });
-  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); }, { signal });
+  $("fabricar").addEventListener("click", () => { showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); }, { signal });
   // viajar depressa: o boneco cai do céu no sítio
   const jumpTo = async (x: number, z: number) => {
     say("A viajar…");
@@ -467,7 +469,7 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
-    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
+    if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || helpUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
     if ("throttle" in target) { fullSpeed = !fullSpeed; findTarget(); return; }
     if ("rocket" in target) { askLaunch(true); return; }
     if ("rex" in target) { rideRexFromPack(target.rex); return; }
@@ -729,7 +731,7 @@ async function start() {
   if (FEATURES.bandeiras) flags.forEach(f => flagModels.add(f));
   $("perde-bandeiras").hidden = !FEATURES.bandeiras;
   const flagsUI = !FEATURES.bandeiras ? null : mountFlagsUI(flags, signal, {
-    open: () => { craftUI.close(); showOptions(false); questsUI.close(); animalsUI?.close(); mapUI.close(); stopPlacing(); select(null); },
+    open: () => { craftUI.close(); showOptions(false); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); stopPlacing(); select(null); },
     distance: f => Math.hypot(terrain.gap(pos.x, f.x), f.z - pos.z),
     rename: () => saveSoon(),
     travel: async f => {
@@ -769,7 +771,7 @@ async function start() {
   const explored = new Explored(terrain, known);
 
   // ---------- Painel de desafios ----------
-  const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); mapUI.close(); stopPlacing(); select(null); });
+  const questsUI = mountChallengesUI(seen, signal, () => { craftUI.close(); showOptions(false); flagsUI?.close(); animalsUI?.close(); helpUI.close(); mapUI.close(); stopPlacing(); select(null); });
   const discover = (id: ChallengeId) => {
     seen.add(id);
     questsUI.refresh();
@@ -1002,7 +1004,7 @@ async function start() {
   }
 
   const animalsUI = !team || !flock ? null : mountAnimalsUI(signal, {
-    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); mapUI.close(); stopPlacing(); select(null); offerPen(null); },
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); mapUI.close(); stopPlacing(); select(null); offerPen(null); },
     followers, max: MAX_FOLLOWERS,
     ride: rideHorse,
     rex: () => (riding?.hasRex ? { ridden: riding.on === "trex", canRide: !riding.on && !team.riding } : null),
@@ -1045,6 +1047,20 @@ async function start() {
       say(`${capital(theSpecies(id))} vai contigo.`);
     },
   });
+  // ---------- Painel de ajuda ----------
+  const helpUI = mountHelpUI(inv, signal, {
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); stopPlacing(); select(null); offerPen(null); },
+    state: () => {
+      const mine = followers(), penned = !!pens?.list.some(p => p.residents.length);
+      return {
+        inv, skills, tamed: mine.length > 0 || penned, puller: mine.some(f => !!SPECIES[f.id].pull), horse: mine.some(f => f.id === "cavalo"),
+        rex: !!riding?.hasRex, packSeen: seen.has("trex"), pen: !!pens?.list.length, penUsed: penned,
+        fire: !!fire, flag: flags.length > 0, rocket: !!rocketSite, moon: seen.has("lua"),
+      };
+    },
+    make: theme => craftUI.openAt(theme),
+  });
+
   // Ao chegar a uma cerca recolhe-se a comida que lá está; quem lá fica recebe-a de vez em quando
   let lastPen: Pen | null = null, collected = 0;
   const collectFood = () => {
@@ -1113,7 +1129,7 @@ async function start() {
   }
   flyBtn.addEventListener("click", toggleFlight, { signal });
   const mapUI = mountMapUI(terrain, explored, () => (FEATURES.bandeiras ? flags : []), signal, {
-    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); stopPlacing(); select(null); },
+    open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); stopPlacing(); select(null); },
     me: () => pos, hasPlane, fly,
   });
   refreshFlight();
@@ -1145,7 +1161,7 @@ async function start() {
     if (!rocketSite || rocket.flying || !target || !("rocket" in target)) return;
     const { x, z } = rocketSite;
     askLaunch(false); stopPlacing(); select(null);
-    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close();
+    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close();
     keys.clear();
     cameraWas.radius = camera.radius; cameraWas.alpha = camera.alpha; cameraWas.beta = camera.beta;
     player.root.scaling.setAll(0.0001);   // está lá dentro
@@ -1525,7 +1541,7 @@ async function start() {
   // O "Sim" só fica ativo ao fim de um segundo, para dois toques seguidos no mesmo sítio nunca apagarem o jogo.
   const yes = $<HTMLButtonElement>("cair-sim");
   let yesTimer = 0;
-  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); animalsUI?.close(); mapUI.close(); showOptions($("opcoes").hidden); }, { signal });
+  $("opcoes-abrir").addEventListener("click", () => { craftUI.close(); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); showOptions($("opcoes").hidden); }, { signal });
   $("opcoes-fechar").addEventListener("click", () => showOptions(false), { signal });
   $("cair").addEventListener("click", () => {
     $("opcoes-inicio").hidden = true; $("opcoes-certeza").hidden = false;
@@ -1544,7 +1560,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "montar", "foguetao", "partida", "desafios", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "montar", "foguetao", "partida", "desafios", "guia", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

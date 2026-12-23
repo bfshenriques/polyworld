@@ -225,6 +225,36 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 #desafios-lista .visto i{background:#2f6b2a;color:#fff}
 #desafios-lista .visto span{color:#2f6b2a}
 
+/* ajuda: uma linha por coisa a desbloquear, que abre com os passos */
+#guia{height:min(640px,calc(100% - 40px));overflow:hidden}
+#guia-conta{flex:none;margin-bottom:10px}
+#guia-lista{position:relative;flex:1;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:8px}
+#guia h3{margin:10px 0 0;font:700 18px "Fredoka",system-ui,sans-serif}
+#guia details{border-radius:14px;background:#ece6d6}
+#guia .tens{background:#e1f0d6}
+#guia .podes{background:#fbe6b8}
+#guia summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;list-style:none;cursor:pointer}
+#guia summary::-webkit-details-marker{display:none}
+#guia summary:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+#guia summary svg{flex:none;width:34px;height:34px;padding:4px;border-radius:10px;background:#fffcf4}
+#guia summary b{flex:1;font:700 17px/1.2 "Fredoka",system-ui,sans-serif}
+#guia summary span{flex:none;font-size:14px;font-weight:700;color:#4b475c}
+#guia .tens summary span{color:#2f6b2a}
+#guia .podes summary span{color:#7a4a00}
+#guia summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 2px 0 0;border:solid #6b6880;border-width:0 3px 3px 0;transform:rotate(45deg)}
+#guia [open] summary::after{margin-top:4px;transform:rotate(225deg)}
+#guia details>div{padding:0 14px 12px}
+#guia details p{margin:0 0 8px;font-size:15px;color:#4b475c}
+#guia ol{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+#guia li{display:flex;gap:10px;font-weight:700}
+#guia li i{flex:none;display:grid;place-items:center;width:22px;height:22px;border:2px solid #a39d8c;border-radius:50%;background:#fffcf4;color:#fff;font:700 14px "Fredoka",system-ui,sans-serif}
+#guia .feito i{background:#2f6b2a;border-color:#2f6b2a}
+#guia .custos{margin-top:4px}
+#guia dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:15px}
+#guia dt{font-weight:800}
+#guia dd{margin:0}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
 /* aviso de descoberta: em baixo, para não tapar o que se encontrou */
 #aviso.festa{top:auto;bottom:calc(215px + env(safe-area-inset-bottom,0px));width:max-content;padding:14px 22px;background:#2f6b2a;font:700 19px "Fredoka",system-ui,sans-serif}
 

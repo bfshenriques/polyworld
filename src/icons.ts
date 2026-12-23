@@ -19,6 +19,7 @@ export const ICONS = {
   sitio: svg('<path d="M12 2a7.5 7.5 0 0 1 7.5 7.5C19.5 15 12 22 12 22S4.5 15 4.5 9.5A7.5 7.5 0 0 1 12 2z" fill="#d9573b"/><circle cx="12" cy="9.5" r="2.9" fill="#fffcf4"/>'),
   fabricar: svg('<path d="M12 9v12" stroke="#f3d3a4" stroke-width="3.4" stroke-linecap="round"/><path d="M4 4h12c2.5 0 4 1.5 5 4h-5v2H4z" fill="#fffcf4"/>'),
   mochila: svg(line("M9 6V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6", "#6f4526", 2) + '<path d="M5 11a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="#a8743f"/><path d="M7.5 14h9v5h-9z" fill="#d9a86c"/><path d="M10.5 13h3v3h-3z" fill="#6f4526"/>'),
+  ajuda: svg('<circle cx="12" cy="12" r="10" fill="#2b8fb3"/>' + line("M8.8 9.3a3.3 3.3 0 1 1 4.9 2.9c-1.1.6-1.7 1.2-1.7 2.3", "#fffcf4", 2.6) + '<circle cx="12" cy="17.8" r="1.6" fill="#fffcf4"/>'),
   mapa: svg('<path d="M2.5 6 9 3.5v14.5L2.5 20.5z" fill="#8fbf6a"/><path d="M9 3.5 15 6v14.5L9 18z" fill="#bfe0a0"/><path d="M15 6l6.5-2.5V18L15 20.5z" fill="#3fa9d6"/>' + line("M5 14c3-4 5 1 8-3", "#d9573b", 1.8)),
   desafios: svg(line("M7 5H3.5c0 4 1.5 6 4.5 6M17 5h3.5c0 4-1.5 6-4.5 6", "#b9801a", 2) + '<path d="M6.5 3h11v6c0 3.5-2.3 6-5.5 6S6.5 12.5 6.5 9z" fill="#e9b13b"/><path d="M10.8 14h2.4v4h-2.4z" fill="#b9801a"/><path d="M7.5 18h9v3h-9z" fill="#8a5a34"/>'),
   fogueira: svg('<path d="M12 2c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.5-6.5C10 7.5 11 9 11 9c1-2 1.5-4 1-7z" fill="#e2622b"/><path d="M12 10c.5 2 3 3 3 5.5a3 3 0 0 1-6 0c0-2 2-3 3-5.5z" fill="#ffd23a"/>' + line("M4 21.5 20 18M4 18l16 3.5", "#8a5a34", 2.4)),

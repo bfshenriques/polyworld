@@ -48,6 +48,7 @@
     <button id="mapa-abrir" type="button" data-icon="mapa">Mapa</button>
     <button id="voar" type="button" hidden>Voar</button>
     <button id="desafios-abrir" type="button">Desafios</button>
+    <button id="guia-abrir" type="button" data-icon="ajuda">Ajuda</button>
     <button id="fogo" type="button" data-icon="fogueira" hidden>Voltar à fogueira</button>
     <button id="bandeiras-abrir" type="button" data-icon="bandeira" hidden>Bandeiras</button>
     <button id="animais-abrir" type="button" data-icon="animais" hidden>Animais</button>
@@ -114,6 +115,12 @@
     <ul id="desafios-lista"></ul>
   </section>
 
+  <section id="guia" class="painel" hidden aria-label="Ajuda">
+    <header><h2>Ajuda</h2><button id="guia-fechar" type="button">Fechar</button></header>
+    <p id="guia-conta"></p>
+    <div id="guia-lista"></div>
+  </section>
+
   <section id="mapa" class="painel" hidden aria-label="Mapa do mundo">
     <header><h2>Mapa</h2><button id="mapa-menos" type="button" aria-label="Afastar o mapa">−</button><button id="mapa-mais" type="button" aria-label="Aproximar o mapa">+</button><button id="mapa-fechar" type="button">Fechar</button></header>
     <div id="mapa-rolo"><div id="mapa-mundo"><canvas id="mapa-img" data-src="mundo/mapa.png" role="img" aria-label="A parte do mundo por onde já andaste"></canvas></div></div>
@@ -138,5 +145,5 @@
   </div>
 
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
-  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Inventário: I · Esconder: H · Carroça: F · Montar: G · Mapa: M · Voar: V · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Inventário: I · Esconder: H · Carroça: F · Montar: G · Mapa: M · Voar: V · Ajuda: ? · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
 </div>

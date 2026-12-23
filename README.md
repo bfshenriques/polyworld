@@ -40,6 +40,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
+| `src/help.ts` | Painel de ajuda: o que falta para desbloquear cada coisa |
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/trex.ts` | O bando de T-Rex do Montana |
@@ -111,6 +112,12 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - A seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
 - **Para outro marco:** o modelo e uma linha em `SPOTS` (`src/landmarks.ts`). Para ser também um desafio, o nome em `CHALLENGES` (`src/challenges.ts`), com o mesmo id. Numa ilha com relevo próprio, a linha diz qual em `island`, e um terreiro plano pede-se em `pads`, em `tools/build_islands.py`.
+
+## Ajuda
+
+- O botão "Ajuda" (ou a tecla ?) mostra o que há para desbloquear, com os passos de cada coisa: os que já estão feitos e os materiais que faltam. Também diz onde se arranja cada material.
+- Os custos e os requisitos vêm das receitas e das habilidades. **Para outra linha:** uma entrada em `ENTRIES`, em `src/help.ts`.
+- Conta que o foguetão existe e quanto custa, mas não diz onde ficam os desafios.
 
 ## Bandeiras
 
