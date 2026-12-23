@@ -143,7 +143,8 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
   - **Mineiro** (30 pedra e 10 metal): as rochas da serra passam a dar 10 pedra e 6 metal, e as outras 4 pedra e 1 metal. O metal pede sempre uma picareta. Os números estão em `rockYield`, em `src/skills.ts`.
   - **Pedreiro** (40 pedra e 10 madeira): ver "Construir em pedra".
   - **Montar** (20 comida e 5 madeira): ver "Montar".
-- **Para outra habilidade ou para mudar o custo:** uma linha em `SKILLS`, em `src/skills.ts`, e `skills.has("id")` onde ela fizer falta. Grava-se no registo do jogador (campo `habilidades`).
+  - **Pilotar o avião** (50 metal, 30 madeira e 20 comida): ver "Pilotar o avião". Além de pagar, é preciso saber montar, já ter andado de carroça e ter feito 5 viagens de avião sozinho até ao destino. O menu mostra o que falta.
+- **Para outra habilidade ou para mudar o custo:** uma linha em `SKILLS`, em `src/skills.ts`, e `skills.has("id")` onde ela fizer falta. Grava-se no registo do jogador (campo `habilidades`). O que é preciso ter feito antes vai em `needs`; as viagens e a carroça contam-se nos campos `voos` e `andouCarroca`.
 
 ## Montar
 
@@ -224,10 +225,19 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - **O mapa desenha-se por onde se passa** (`src/explored.ts`): 100 km para cada lado do caminho (`SIGHT`), a pé, de barco ou de avião. O resto é papel quadriculado, sem nomes. Pode-se voar para um sítio por descobrir, mas o mapa não diz o que lá está.
 - Os botões + e −, ou a roda do rato, aproximam e afastam. O mapa abre com tudo o que já se conhece à vista.
 - O caminho grava-se à parte, no armazém `jogador`. Um jogo mais antigo começa com os sítios onde se sabe que o jogador esteve: posição, fogueira, bandeiras, desafios vistos e blocos onde apanhou ou construiu alguma coisa.
-- **Voar** (ou V): levanta voo para pilotar à mão. "Aterrar" desce na terra livre mais próxima; no mar não se aterra.
+- **Voar** (ou V): quem não sabe pilotar escolhe o destino no mapa; quem sabe levanta voo e guia o avião. "Aterrar" desce na terra livre mais próxima; no mar não se aterra.
 - O barco usa-se sozinho ao entrar na água e anda 3,5 vezes mais depressa do que a jangada.
 - Ao recarregar a página a meio de um voo, volta-se ao sítio de onde se levantou.
 - **Ligar e desligar:** `aviao` e `barco` em `src/features.ts`.
+
+## Pilotar o avião
+
+- Só com a habilidade (ver "Habilidades"). Sem ela, o avião vai sozinho até ao destino escolhido no mapa.
+- O joystick (ou WASD e setas) para os lados vira; para cima sobe e para baixo desce. Sem mexer em nada, segue em frente à mesma altura.
+- O botão de ação (ou E) acelera e abranda. No computador, Shift também acelera enquanto estiver carregado.
+- Não se bate no chão: o avião levanta-se sozinho por cima das serras. Numa viagem automática, mexer no comando passa a guiar.
+- Conta como viagem automática a que chega ao destino e aterra sozinha. Carregar em "Aterrar" a meio não conta.
+- **Mudar:** velocidades, alturas e viragem no início de `src/plane.ts`; o número de viagens em `PILOT_TRIPS`, em `src/skills.ts`.
 
 ## Foguetão
 

@@ -34,7 +34,7 @@ export const RECIPES: Recipe[] = [
   { id: "jangada", theme: "viagem", name: "Jangada", what: "Podes andar no mar e atravessar rios e estuários.", cost: { madeira: 12 }, tool: true },
   { id: "carroca", theme: "viagem", name: "Carroça", what: "Puxada por um cavalo, um boi ou um burro. Para domar um, dá-lhe 2 comida.", cost: { madeira: 10, pedra: 2 }, tool: true },
   { id: "barco", theme: "viagem", name: "Barco rápido", what: "Anda no mar três vezes mais depressa do que a jangada. O metal vem das rochas da serra, com uma picareta.", cost: { madeira: 25, metal: 1 }, tool: true },
-  { id: "aviao", theme: "viagem", name: "Avião", what: "Voas para qualquer parte do mundo. Escolhe o destino no Mapa ou pilota tu.", cost: { madeira: 30, pedra: 5, metal: 3 }, tool: true },
+  { id: "aviao", theme: "viagem", name: "Avião", what: "Voas para qualquer parte do mundo. Escolhes o destino no Mapa e ele vai sozinho.", cost: { madeira: 30, pedra: 5, metal: 3 }, tool: true },
 ];
 // desligadas em features.ts: não aparecem, mas quem já as fez não as perde
 const shown = (id: ItemId) =>
@@ -94,6 +94,7 @@ export interface BuildOption {
   id: string; theme: Theme; name: string; what: string; cost: Partial<Record<Res, number>>; verb?: string;
   shown?: () => boolean;   // só aparece no menu quando isto der true
   owned?: () => string;    // se já não se pode repetir, o que o botão diz ("Já sabes")
+  requires?: () => { text: string; done: boolean }[];   // o que é preciso ter feito antes, além de pagar
 }
 
 export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void,
@@ -109,6 +110,11 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
     const ok = inv.res[r as Res] >= (n as number);
     return `<span class="custo ${ok ? "ok" : "falta"}">${icon(r as Res)}${inv.res[r as Res]}/${n}</span>`;
   }).join("");
+  const needsHTML = (b: BuildOption) => {
+    const needs = b.requires?.() ?? [];
+    return needs.length ? `<div class="custos pede">${needs.map(n =>
+      `<span class="custo ${n.done ? "ok" : "falta"}">${n.done ? "✓ " : ""}${n.text}</span>`).join("")}</div>` : "";
+  };
   const render = () => {
     const tools = [...inv.tools].filter(shown);
     bar.innerHTML = RESOURCES.map(r =>
@@ -131,8 +137,8 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
         <button type="button" data-id="${rc.id}" ${inv.canMake(rc) ? "" : "disabled"}>${owned ? "Já tens" : "Fazer"}</button>
       </li>`;
     }).join("") + builds.filter(b => b.theme === theme && (b.shown?.() ?? true)).map(b => `<li>
-        <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p><div class="custos">${costHTML(b.cost)}</div></div>
-        <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) && !b.owned?.() ? "" : "disabled"}>${b.owned?.() || (b.verb ?? "Construir")}</button>
+        <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p>${needsHTML(b)}<div class="custos">${costHTML(b.cost)}</div></div>
+        <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) && !b.owned?.() && !b.requires?.().some(n => !n.done) ? "" : "disabled"}>${b.owned?.() || (b.verb ?? "Construir")}</button>
       </li>`).join("");
   };
   tabs.innerHTML = THEMES.filter(t => [...RECIPES, ...builds].some(r => r.theme === t.id)).map(t =>

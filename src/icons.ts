@@ -35,6 +35,8 @@ export const ICONS = {
   tirar: svg(line("M6 6l12 12M18 6 6 18", "#a1321f", 3)),
   voar: svg(PLANE),
   aterrar: svg(`<g transform="translate(-1.5 -.5) scale(.74)">${PLANE}</g>` + line("M19 9v11M15.5 17l3.5 3.5 3.5-3.5", "#2f6b2a", 2.4)),
+  acelerar: svg(line("M5 12l7-7 7 7M5 19l7-7 7 7", "#ffd23a", 3)),
+  abrandar: svg(line("M5 5l7 7 7-7M5 12l7 7 7-7", "#8fd0ea", 3)),
   machado: svg('<path d="M7 21 15 6" stroke="#b27a48" stroke-width="3" stroke-linecap="round"/><path d="M11 3c4-1 8 1 9 6-3-1-5-1-8 0z" fill="#b9c4cd"/>'),
   picareta: svg('<path d="M6 21 14 8" stroke="#b27a48" stroke-width="3" stroke-linecap="round"/><path d="M4 6c6-4 14-1 17 8-4-4-9-7-17-8z" fill="#b9c4cd"/>'),
   bagas: svg('<circle cx="8.5" cy="15" r="4.3" fill="#e2444b"/><circle cx="15.5" cy="16" r="4.3" fill="#c9303a"/><circle cx="12" cy="9.5" r="3.9" fill="#f0595f"/>' + line("M12 5.5c1-2 3-2.5 4-2", "#7cc267", 2)),
