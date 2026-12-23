@@ -3,8 +3,10 @@
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
+import { beanPatch, type BeanStage } from "./beanstalk";
 import { CHALLENGES, type ChallengeId } from "./challenges";
 import { box, cyl, ico, merge, paint, place } from "./characters";
+import { FEATURES } from "./features";
 import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, teideCrater } from "./island-landmarks";
 import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
 import type { World } from "./terrain";
@@ -16,6 +18,7 @@ interface Spot {
   id: string; lat: number; lon: number;
   island?: string;                               // está numa ilha com relevo próprio: o id dela em islands.ts
   quest?: ChallengeId;                           // o desafio que cumpre, se não for o do próprio id (há desafios com vários sítios)
+  earned?: boolean;                              // não basta chegar perto: o desafio cumpre-se de outra maneira
   path?: [x: number, z: number][];               // um marco comprido: a linha que segue. As distâncias contam-se a ela e não ao centro
   found: number;                                 // distância a que conta como visto (o cenário reage a quem chega)
   clear: number;                                 // à volta não há árvores nem se constrói
@@ -387,6 +390,8 @@ function santa(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Groun
 
 // ---------- Onde estão ----------
 const SPOTS: Spot[] = [
+  // na ilha de Odense, a terra do Hans Christian Andersen
+  ...(FEATURES.feijao ? [{ id: "feijao", quest: "galinha", earned: true, lat: 55.3, lon: 10.4, found: 14, clear: 9, build: beanPatch } as Spot] : []),
   { id: "viking", lat: 62.4, lon: 10.5, found: 18, clear: 6, build: viking },
   { id: "natal", lat: 66.5, lon: 25.73, found: 13, clear: 9, build: santa },
   { id: "eiffel", lat: 48.86, lon: 2.35, found: 18, clear: 9, build: eiffel },
@@ -452,6 +457,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
   });
   type Landmark = (typeof list)[number];
   let lent: number | null = null;                        // o T-Rex que anda com o jogador
+  let bean: BeanStage = "nada";                          // em que ponto está o pé de feijão
   let party: { mark: Landmark; center: B.Vector3 } | null = null;
   return {
     list: list.map(({ spot, quest, x, z }) => ({ id: spot.id, quest, x, z })),
@@ -465,7 +471,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
       });
     })),
     // o desafio por descobrir que está mesmo ali, se houver
-    near: (px: number, pz: number) => list.find(l => l.quest && l.model && l.since < 0 && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
+    near: (px: number, pz: number) => list.find(l => l.quest && !l.spot.earned && l.model && l.since < 0 && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
     find(id: ChallengeId, px: number, pz: number) {
       const same = list.filter(l => l.quest === id), gap = (l: Landmark) => Math.hypot(px - l.x, pz - l.z);
       if (!same.length) return;
@@ -482,6 +488,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
       return null;
     },
     lendRex(which: number | null) { lent = which; for (const l of list) l.model?.pack?.lend(lent); },
+    setBean(stage: BeanStage, grow = false) { bean = stage; for (const l of list) l.model?.bean?.(stage, grow); },
     // para onde olha a câmara enquanto dura a festa da descoberta
     get showing() { return party && party.mark.since < PARTY ? party.center : null; },
     // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
@@ -500,6 +507,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
           l.root.position.y = ground(x, z);
           l.model = l.spot.build(scene, l.root, mat, ground);
           l.model.pack?.lend(lent);
+          l.model.bean?.(bean, false);
         }
         if (l.since >= 0) l.since += dt;
         else if (!l.quest && away(l.spot, px - l.x, pz - l.z) < l.spot.found) l.since = 0;

@@ -50,6 +50,7 @@ export interface PlayerSave {
   andouCarroca?: boolean;    // já andou de carroça, e quantas viagens de avião fez sozinho até ao destino:
   voos?: number;             // são precisas para aprender a pilotar (faltam nos jogos mais antigos)
   bola?: boolean;            // o futebol está ligado, com a bola ao pé do jogador
+  feijao?: { fase: string; ovo: number | null };   // o pé de feijão (beanstalk.ts) e, se já tem a galinha, os segundos até ao próximo ovo
   atualizado: number;        // Date.now()
 }
 

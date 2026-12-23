@@ -1,5 +1,6 @@
 // Peças e tipos comuns a todos os marcos (landmarks.ts e island-landmarks.ts).
 import * as B from "@babylonjs/core";
+import type { BeanStage } from "./beanstalk";
 import { box, paint } from "./characters";
 
 export type Ground = (x: number, z: number) => number;
@@ -11,6 +12,7 @@ export interface Model {
   solid(x: number, z: number): boolean;          // aqui não se passa
   // os T-Rex: o mais próximo que se pode montar, e o que está emprestado ao jogador (null: nenhum)
   pack?: { nearest(x: number, z: number, reach: number): Mountable | null; lend(which: number | null): void };
+  bean?(stage: BeanStage, grow: boolean): void;  // o pé de feijão: em que ponto está, e se é para o ver crescer
   // "since" são os segundos desde a descoberta (Infinity se já vem de um jogo gravado, -1 se falta descobrir)
   animate?(time: number, dt: number, px: number, pz: number, since: number): void;
 }

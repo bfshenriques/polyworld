@@ -22,7 +22,7 @@ import { mountMapUI } from "./map";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { buildIslands, Island, type IslandsFile } from "./islands";
 import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
-import { AnimalModels, Herds, SPECIES, theSpecies, turn, type Beast, type SpeciesId } from "./animals";
+import { AnimalModels, Herds, SPECIES, stand, theSpecies, turn, type Animal, type Beast, type SpeciesId } from "./animals";
 import { mountAnimalsUI, type FollowerRow } from "./animals-ui";
 import { Flock, MAX_FOLLOWERS, type Follower } from "./flock";
 import { canChange, findEnclosure, Pens, type Enclosure, type Pen } from "./pens";
@@ -34,6 +34,9 @@ import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
 import { Rocket, ROCKET_OPTION } from "./rocket";
 import { buildSpace } from "./space";
+import { BEAN_STAGES, COW, GROW, TRADER, type BeanStage } from "./beanstalk";
+import { buildRealm, type Exit, type Realm } from "./giants";
+import { EGG, GoldenHen } from "./hen";
 import { buildLandmarks } from "./landmarks";
 import type { Mountable } from "./landmark-parts";
 import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
@@ -107,6 +110,7 @@ class Joystick {
     };
     base.addEventListener("pointerup", end);
     base.addEventListener("pointercancel", end);
+    base.addEventListener("lostpointercapture", end);   // o joystick escondeu-se com o dedo lá em cima
   }
 }
 
@@ -350,6 +354,11 @@ async function start() {
     const k = e.key.toLowerCase(), field = e.target as HTMLInputElement;
     // a escrever um nome não se joga; num interruptor das Opções só o espaço é que é dele
     if ((field.tagName === "INPUT" && (field.type !== "checkbox" || k === " ")) || rocket.flying) return;
+    if (climb || realm) {   // no pé de feijão ou no castelo dos gigantes só se anda e age
+      if (!e.repeat && (k === "e" || k === " ")) { e.preventDefault(); realm?.act(); }
+      keys.add(k);
+      return;
+    }
     if (placing) {
       if (!e.repeat && k === "r") spinPlacing();
       if (!e.repeat && (k === "enter" || k === "e")) { e.preventDefault(); confirmPlacing(); return; }
@@ -371,6 +380,14 @@ async function start() {
   window.addEventListener("keyup", e => { keys.delete(e.key.toLowerCase()); }, { signal });
   window.addEventListener("blur", () => keys.clear(), { signal });
   const joy = new Joystick($("joy"), $("knob"));
+  const walkInput = () => {
+    let x = joy.x, y = joy.y;
+    if (keys.has("w") || keys.has("arrowup")) y += 1;
+    if (keys.has("s") || keys.has("arrowdown")) y -= 1;
+    if (keys.has("a") || keys.has("arrowleft")) x -= 1;
+    if (keys.has("d") || keys.has("arrowright")) x += 1;
+    return { x, y };
+  };
 
   const hudPlace = $("lugar"), hudCoord = $("coords"), hudAlt = $("alt"), hudDist = $("dist");
   let hudT = 0, seaWarned = 0;
@@ -411,7 +428,7 @@ async function start() {
   const jumpTo = async (x: number, z: number) => {
     say("A viajar…");
     await arrive(x, z);
-    if (ended || rocket.flying) return;
+    if (ended || rocket.flying || climb || realm) return;
     flight.stop(); refreshFlight();
     leaveAnimals();   // vão lá ter
     pos.set(x, terrain.heightAt(x, z) + 6, z);
@@ -424,7 +441,8 @@ async function start() {
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
-  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | { throttle: true } | { ball: true } | null;
+  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | { throttle: true } | { ball: true } | { bean: BeanAction } | null;
+  type BeanAction = "falar" | "trocar" | "plantar" | "subir";
   let target: Target = null;
   let fullSpeed = false;        // a pilotar: o avião vai a toda a velocidade
   const actionBtn = $<HTMLButtonElement>("acao"), rocketBtn = $("foguetao"), launchBar = $("partida");
@@ -434,6 +452,7 @@ async function start() {
     palmeira: "Cortar palmeira", acacia: "Cortar acácia", selva: "Cortar árvore da selva", cato: "Cortar cato",
     rocha: "Partir rocha", arbusto: "Apanhar bagas", nascente: "Encher água",
   };
+  const BEAN_LABEL: Record<BeanAction, string> = { falar: "Falar com o velhote", trocar: "Trocar a vaca pelos feijões", plantar: "Plantar os feijões", subir: "Subir ao pé de feijão" };
   // o resto são árvores: machado
   const ACTION_ICON: Record<string, IconId> = { rocha: "picareta", arbusto: "bagas", nascente: "agua" };
   const findTarget = () => {
@@ -446,6 +465,7 @@ async function start() {
     // quem ligou o futebol quer jogar: a bola passa à frente das árvores e dos animais
     else if (ball?.out && !airborne && ball.distance(pos.x, pos.z) < KICK_REACH) target = { ball: true };
     else if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
+    else if (onLand && !airborne && beanAction()) target = { bean: beanAction()! };
     else if (rex) target = { rex };
     else if (pen) target = { pen };
     // um animal é maior do que uma árvore: conta como estando mais perto
@@ -456,11 +476,11 @@ async function start() {
     const byRocket = !!target && "rocket" in target;
     if (!byRocket) askLaunch(false);
     rocketBtn.hidden = !rocketSite || byRocket;
-    const label = !target ? "" : "throttle" in target ? (fullSpeed ? "Abrandar" : "Acelerar") : "ball" in target ? "Chutar" : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
+    const label = !target ? "" : "throttle" in target ? (fullSpeed ? "Abrandar" : "Acelerar") : "ball" in target ? "Chutar" : "bean" in target ? BEAN_LABEL[target.bean] : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
       : "beast" in target ? `Domar ${speciesName(target.beast.a.id)}` : "pen" in target ? (toLeave().length > 1 ? "Deixar os animais aqui" : "Deixar o animal aqui") : LABEL[target.item.kind];
     actionBtn.hidden = !target || !!placing || !launchBar.hidden;
     if (!target) return;
-    const icon: IconId = "throttle" in target ? (fullSpeed ? "abrandar" : "acelerar") : "ball" in target ? "chutar" : "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
+    const icon: IconId = "throttle" in target ? (fullSpeed ? "abrandar" : "acelerar") : "ball" in target ? "chutar" : "bean" in target ? (target.bean === "falar" ? "falar" : "feijao") : "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
       : ACTION_ICON[target.item.kind] ?? "machado";
     setButton(actionBtn, icon, label, touch ? "" : "E");
   };
@@ -472,10 +492,12 @@ async function start() {
     writeChunk(rec);
   };
   const act = () => {
+    if (realm) { realm.act(); return; }
     if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || helpUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
     if ("throttle" in target) { fullSpeed = !fullSpeed; findTarget(); return; }
     if ("ball" in target) { kickBall(); return; }
     if ("rocket" in target) { askLaunch(true); return; }
+    if ("bean" in target) { useBean(target.bean); return; }
     if ("rex" in target) { rideRexFromPack(target.rex); return; }
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
     if ("beast" in target) { tame(target.beast); return; }
@@ -515,6 +537,11 @@ async function start() {
   if (saved?.dragao?.encontrado) seen.add("dragao");
   const landmarks = buildLandmarks(scene, terrain, groundY, seen);
   for (const box of landmarks.clearings) veg.clear(...box);
+  // o pé de feijão: onde fica, em que ponto está, e a subida ou a visita ao castelo dos gigantes
+  const beanAt = landmarks.list.find(l => l.id === "feijao") ?? null;
+  let beanStage: BeanStage = "nada", growing = 0, greeted = false;
+  let soldCow: Animal | null = null, hen: GoldenHen | null = null;
+  let climb: { t: number; up: boolean; angle: number; done: () => void } | null = null, realm: Realm | null = null;
   const byLandmark = (p: Piece) => corners(p).some(([x, z]) => landmarks.occupied(x, z) || rocket.near(x, z));
 
   // Registos do armazém "mundo", um por bloco: o que foi apanhado e o que foi construído
@@ -720,7 +747,7 @@ async function start() {
   }, { signal });
   $("sel-fechar").addEventListener("click", () => select(null), { signal });
   scene.onPointerObservable.add(pi => {
-    if (pi.type !== B.PointerEventTypes.POINTERTAP || placing) return;
+    if (pi.type !== B.PointerEventTypes.POINTERTAP || placing || climb || realm) return;
     const hit = scene.pick(scene.pointerX, scene.pointerY, m => m.isEnabled() && m.metadata && (m.metadata.build || m.metadata.arrow !== undefined));
     const md = hit?.pickedMesh?.metadata;
     if (md?.arrow !== undefined) addFromArrow(md.arrow);
@@ -812,6 +839,7 @@ async function start() {
     montada: riding ? riding.save() : saved?.montada && { ...saved.montada, montado: null },
     habilidades: skills.toJSON(), andouCarroca: skills.progress.carroca, voos: skills.progress.voos,
     bola: ballOn,
+    feijao: FEATURES.feijao ? { fase: beanStage, ovo: hen ? hen.save() : null } : saved?.feijao,
     atualizado: Date.now(),
   });
   const saveMap = () => { const bits = ended ? null : explored.pending(); if (bits) void saveExplored(bits); };
@@ -1071,6 +1099,7 @@ async function start() {
       return {
         inv, skills, tamed: mine.length > 0 || penned, puller: mine.some(f => !!SPECIES[f.id].pull), horse: mine.some(f => f.id === "cavalo"),
         rex: !!riding?.hasRex, packSeen: seen.has("trex"), pen: !!pens?.list.length, penUsed: penned,
+        cow: !!cowBehind(), bean: beanStage, hen: !!hen,
         fire: !!fire, flag: flags.length > 0, rocket: !!rocketSite, moon: seen.has("lua"),
       };
     },
@@ -1262,6 +1291,143 @@ async function start() {
     say("De volta ao foguetão.");
   }, { signal });
 
+  // ---------- Pé de feijão e castelo dos gigantes ----------
+  // Troca-se uma vaca pelos feijões, plantam-se no canteiro ao lado e sobe-se. Enquanto se está lá em cima o jogador
+  // conta como estando ao pé do canteiro: quem recarregar a página volta a encontrar-se cá em baixo.
+  function beanAction(): BeanAction | null {
+    if (!beanAt || performance.now() < growing) return null;
+    const x = pos.x - beanAt.x, z = pos.z - beanAt.z;
+    if (beanStage !== "nada" && Math.hypot(x, z) < 4) return beanStage === "feijoes" ? "plantar" : "subir";
+    if (Math.hypot(x - TRADER.x, z - TRADER.z) > 3.4) return null;
+    return beanStage === "nada" && cowBehind() ? "trocar" : "falar";
+  }
+  function cowBehind() { return followers().find(f => f.id === "vaca"); }
+  function setBeanStage(stage: BeanStage, grow = false) {
+    beanStage = stage;
+    landmarks.setBean(stage, grow);
+    if (stage !== "nada" && beanAt && !soldCow) {        // a vaca da troca fica a pastar ao pé do velhote
+      soldCow = animals.create("vaca");
+      stand(soldCow.root, { height: groundY, free: () => true }, beanAt.x + COW.x, beanAt.z + COW.z, COW.heading, 0.6);
+    }
+  }
+  function useBean(what: BeanAction) {
+    if (what === "falar") {
+      say(beanStage === "nada" ? "Troco estes feijões mágicos por uma vaca! Doma uma e traz-ma cá." : beanStage === "feijoes" ? "Planta os feijões ali no canteiro, e vais ver!"
+        : hen ? "Que rica galinha! E a tua vaca está ótima, como vês." : "Lá em cima vivem gigantes. Quando um deixar de ressonar, fica quieto!", false, 5000);
+    } else if (what === "trocar") {
+      const cow = cowBehind();
+      if (!cow || busyRiding(cow)) return;
+      detach(cow).a.dispose();
+      setBeanStage("feijoes");
+      herdChanged(); saveNow();
+      say("Trocaste a vaca por feijões mágicos! Planta-os no canteiro.", true);
+    } else if (what === "plantar") {
+      setBeanStage("plantado", true);
+      growing = performance.now() + GROW * 1000;
+      // cresce onde se está: um passo atrás
+      const a = Math.atan2(pos.x - beanAt!.x, pos.z - beanAt!.z);
+      pos.x = beanAt!.x + Math.sin(a) * 3.4; pos.z = beanAt!.z + Math.cos(a) * 3.4;
+      findTarget(); saveNow();
+      say("Está a crescer… até ao céu!", true);
+    } else climbUp();
+  }
+  const CLIMB_TOP = 60;
+  function climbUp() {
+    if (team?.riding) { say("Desce primeiro da carroça."); return; }
+    if (riding?.on) { say(`Desce primeiro d${riding.name}.`); return; }
+    askLaunch(false); stopPlacing(); select(null); offerPen(null);
+    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close();
+    keys.clear();
+    document.body.classList.add("nos-gigantes", "a-subir");
+    player.shadow.setEnabled(false);
+    toast.hidden = true;
+    saveNow();
+    climb = { t: 0, up: true, angle: Math.atan2(pos.z - beanAt!.z, pos.x - beanAt!.x), done: () => {} };
+  }
+  // um passo da subida ou da descida, à volta do pé de feijão
+  function stepClimb(c: NonNullable<typeof climb>, dt: number) {
+    const { x, z } = beanAt!, base = terrain.heightAt(pos.x, pos.z), curtain = $("cortina"), LONG = c.up ? 4 : 2.6;
+    c.t = Math.min(LONG, c.t + dt);
+    const k = c.t / LONG, h = CLIMB_TOP * (c.up ? k ** 1.5 : (1 - k) ** 1.6), a = c.angle + h * 0.13;
+    const r = 1.9 + Math.max(0, 1 - h / 3) * 1.5;
+    player.root.position.set(x + Math.cos(a) * r, base + h, z + Math.sin(a) * r);
+    player.root.rotation.set(0, Math.atan2(-Math.cos(a), -Math.sin(a)), 0);
+    player.animate(h * 2.2, 1, performance.now() / 1000);
+    camera.target.copyFrom(B.Vector3.Lerp(camera.target, player.root.position.add(new B.Vector3(0, 1, 0)), Math.min(1, dt * 8)));
+    clearView(dt);
+    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
+    if (c.up && c.t > LONG - 0.7) curtain.classList.add("fechada");
+    if (c.t < LONG) return;
+    climb = null;
+    if (c.up) setTimeout(openRealm); else { player.shadow.setEnabled(true); backOnGround(); c.done(); }
+  }
+  function openRealm() {
+    try {
+      const face = FEATURES.foto ? faces[def.id] : undefined;
+      realm = buildRealm(engine, {
+        def, face, scale: def.size * PLAYER_SCALE, hasHen: !!hen, touch,
+        input: () => ({ ...walkInput(), run: keys.has("shift") ? 2 : 1 }),
+        say: (msg, ms) => say(msg, false, ms), leave: leaveRealm,
+      });
+      document.body.classList.remove("a-subir");
+    } catch (err) {
+      console.error("Sem castelo dos gigantes:", err);
+      leaveRealm("desceu");
+    }
+    $("cortina").classList.remove("fechada");
+  }
+  function leaveRealm(how: Exit) {
+    $("cortina").classList.add("fechada");
+    setTimeout(() => {
+      realm?.dispose(); realm = null;
+      keys.clear();
+      $("cortina").classList.remove("fechada");
+      if (how === "apanhado") {
+        // o gigante pousa-o cá em baixo: cai do céu, como no início do jogo
+        const { x, z } = beanAt!;
+        pos.x = x - 1; pos.z = z - 5;
+        pos.y = terrain.heightAt(pos.x, pos.z) + 14;
+        fallV = 0; airborne = 1;
+        player.shadow.setEnabled(true);
+        camera.target.copyFrom(pos);
+        backOnGround();
+        say("O gigante acordou e pousou-te cá em baixo. Não perdeste nada: podes subir outra vez!", false, 5500);
+        return;
+      }
+      document.body.classList.add("a-subir");
+      const { x, z } = beanAt!, a = Math.atan2(pos.z - z, pos.x - x);
+      camera.target.set(x, terrain.heightAt(x, z) + CLIMB_TOP, z);
+      climb = { t: 0, up: false, angle: a, done: () => { if (how === "galinha") gotHen(); } };
+    }, 650);
+  }
+  function backOnGround() {
+    document.body.classList.remove("nos-gigantes", "a-subir");
+    findTarget(); saveNow();
+  }
+  function gotHen() {
+    addHen();
+    discover("galinha");
+    setTimeout(() => { if (!ended) say(`A galinha vai contigo. De vez em quando põe um ovo de ouro, que vale ${EGG.madeira} de cada material.`, false, 6000); }, 5000);
+  }
+  function addHen(left?: number) { hen ??= new GoldenHen(scene, { height: groundY, free: teamFree }, left); }
+  function updateHen(onLand: boolean, dt: number) {
+    const news = hen?.update(pos.x, pos.z, heading, onLand && !flight.active, dt, performance.now() / 1000);
+    if (news === "posto") say("A galinha pôs um ovo de ouro! Vai apanhá-lo.");
+    else if (news === "apanhado") {
+      for (const [r, n] of Object.entries(EGG)) inv.add(r as keyof typeof EGG, n);
+      say(`Ovo de ouro: +${EGG.madeira} de cada material!`);
+    }
+    // quem chega sem saber de nada fica a saber o que o velhote quer
+    if (beanAt && !greeted && beanStage === "nada" && !airborne && Math.hypot(pos.x - beanAt.x, pos.z - beanAt.z) < 14) { 
+      greeted = true;
+      if (cowBehind()) say("Que bela vaca! Troco-a por feijões mágicos. Chega aqui!", false, 5000); else useBean("falar");
+    }
+  }
+  if (FEATURES.feijao && beanAt) {
+    setBeanStage(BEAN_STAGES.find(f => f === saved?.feijao?.fase) ?? "nada");
+    if (typeof saved?.feijao?.ovo === "number") addHen(saved.feijao.ovo);
+  }
+
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
   // O sítio do desafio que se escolheu na bússola. A Lua não fica em sítio nenhum: vai-se lá de foguetão.
@@ -1381,11 +1547,8 @@ async function start() {
     const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
     rocket.animate(dt, performance.now() / 1000);
     if (rocket.flying) { rideRocket(dt); return; }
-    let ix = joy.x, iy = joy.y;
-    if (keys.has("w") || keys.has("arrowup")) iy += 1;
-    if (keys.has("s") || keys.has("arrowdown")) iy -= 1;
-    if (keys.has("a") || keys.has("arrowleft")) ix -= 1;
-    if (keys.has("d") || keys.has("arrowright")) ix += 1;
+    if (climb) { stepClimb(climb, dt); return; }
+    const { x: ix, y: iy } = walkInput();
     const mag = Math.min(1, Math.hypot(ix, iy));
     const run = keys.has("shift") ? 2 : 1;
     let went = 0;                 // a que velocidade se andou, em unidades por segundo
@@ -1471,7 +1634,7 @@ async function start() {
 
     // passou a borda do mapa: aparece do outro lado, com tudo à volta igual
     const lap = terrain.lap(pos.x);
-    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); riding?.shift(lap); ball?.shift(lap); settle(); }
+    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); riding?.shift(lap); ball?.shift(lap); hen?.shift(lap); settle(); }
 
     const onSea = !terrain.isLand(pos.x, pos.z);
     const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
@@ -1497,6 +1660,7 @@ async function start() {
     penT = performance.now();
     builds.swing(pos.x, pos.z, dt);
     updateBall(went, dt);
+    updateHen(!onSea && !airborne, dt);
     const pilot = flight.active ? flight.draw(pos, performance.now() / 1000, dt) : null;
     if (pilot) player.root.position.copyFrom(pilot.at);
     else if (seat) player.root.position.copyFrom(seat.at);
@@ -1521,7 +1685,7 @@ async function start() {
     if (targetT <= 0) { targetT = 0.12; findTarget(); refreshBall(); collectFood(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
     // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
-    const reveal = dragon.waking ? dragon.center : landmarks.showing;
+    const reveal = dragon.waking ? dragon.center : landmarks.showing ?? (performance.now() < growing ? new B.Vector3(beanAt!.x, terrain.heightAt(beanAt!.x, beanAt!.z) + 12, beanAt!.z) : null);
     const look = reveal ?? pos.add(new B.Vector3(0, riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
@@ -1549,7 +1713,7 @@ async function start() {
     }
   });
 
-  engine.runRenderLoop(() => (rocket.space?.scene ?? scene).render());
+  engine.runRenderLoop(() => (realm?.scene ?? rocket.space?.scene ?? scene).render());
   window.addEventListener("resize", () => engine.resize(), { signal });
   status.hidden = true;
   document.body.classList.remove("a-escolher");

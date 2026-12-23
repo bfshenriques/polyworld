@@ -166,6 +166,13 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 .barra button:disabled{opacity:.5;cursor:default}
 body.a-escolher .barra{display:none!important}
 
+/* no pé de feijão e no castelo dos gigantes: só o joystick, a ação, os avisos e o estado do gigante mais perto */
+body.nos-gigantes :is(#hud,#canto,#botoes,#ajuda,#inv,.barra,#oficina,.painel){display:none!important}
+body.a-subir :is(#joy,#acao){display:none!important}
+#gigante{position:absolute;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:8px 20px;border-radius:999px;background:#2b6f9e;color:#fff;font:700 20px "Fredoka",system-ui,sans-serif;text-align:center;pointer-events:none}
+#gigante[data-sono=acordar]{background:#ffd23a;color:var(--ink)}
+#gigante[data-sono=acordado]{background:#b3211b}
+
 /* viagem de foguetão: só se vê o céu e os avisos; a cortina escurece o ecrã ao mudar de cena */
 body.a-viajar :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
 body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px));width:max-content;background:var(--card);color:var(--ink);font:700 19px "Fredoka",system-ui,sans-serif}
