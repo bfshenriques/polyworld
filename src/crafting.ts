@@ -79,7 +79,7 @@ export class Inventory {
 
 // ---------- Interface ----------
 // O que já se fez e fica (ferramentas, jangada…) aparece no inventário com um desenho, como os materiais
-const TOOL_ICONS: Record<string, string> = {
+export const TOOL_ICONS: Record<string, string> = {
   machado: '<svg viewBox="0 0 24 24"><path d="M7 21 15 6" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M11 3c4-1 8 1 9 6-3-1-5-1-8 0z" fill="#8b96a1"/></svg>',
   picareta: '<svg viewBox="0 0 24 24"><path d="M6 21 14 8" stroke="#8a5a34" stroke-width="3" stroke-linecap="round"/><path d="M4 6c6-4 14-1 17 8-4-4-9-7-17-8z" fill="#7d8a96"/></svg>',
   jangada: '<svg viewBox="0 0 24 24"><path d="M12 3v12" stroke="#6f4526" stroke-width="2"/><path d="M13 4l7 9h-7z" fill="#d9573b"/><rect x="2" y="15" width="20" height="4" rx="2" fill="#a8743f"/><path d="M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#3fa9d6" stroke-width="1.8" fill="none"/></svg>',
@@ -97,6 +97,12 @@ export interface BuildOption {
   requires?: () => { text: string; done: boolean }[];   // o que é preciso ter feito antes, além de pagar
 }
 
+// O que se tem e o que é preciso de cada material, a verde ou a vermelho
+export const costHTML = (inv: Inventory, cost: Partial<Record<Res, number>>) => Object.entries(cost).map(([r, n]) => {
+  const { icon, label } = RESOURCES.find(x => x.id === r)!, has = inv.res[r as Res];
+  return `<span class="custo ${has >= (n as number) ? "ok" : "falta"}" title="${label}">${icon}${has}/${n}</span>`;
+}).join("");
+
 export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (rc: Recipe) => void,
   builds: BuildOption[] = [], onBuild: (id: string) => void = () => {}) {
   const bar = document.getElementById("inv")!;
@@ -104,12 +110,6 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
   const tabs = document.getElementById("temas")!;
   let theme: Theme = THEMES[0].id;
   const panel = document.getElementById("oficina")!;
-  const icon = (r: Res) => RESOURCES.find(x => x.id === r)!.icon;
-
-  const costHTML = (cost: Partial<Record<Res, number>>) => Object.entries(cost).map(([r, n]) => {
-    const ok = inv.res[r as Res] >= (n as number);
-    return `<span class="custo ${ok ? "ok" : "falta"}">${icon(r as Res)}${inv.res[r as Res]}/${n}</span>`;
-  }).join("");
   const needsHTML = (b: BuildOption) => {
     const needs = b.requires?.() ?? [];
     return needs.length ? `<div class="custos pede">${needs.map(n =>
@@ -131,13 +131,13 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
     list.setAttribute("aria-labelledby", "tema-" + theme);
     list.innerHTML = RECIPES.filter(rc => rc.theme === theme && shown(rc.id)).map(rc => {
       const owned = rc.tool && inv.has(rc.id);
-      const cost = costHTML(rc.cost);
+      const cost = costHTML(inv, rc.cost);
       return `<li>
         <div class="rc-txt"><h3>${rc.name}</h3><p>${rc.what}</p><div class="custos">${cost}</div></div>
         <button type="button" data-id="${rc.id}" ${inv.canMake(rc) ? "" : "disabled"}>${owned ? "Já tens" : "Fazer"}</button>
       </li>`;
     }).join("") + builds.filter(b => b.theme === theme && (b.shown?.() ?? true)).map(b => `<li>
-        <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p>${needsHTML(b)}<div class="custos">${costHTML(b.cost)}</div></div>
+        <div class="rc-txt"><h3>${b.name}</h3><p>${b.what}</p>${needsHTML(b)}<div class="custos">${costHTML(inv, b.cost)}</div></div>
         <button type="button" data-obra="${b.id}" ${inv.canPay(b.cost) && !b.owned?.() && !b.requires?.().some(n => !n.done) ? "" : "disabled"}>${b.owned?.() || (b.verb ?? "Construir")}</button>
       </li>`).join("");
   };
@@ -174,5 +174,5 @@ export function mountInventoryUI(inv: Inventory, signal: AbortSignal, onMake: (r
   document.getElementById("fechar")!.addEventListener("click", () => open(false), { signal });
   inv.onChange(render);
   render();
-  return { toggle: () => open(panel.hidden), close: () => open(false), isOpen: () => !panel.hidden };
+  return { toggle: () => open(panel.hidden), openAt: (id: Theme) => { open(true); showTheme(id); }, close: () => open(false), isOpen: () => !panel.hidden };
 }
