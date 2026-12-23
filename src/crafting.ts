@@ -21,9 +21,10 @@ export const THEMES: { id: Theme; label: string; icon: string }[] = [
   { id: "habilidades", label: "Habilidades", icon: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.3 6.9 1-5 4.8 1.2 6.9L12 17.7 5.9 21l1.2-6.9-5-4.8 6.9-1z" fill="#e9b13b"/></svg>' },
 ];
 
-export type ItemId = "machado" | "picareta" | "fogueira" | "jangada" | "carroca" | "barco" | "aviao";
+export type ItemId = "machado" | "picareta" | "fogueira" | "jangada" | "carroca" | "barco" | "aviao" | "bussola";
 export interface Recipe {
-  id: ItemId; theme: Theme; name: string; what: string;
+  id: ItemId; name: string; what: string;
+  theme?: Theme;           // sem tema não aparece no menu Fabricar (a bússola faz-se no painel de desafios)
   cost: Partial<Record<Res, number>>;
   tool: boolean;           // ferramenta: faz-se uma vez e fica
 }
@@ -35,6 +36,7 @@ export const RECIPES: Recipe[] = [
   { id: "carroca", theme: "viagem", name: "Carroça", what: "Puxada por um cavalo, um boi ou um burro. Para domar um, dá-lhe 2 comida.", cost: { madeira: 10, pedra: 2 }, tool: true },
   { id: "barco", theme: "viagem", name: "Barco rápido", what: "Anda no mar três vezes mais depressa do que a jangada. O metal vem das rochas da serra, com uma picareta.", cost: { madeira: 25, metal: 1 }, tool: true },
   { id: "aviao", theme: "viagem", name: "Avião", what: "Voas para qualquer parte do mundo. Escolhes o destino no Mapa e ele vai sozinho.", cost: { madeira: 30, pedra: 5, metal: 3 }, tool: true },
+  { id: "bussola", name: "Bússola", what: "Aponta para o desafio que escolheres. Podes trocar quando quiseres.", cost: { madeira: 50, pedra: 50, agua: 50, comida: 50, metal: 50 }, tool: true },
 ];
 // desligadas em features.ts: não aparecem, mas quem já as fez não as perde
 const shown = (id: ItemId) =>
@@ -85,6 +87,7 @@ export const TOOL_ICONS: Record<string, string> = {
   jangada: '<svg viewBox="0 0 24 24"><path d="M12 3v12" stroke="#6f4526" stroke-width="2"/><path d="M13 4l7 9h-7z" fill="#d9573b"/><rect x="2" y="15" width="20" height="4" rx="2" fill="#a8743f"/><path d="M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#3fa9d6" stroke-width="1.8" fill="none"/></svg>',
   barco: '<svg viewBox="0 0 24 24"><path d="M2 12h20l-4 6H6z" fill="#d9573b"/><path d="M9 12V7h5l3 5z" fill="#bfe6f5"/><path d="M2 21c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" stroke="#3fa9d6" stroke-width="1.8" fill="none"/></svg>',
   aviao: '<svg viewBox="0 0 24 24"><path d="M12 2c1.4 0 2 1.6 2 3.5V9l8 4.5V16l-8-2v4l2.5 2v1.5L12 20.5 7.5 21.5V20l2.5-2v-4l-8 2v-2.5L10 9V5.5C10 3.6 10.6 2 12 2z" fill="#d9573b"/></svg>',
+  bussola: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#c98a2b"/><circle cx="12" cy="12" r="7.8" fill="#fffcf4"/><path d="M12 5.5 14.6 12H9.4z" fill="#d9573b"/><path d="M12 18.5 9.4 12h5.2z" fill="#4b475c"/><circle cx="12" cy="12" r="1.2" fill="#fffcf4"/></svg>',
   carroca: '<svg viewBox="0 0 24 24"><path d="M3 7h14v7H3z" fill="#a8743f"/><path d="M17 12h5" stroke="#6f4526" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="16" r="4.5" fill="#d9a86c" stroke="#6f4526" stroke-width="2"/><circle cx="9" cy="16" r="1.2" fill="#6f4526"/></svg>',
 };
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
