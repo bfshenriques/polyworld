@@ -4,13 +4,16 @@ import { turn } from "./animals";
 import { box, cyl, merge, paint, place } from "./characters";
 import type { World } from "./terrain";
 
-export const FLY_SPEED = 120, FLY_FAST = 220;   // km por segundo, à mão
+const FLY_SPEED = 120, FLY_FAST = 220;          // km por segundo, a pilotar
 const FLY_AUTO = 300;                           // e sozinho, nas viagens longas
 const ABOVE = 16;                               // altura a que voa por cima do chão
+const LOW = 7, HIGH = 55;                       // a pilotar, o mais baixo e o mais alto que se vai por cima do chão
+const TURN = 1.5, CLIMB = 38;                   // a pilotar: radianos e unidades de altura por segundo, com o comando todo
 const HIP = 1.07;                               // altura da anca do boneco, para ficar sentado
 
 export interface Destination { x: number; z: number; name: string }
-export interface Steer { mag: number; angle: number; fast: boolean }
+// O comando do piloto, de -1 a 1: x vira para os lados, y sobe e desce
+export interface Steer { x: number; y: number; fast: boolean }
 
 export function buildPlane(s: B.Scene) {
   const root = new B.TransformNode("aviao", s);
@@ -68,15 +71,17 @@ export class Flight {
   heading = 0; speed = 0;
   from = { x: 0, z: 0 };                        // de onde se levantou voo: é o que fica gravado durante a viagem
   private landing: { x: number; z: number } | null = null;
-  private bank = 0; private circling = false;
+  arrived = false;                              // chegou sozinho ao destino: a aterragem conta como viagem
+  private bank = 0; private pitch = 0; private yaw = 0;
+  private alt: number | null = null;            // a altura que o piloto escolheu
   private readonly model: ReturnType<typeof buildPlane>;
   constructor(scene: B.Scene, private readonly world: World, private readonly free: (x: number, z: number) => boolean, public size: number) {
     this.model = buildPlane(scene);
   }
   takeOff(pos: B.Vector3, heading: number, dest: Destination | null) {
-    if (!this.active) { this.from = { x: pos.x, z: pos.z }; this.speed = 12; this.heading = heading; this.bank = 0; pos.y += 1; }
-    this.active = true; this.landing = null; this.circling = false;
-    this.dest = dest;
+    if (!this.active) { this.from = { x: pos.x, z: pos.z }; this.speed = 12; this.heading = heading; this.bank = this.pitch = 0; pos.y += 1; }
+    this.active = true; this.landing = null; this.arrived = false;
+    this.dest = dest; this.alt = null; this.yaw = 0;
     this.model.root.setEnabled(true);
   }
   // Começa a descer para a terra livre mais próxima. Devolve false se não houver nenhuma perto.
@@ -89,12 +94,15 @@ export class Flight {
   get descending() { return !!this.landing; }
   stop() { this.active = false; this.landing = null; this.dest = null; this.model.root.setEnabled(false); }
 
-  // Um passo do voo: mexe em "pos". Diz quando aterrou, ou quando chegou e não há terra para aterrar.
-  step(pos: B.Vector3, steer: Steer, dt: number): "landed" | "noland" | null {
-    const w = this.world, old = this.heading;
+  // Um passo do voo: mexe em "pos". "steer" é null para quem não sabe pilotar: sem destino, o avião fica à espera no ar.
+  // Diz quando aterrou, ou quando chegou e não há terra para aterrar.
+  step(pos: B.Vector3, steer: Steer | null, dt: number): "landed" | "noland" | null {
+    const w = this.world, old = this.heading, oldY = pos.y;
     let want = 0, out: "landed" | "noland" | null = null;
     const ground = (x: number, z: number) => Math.max(0.05, w.heightAt(x, z));
-    if (steer.mag > 0.05 && !this.landing) this.dest = null;           // quem pega no comando passa a conduzir
+    if (steer && !this.landing && Math.hypot(steer.x, steer.y) > 0.15) this.dest = null;   // quem pega no comando passa a conduzir
+    const flying = !this.landing && !this.dest ? steer : null;
+    if (!flying) { this.alt = null; this.yaw = 0; }
     if (this.landing) {
       const dx = w.gap(pos.x, this.landing.x), dz = this.landing.z - pos.z, d = Math.hypot(dx, dz);
       const go = Math.min(1, dt * 2.2);
@@ -110,11 +118,14 @@ export class Flight {
         want = Math.max(14, Math.min(FLY_AUTO, d * 0.7));
         this.heading = turn(this.heading, Math.atan2(dx, dz), dt * (d < 60 ? 6 : 1.8));
         if (d < 6 && w.ready(pos.x, pos.z)) {
-          if (!this.land(pos)) { this.dest = null; out = "noland"; }
+          if (this.land(pos)) this.arrived = true;
+          else { this.dest = null; out = "noland"; }
         }
-      } else if (steer.mag > 0.05) {
-        want = steer.mag * (steer.fast ? FLY_FAST : FLY_SPEED);
-        this.heading = turn(this.heading, steer.angle, dt * 2.2);
+      } else if (flying) {
+        // sem mexer no comando, segue em frente à mesma altura
+        want = flying.fast ? FLY_FAST : FLY_SPEED;
+        this.yaw += (flying.x * TURN - this.yaw) * Math.min(1, dt * 5);
+        this.heading += this.yaw * dt;
       }
       this.speed += (want - this.speed) * Math.min(1, dt * (want > this.speed ? 0.8 : 1.8));
       const sx = Math.sin(this.heading), sz = Math.cos(this.heading), go = this.speed * dt;
@@ -122,12 +133,19 @@ export class Flight {
       // sobe a tempo de passar por cima das serras que vêm à frente
       let floor = 0;
       for (let i = 0; i <= 8; i++) { const a = (this.speed * 1.6 + 8) * i / 8; floor = Math.max(floor, ground(pos.x + sx * a, pos.z + sz * a)); }
-      const y = floor + ABOVE + Math.min(this.speed, 120) * 0.1;
-      pos.y += (y - pos.y) * Math.min(1, dt * (y > pos.y ? 2 : 0.8));
+      let y = floor + ABOVE + Math.min(this.speed, 120) * 0.1;
+      if (flying) {
+        this.alt = Math.max(floor + LOW, Math.min(floor + HIGH, (this.alt ?? Math.max(pos.y, y)) + flying.y * CLIMB * dt));
+        y = this.alt;
+      }
+      pos.y += (y - pos.y) * Math.min(1, dt * (y > pos.y || flying ? 2 : 0.8));
       pos.y = Math.max(pos.y, ground(pos.x, pos.z) + 2);
     }
     const spin = Math.atan2(Math.sin(this.heading - old), Math.cos(this.heading - old)) / Math.max(dt, 0.001);
     this.bank += (Math.max(-0.7, Math.min(0.7, -spin * 0.6)) - this.bank) * Math.min(1, dt * 4);
+    // a pilotar, o nariz aponta para onde se sobe ou desce
+    const nose = flying ? Math.max(-0.45, Math.min(0.45, (oldY - pos.y) / Math.max(dt, 0.001) / 60)) : 0;
+    this.pitch += (nose - this.pitch) * Math.min(1, dt * 5);
     return out;
   }
   // põe o avião no sítio e devolve onde fica o piloto
@@ -136,9 +154,9 @@ export class Flight {
     root.position.copyFrom(pos);
     root.position.y += Math.sin(time * 1.7) * 0.15;
     root.scaling.setAll(this.size);
-    root.rotation.set(0, this.heading, this.bank);
+    root.rotation.set(this.pitch, this.heading, this.bank);
     prop.rotation.z += dt * (14 + this.speed * 0.2);
     root.computeWorldMatrix(true);
-    return { at: B.Vector3.TransformCoordinates(new B.Vector3(0, 0.62 - HIP, -0.35), root.getWorldMatrix()), bank: this.bank };
+    return { at: B.Vector3.TransformCoordinates(new B.Vector3(0, 0.62 - HIP, -0.35), root.getWorldMatrix()), bank: this.bank, pitch: this.pitch };
   }
 }

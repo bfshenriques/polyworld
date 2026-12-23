@@ -46,6 +46,8 @@ export interface PlayerSave {
   cercas?: PenSave[];        // as cercas: que quadrados ocupam, que animais têm e a comida por recolher
   montada?: RideSave;        // o T-Rex que anda com o jogador e em que animal vai montado
   habilidades?: string[];    // o que já se aprendeu, pelos ids de skills.ts
+  andouCarroca?: boolean;    // já andou de carroça, e quantas viagens de avião fez sozinho até ao destino:
+  voos?: number;             // são precisas para aprender a pilotar (faltam nos jogos mais antigos)
   atualizado: number;        // Date.now()
 }
 

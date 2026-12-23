@@ -26,7 +26,7 @@ import { mountAnimalsUI, type FollowerRow } from "./animals-ui";
 import { Flock, MAX_FOLLOWERS, type Follower } from "./flock";
 import { canChange, findEnclosure, Pens, type Enclosure, type Pen } from "./pens";
 import { Riding, type SteedId } from "./riding";
-import { rockYield, Skills, SKILLS } from "./skills";
+import { PILOT_TRIPS, rockYield, Skills, SKILLS } from "./skills";
 import { TAME_COST, Team } from "./cart";
 import { FEATURES } from "./features";
 import { FLAG_OPTION, FlagModels, mountFlagsUI, nextColor, type FlagSave } from "./flags";
@@ -312,11 +312,11 @@ async function start() {
 
   const toast = $("aviso");
   let toastTimer = 0;
-  const say = (msg: string, party = false) => {
+  const say = (msg: string, party = false, ms = party ? 5000 : 2600) => {
     toast.textContent = msg; toast.hidden = false;
     toast.classList.toggle("festa", party);
     clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => (toast.hidden = true), party ? 5000 : 2600);
+    toastTimer = window.setTimeout(() => (toast.hidden = true), ms);
   };
 
   const whereIs = (x: number, z: number) => {
@@ -375,7 +375,7 @@ async function start() {
   // ---------- Inventário e apanhar coisas ----------
   const inv = new Inventory();
   inv.onChange(() => saveSoon());
-  const skills = new Skills(saved?.habilidades);
+  const skills = new Skills(saved?.habilidades, { carroca: saved?.andouCarroca ?? saved?.animal?.naCarroca ?? false, voos: saved?.voos ?? 0 });
   const craftUI = mountInventoryUI(inv, signal, (rc: Recipe) => {
     if (rc.id === "fogueira") { placeFire(pos.x + Math.sin(heading) * 1.6, pos.z + Math.cos(heading) * 1.6); say("Fizeste uma fogueira. Podes voltar aqui quando quiseres."); }
     else if (rc.id === "carroca") {
@@ -421,8 +421,9 @@ async function start() {
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
-  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | null;
+  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | { throttle: true } | null;
   let target: Target = null;
+  let fullSpeed = false;        // a pilotar: o avião vai a toda a velocidade
   const actionBtn = $<HTMLButtonElement>("acao"), rocketBtn = $("foguetao"), launchBar = $("partida");
   const touch = matchMedia("(pointer:coarse)").matches;
   const LABEL: Record<string, string> = {
@@ -438,7 +439,8 @@ async function start() {
     const beast = onLand && !airborne && team && !team.riding && !riding?.on ? herds!.nearestTame(pos.x, pos.z, 3.4) : null;
     const pen = onLand && !airborne && pens && toLeave().length ? pens.at(pos.x, pos.z, 1.5) : null;
     const rex = onLand && !airborne && riding && !riding.on && !riding.hasRex && !team!.riding && skills.has("montar") ? landmarks.rexNear(pos.x, pos.z, 3) : null;
-    if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
+    if (flight.active && skills.canPilot && !flight.dest && !flight.descending) target = { throttle: true };
+    else if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
     else if (rex) target = { rex };
     else if (pen) target = { pen };
     // um animal é maior do que uma árvore: conta como estando mais perto
@@ -449,11 +451,11 @@ async function start() {
     const byRocket = !!target && "rocket" in target;
     if (!byRocket) askLaunch(false);
     rocketBtn.hidden = !rocketSite || byRocket;
-    const label = !target ? "" : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
+    const label = !target ? "" : "throttle" in target ? (fullSpeed ? "Abrandar" : "Acelerar") : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
       : "beast" in target ? `Domar ${speciesName(target.beast.a.id)}` : "pen" in target ? (toLeave().length > 1 ? "Deixar os animais aqui" : "Deixar o animal aqui") : LABEL[target.item.kind];
     actionBtn.hidden = !target || !!placing || !launchBar.hidden;
     if (!target) return;
-    const icon: IconId = "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
+    const icon: IconId = "throttle" in target ? (fullSpeed ? "abrandar" : "acelerar") : "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
       : ACTION_ICON[target.item.kind] ?? "machado";
     setButton(actionBtn, icon, label, touch ? "" : "E");
   };
@@ -466,6 +468,7 @@ async function start() {
   };
   const act = () => {
     if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
+    if ("throttle" in target) { fullSpeed = !fullSpeed; findTarget(); return; }
     if ("rocket" in target) { askLaunch(true); return; }
     if ("rex" in target) { rideRexFromPack(target.rex); return; }
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
@@ -790,7 +793,7 @@ async function start() {
     seguem: flock ? flock.save() : saved?.seguem,
     cercas: pens ? pens.save() : saved?.cercas,
     montada: riding ? riding.save() : saved?.montada && { ...saved.montada, montado: null },
-    habilidades: skills.toJSON(),
+    habilidades: skills.toJSON(), andouCarroca: skills.progress.carroca, voos: skills.progress.voos,
     atualizado: Date.now(),
   });
   const saveMap = () => { const bits = ended ? null : explored.pending(); if (bits) void saveExplored(bits); };
@@ -1064,6 +1067,7 @@ async function start() {
       const seat = team.mount(pos.x, pos.z, heading);
       if (!seat) { say("Não há espaço para a carroça aqui."); return; }
       to = seat; heading = seat.heading;
+      skills.progress.carroca = true;
     }
     pos.set(to.x, groundY(to.x, to.z), to.z);
     refreshCart(); findTarget(); saveSoon();
@@ -1092,13 +1096,20 @@ async function start() {
     if (!flight.active) { leaveAnimals(); walkRadius = camera.radius; }
     if (dest) void terrain.planet.need(dest.x, dest.z, 500);
     flight.takeOff(pos, heading, dest);
-    airborne = 1; fallV = 0;
+    airborne = 1; fallV = 0; fullSpeed = false;
     refreshFlight(); findTarget();
-    say(dest ? `Destino: ${dest.name}` : "A voar! Carrega em Aterrar quando quiseres descer.");
+    if (dest) say(`Destino: ${dest.name}`);
+    else say(`A voar! ${touch ? "O joystick vira" : "As setas viram"} para os lados e, para cima e para baixo, ${touch ? "sobe e desce" : "sobem e descem"}.`, false, 5000);
   }
+  const findLand = () => (skills.canPilot ? "Procura terra para aterrar." : "Escolhe outro sítio no Mapa.");
   function toggleFlight() {
-    if (!flight.active) { if (!airborne) fly(null); return; }
-    if (!flight.descending && !flight.land(pos)) say("Aqui só há água. Procura terra para aterrar.");
+    if (!flight.active) {
+      if (airborne) return;
+      // quem não sabe pilotar escolhe para onde vai no mapa, e o avião leva-o
+      if (skills.canPilot) fly(null); else mapUI.toggle();
+      return;
+    }
+    if (!flight.descending && !flight.land(pos)) say(`Aqui só há água. ${findLand()}`);
   }
   flyBtn.addEventListener("click", toggleFlight, { signal });
   const mapUI = mountMapUI(terrain, explored, () => (FEATURES.bandeiras ? flags : []), signal, {
@@ -1296,20 +1307,28 @@ async function start() {
     }
 
     if (flight.active) {
-      // a mesma direção que a pé: para a frente é para onde a câmara está virada
-      const a = Math.atan2(-Math.cos(camera.alpha), -Math.sin(camera.alpha)) + Math.atan2(ix, iy);
+      const pilots = skills.canPilot, auto = !!flight.dest;
+      const cap = (v: number) => Math.max(-1, Math.min(1, v));
       const x = pos.x, y = pos.y, z = pos.z;
-      const news = flight.step(pos, { mag, angle: a, fast: run > 1 }, dt);
+      const news = flight.step(pos, pilots ? { x: cap(ix), y: cap(iy), fast: fullSpeed || run > 1 } : null, dt);
       camera.target.addInPlaceFromFloats(pos.x - x, pos.y - y, pos.z - z);
       distance += Math.hypot(pos.x - x, pos.z - z);
       heading = flight.heading;
-      if (flight.dest) camera.alpha = turn(camera.alpha, Math.atan2(-Math.cos(heading), -Math.sin(heading)), dt * 1.2);
+      const piloting = pilots && !flight.dest && !flight.descending;
+      if (flight.dest || piloting) camera.alpha = turn(camera.alpha, Math.atan2(-Math.cos(heading), -Math.sin(heading)), dt * (piloting ? 1.8 : 1.2));
+      if (auto && piloting && !news) say("Agora guias tu!");
+      else if (!pilots && mag > 0.15 && !flight.descending && performance.now() - seaWarned > 6000) {
+        seaWarned = performance.now();
+        say("O avião vai sozinho. Para o guiares tu, aprende a pilotar em Fabricar, Habilidades.", false, 4000);
+      }
       if (walkRadius < 38) camera.radius += (38 - camera.radius) * Math.min(1, dt * 1.5) * (flight.descending ? 0 : 1);
       if (news === "landed") {
         airborne = 0;
+        if (flight.arrived) skills.progress.voos++;
         refreshFlight(); saveNow();
-        say(`Aterraste: ${whereIs(pos.x, pos.z)}`);
-      } else if (news === "noland") say("Chegaste, mas aqui só há água. Procura terra para aterrar.");
+        const { voos } = skills.progress, count = flight.arrived && !pilots && voos <= PILOT_TRIPS;
+        say(`Aterraste: ${whereIs(pos.x, pos.z)}.` + (!count ? "" : voos < PILOT_TRIPS ? ` Viagem ${voos} de ${PILOT_TRIPS} para poderes pilotar.` : " Já fizeste as viagens que faltavam para pilotar!"), false, count ? 4500 : 2600);
+      } else if (news === "noland") say(`Chegaste, mas aqui só há água. ${findLand()}`);
     } else if (mag > 0.05 && !airborne) {
       // direção relativa à câmara
       const fwd = new B.Vector3(-Math.cos(camera.alpha), 0, -Math.sin(camera.alpha));
@@ -1388,7 +1407,7 @@ async function start() {
     if (pilot) player.root.position.copyFrom(pilot.at);
     else if (seat) player.root.position.copyFrom(seat.at);
     else player.root.position.set(pos.x, pos.y, pos.z);
-    player.root.rotation.set(seat ? seat.pitch : 0, heading, pilot?.bank ?? 0);
+    player.root.rotation.set(seat?.pitch ?? pilot?.pitch ?? 0, heading, pilot?.bank ?? 0);
     player.animate(walkT, moving, performance.now() / 1000, seat && riding?.on ? riding.seat : seat || pilot ? "banco" : null);
     player.shadow.setEnabled(!seat && !pilot);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
@@ -1430,7 +1449,7 @@ async function start() {
       hudPlace.textContent = whereIs(pos.x, pos.z);
       const ll = terrain.latLon(pos.x, pos.z);
       hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° ${ll.lat < 0 ? "S" : "N"}  ${Math.abs(ll.lon).toFixed(2)}° ${ll.lon < 0 ? "O" : "E"}` : "Mar alto";
-      const m = terrain.metersAt(pos.x, pos.z);
+      const m = flight.active ? pos.y / EXAG * 1000 : terrain.metersAt(pos.x, pos.z);
       hudAlt.textContent = `${Math.max(0, Math.round(m / 10) * 10)} m`;
       hudDist.textContent = `${distance.toFixed(0)} km`;
     }

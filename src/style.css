@@ -127,6 +127,8 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 .custos{display:flex;gap:6px;flex-wrap:wrap}
 .custo{display:inline-flex;align-items:center;gap:3px;font-weight:800;font-size:14px;border-radius:8px;padding:2px 6px 2px 3px;background:#eef6e6;color:#2f6b2a}
 .custo.falta{background:#fbe9e5;color:#a1321f}
+.pede{margin-bottom:6px}
+.pede .custo{padding-left:6px}
 .custo svg{width:20px;height:20px}
 #receitas button{min-height:44px;min-width:76px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:700 15px "Fredoka",system-ui,sans-serif;box-shadow:0 4px 0 #9c3a25;cursor:pointer}
 #receitas button:disabled{background:#d8d3c4;color:#6b6880;box-shadow:none;cursor:default}
