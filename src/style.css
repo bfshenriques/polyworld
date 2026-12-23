@@ -221,19 +221,30 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 #mapa header button:disabled{opacity:.4}
 #mapa footer button{flex:none}
 
-/* lista de desafios */
-#desafios-lista{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+/* lista de desafios: um continente por linha, que abre com os seus. O título e o Fechar ficam sempre à vista */
+#desafios{height:min(640px,calc(100% - 40px));padding-top:0}
+#desafios header{position:sticky;top:0;z-index:1;margin:0 -16px;padding:16px 16px 8px;background:#fffcf4}
+#desafios-lista{display:grid;gap:8px}
+#desafios-lista summary{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 14px;border-radius:14px;background:#2b5f78;color:#fff;list-style:none;cursor:pointer}
+#desafios-lista summary::-webkit-details-marker{display:none}
+#desafios-lista summary:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+#desafios-lista summary b{flex:1;font-size:18px}
+#desafios-lista summary span{flex:none}
+#desafios-lista summary::after{content:"";flex:none;width:8px;height:8px;margin:-4px 2px 0 0;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+#desafios-lista [open] summary::after{margin-top:4px;transform:rotate(225deg)}
+#desafios-lista .completo summary{background:#2f6b2a}
+#desafios-lista ul{list-style:none;margin:0;padding:8px 0 4px;display:grid;gap:8px}
 #desafios-lista li{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;background:#ece6d6;color:#4b475c}
 #desafios-lista i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fffcf4;color:#6b6880;font:700 18px "Fredoka",system-ui,sans-serif}
-#desafios-lista div{flex:1}
+#desafios-lista li div{flex:1}
 #desafios-lista b,#desafios-lista span{display:block}
 #desafios-lista b{font:700 17px "Fredoka",system-ui,sans-serif}
 #desafios-lista span{font-size:14px;font-weight:700}
 #desafios-lista .visto{background:#e1f0d6;color:var(--ink)}
 #desafios-lista .visto i{background:#2f6b2a;color:#fff}
 #desafios-lista .visto span{color:#2f6b2a}
-#desafios-lista button{flex:none}
-#desafios-lista .apontado{box-shadow:inset 0 0 0 3px var(--accent)}
+#desafios-lista button{flex:none;width:auto;min-height:44px;font-size:14px}
+#desafios-lista li.apontado,#desafios-lista .apontado:not([open]) summary{box-shadow:inset 0 0 0 3px var(--accent)}
 #bussola{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;padding:12px;border-radius:14px;background:#fbe6b8}
 #bussola>svg{flex:none;width:44px;height:44px}
 #bussola>div{flex:1}
