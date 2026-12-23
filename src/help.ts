@@ -51,7 +51,7 @@ const ability = (id: SkillId, group: string, icon: string, extra: Partial<Entry>
   };
 };
 
-const TOOLS = "Ferramentas", TRAVEL = "Viagem", ANIMALS = "Animais", BUILDING = "Construção";
+const TOOLS = "Ferramentas", TRAVEL = "Viagem", ANIMALS = "Animais", BUILDING = "Construção", FUN = "Diversão";
 const CARTS = FEATURES.animais && FEATURES.carrocas;
 const ENTRIES: Entry[] = [
   tool("machado", TOOLS),
@@ -125,6 +125,8 @@ const ENTRIES: Entry[] = [
     name: "Construir em pedra", what: "Muros, uma casa, uma torre e um castelo.",
     tip: "Depois de aprenderes Pedreiro, as construções em pedra aparecem em Fabricar, Casas.",
   }),
+
+  ability("futebol", FUN, ICONS.bola, { tip: "O botão Futebol faz aparecer a bola e guarda-a. Corre contra ela para a levares contigo e carrega em Chutar para um chuto forte." }),
 ];
 
 const MATERIALS: [string, string][] = [

@@ -1,4 +1,4 @@
-// Quando uma árvore, uma casa ou um monte tapa o boneco, ele vê-se através do que está à frente, meio transparente.
+// Quando uma árvore, uma casa ou um monte tapa o boneco (ou a bola), ele vê-se através do que está à frente, meio transparente.
 // Nada desaparece do mapa: são cópias do boneco que só se desenham nos pontos do ecrã onde ele está escondido.
 import * as B from "@babylonjs/core";
 
@@ -48,6 +48,9 @@ export function showBehind(scene: B.Scene, meshes: B.AbstractMesh[]) {
   scene.onBeforeActiveMeshesEvaluationObservable.add(() => {
     const eye = scene.activeCamera!.globalPosition;
     for (const { m, all, world } of copies) {
+      const on = m.isEnabled();
+      for (const copy of all) copy.setEnabled(on);
+      if (!on) continue;
       const w = m.computeWorldMatrix(true);
       const k = Math.max(0.1, 1 - MARGIN / B.Vector3.Distance(eye, w.getTranslation()));
       w.multiplyToRef(B.Matrix.Scaling(k, k, k).setTranslation(eye.scale(1 - k)), world);

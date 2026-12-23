@@ -42,6 +42,8 @@ export const ICONS = {
   picareta: svg('<path d="M6 21 14 8" stroke="#b27a48" stroke-width="3" stroke-linecap="round"/><path d="M4 6c6-4 14-1 17 8-4-4-9-7-17-8z" fill="#b9c4cd"/>'),
   bagas: svg('<circle cx="8.5" cy="15" r="4.3" fill="#e2444b"/><circle cx="15.5" cy="16" r="4.3" fill="#c9303a"/><circle cx="12" cy="9.5" r="3.9" fill="#f0595f"/>' + line("M12 5.5c1-2 3-2.5 4-2", "#7cc267", 2)),
   agua: svg('<path d="M12 2.5c4.5 5.5 6.5 8.5 6.5 11.8a6.5 6.5 0 0 1-13 0c0-3.3 2-6.3 6.5-11.8z" fill="#3fa9d6"/>' + line("M8.7 14.5A3.4 3.4 0 0 0 12 17.8", "#bfe6f5", 1.8)),
+  bola: svg('<circle cx="12" cy="12" r="9.5" fill="#fffcf4" stroke="#1e1b2a" stroke-width="1.6"/><path d="M12 7.8l4 2.9-1.5 4.7h-5L8 10.7z" fill="#1e1b2a"/>' + line("M12 7.8V3M16 10.7l4.7-1.6M14.5 15.4l2.9 4M9.5 15.4l-2.9 4M8 10.7 3.3 9.1", "#1e1b2a", 1.5)),
+  chutar: svg('<circle cx="16" cy="13" r="6" fill="#fffcf4"/><path d="M16 10.3l2.6 1.9-1 3h-3.2l-1-3z" fill="#1e1b2a"/>' + line("M2 8h6M1.5 13h5.5M2 18h6", "#ffd23a", 2.2)),
   domar: svg(PAW.replace("#8a5a34", "#f3d3a4")),
   animais: svg(PAW),
   cerca: svg(line("M2 10h20M2 16h20", "#d9a86c", 2.6) + '<path d="M4 20.5V7l2-2.5L8 7v13.5zM16 20.5V7l2-2.5L20 7v13.5z" fill="#a8743f"/>'),

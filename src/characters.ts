@@ -119,6 +119,7 @@ export interface Character {
   setLook(def: CharacterDef, face?: Face): void;     // muda de personagem, com a cabeça da foto ou, sem ela, a de origem
   shadow: B.Mesh;
   animate(walkT: number, moving: number, time: number, seat?: Seat | null): void;
+  kick(time: number): void;   // um chuto, com a perna direita
   dispose(): void;
 }
 
@@ -255,8 +256,10 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
   shadow.material = sm; shadow.isPickable = false;
 
   root.scaling.setAll(d.size);
+  let kicked = -1;
   return {
     root, shadow,
+    kick(time) { kicked = time; },
     setLook(base, f) {
       wear(base, f);
       // muda a forma que já lá está, para as cópias de silhouette.ts mudarem também
@@ -280,6 +283,8 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
       }
       const swing = Math.sin(walkT) * 0.75 * moving;
       legs[0].rotation.x = swing; legs[1].rotation.x = -swing;
+      const k = (time - kicked) / 0.4;
+      if (k >= 0 && k < 1) legs[1].rotation.x = k < 0.15 ? 0.6 : -1.5 * Math.sin((k - 0.15) / 0.85 * Math.PI);
       arms[0].rotation.x = -swing * 0.8; arms[1].rotation.x = swing * 0.8;
       // parado: respira e balança os braços devagar
       const idle = (1 - moving) * Math.sin(time * 2) * 0.04;
