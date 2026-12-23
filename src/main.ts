@@ -510,7 +510,7 @@ async function start() {
   const seen = new Set<string>(saved?.vistos ?? []);
   if (saved?.dragao?.encontrado) seen.add("dragao");
   const landmarks = buildLandmarks(scene, terrain, groundY, seen);
-  for (const l of landmarks.list) veg.clear(l.x - l.clear, l.z - l.clear, l.x + l.clear, l.z + l.clear);
+  for (const box of landmarks.clearings) veg.clear(...box);
   const byLandmark = (p: Piece) => corners(p).some(([x, z]) => landmarks.occupied(x, z) || rocket.near(x, z));
 
   // Registos do armazém "mundo", um por bloco: o que foi apanhado e o que foi construído
@@ -1215,8 +1215,13 @@ async function start() {
   const home = terrain.main.fromLatLon(38.72, -9.14);
   const quest = $("desafio"), questTitle = $("desafio-titulo"), questTip = $("desafio-dica"), questArrow = $("desafio-seta");
   // O sítio do desafio que se escolheu na bússola. A Lua não fica em sítio nenhum: vai-se lá de foguetão.
-  const aimAt = (id: ChallengeId): { x: number; z: number } | null =>
-    id === "dragao" ? lair : id === "lua" ? rocketSite : landmarks.list.find(l => l.id === id) ?? null;
+  // Quando um desafio tem vários sítios, serve o mais próximo.
+  const aimAt = (id: ChallengeId): { x: number; z: number } | null => {
+    if (id === "dragao") return lair;
+    if (id === "lua") return rocketSite;
+    const far = (l: { x: number; z: number }) => Math.hypot(terrain.gap(pos.x, l.x), l.z - pos.z);
+    return landmarks.list.filter(l => l.quest === id).sort((a, b) => far(a) - far(b))[0] ?? null;
+  };
   const updateQuest = () => {
     const here = terrain.patchAt(pos.x, pos.z);
     const onIsland = here === azores && terrain.isLand(pos.x, pos.z);
@@ -1226,7 +1231,7 @@ async function start() {
       discover("dragao");
     }
     const mark = airborne ? null : landmarks.near(pos.x, pos.z);
-    if (mark) { landmarks.find(mark); discover(mark); }
+    if (mark) { landmarks.find(mark, pos.x, pos.z); discover(mark); }
     // O cartão é uma placa: um lugar, a seta e a distância, sem dizer o que lá está. Aponta para os Açores;
     // depois de descobertos, a quem anda fora de Portugal aponta Lisboa, para voltar a casa.
     // Com a bússola, aponta para o desafio escolhido.
@@ -1282,7 +1287,7 @@ async function start() {
     }
     // Os jogos mais antigos não gravavam o caminho: começa-se pelos sítios onde se sabe que o jogador esteve
     if (!known) {
-      const been = [saved.pos, saved.fogueira, ...flags, ...landmarks.list.filter(l => seen.has(l.id)), dragon.awake ? lair : null,
+      const been = [saved.pos, saved.fogueira, ...flags, ...landmarks.list.filter(l => l.quest && seen.has(l.quest)), dragon.awake ? lair : null,
         ...[...chunks.keys()].map(k => terrain.chunkCenter(k, CHUNK))];
       for (const p of been) if (p) explored.visit(p.x, p.z);
     }
