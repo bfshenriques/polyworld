@@ -44,6 +44,9 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/world-landmarks.ts` | Marcos do resto do mundo: Muralha da China, Godzilla, pirâmides e Esfinge, pirâmides do México, argentinossauros e Castelo de Guimarães |
+| `src/beanstalk.ts` | O pé de feijão da Dinamarca: o velhote, o canteiro e o pé de feijão |
+| `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
+| `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
 | `src/trex.ts` | O bando de T-Rex do Montana |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
@@ -117,6 +120,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
+- A **Galinha dos ovos de ouro** cumpre-se ao trazê-la cá para baixo, e não ao chegar perto (`earned`, em `SPOTS`; ver "Pé de feijão").
 - A **Volta à Lua** cumpre-se quando o foguetão volta a pousar (ver "Foguetão").
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
 - Sem a bússola ligada, a seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
@@ -273,6 +277,16 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 - **Só dá para uma viagem:** ao pousar desfaz-se. Para outra, juntam-se outra vez os materiais.
 - Grava-se no registo do jogador (campo `foguetao`). Quem recarregar a página a meio da viagem encontra-o por usar.
 - **Ligar e desligar:** `foguetao` em `src/features.ts`.
+
+## Pé de feijão e castelo dos gigantes
+
+- Fica na Dinamarca, na ilha de Odense. Um velhote troca feijões mágicos por uma vaca domada que venha atrás do jogador. Plantam-se no canteiro ao lado dele e o pé de feijão cresce até ao céu.
+- Lá em cima há um castelo com cinco gigantes a dormir e, ao fundo, a galinha dos ovos de ouro. Cada gigante tem um círculo no chão: azul a dormir, amarelo a acordar, vermelho de olhos abertos. Quem se mexer dentro do círculo vermelho é apanhado.
+- Quem é apanhado volta ao chão sem perder nada e pode subir outra vez. Com a galinha às costas, os gigantes dormem pior.
+- A galinha passa a andar com o jogador e põe um ovo de ouro a cada 2 minutos, que vale 10 de cada material. Só há um ovo à espera de cada vez; se ficar para trás, volta a aparecer ao pé do jogador.
+- **Mudar:** tempos, tamanho dos círculos e gigantes no início de `src/giants.ts`; o valor e o tempo dos ovos em `EGG` e `EGG_EVERY`, em `src/hen.ts`.
+- Grava-se no registo do jogador (campo `feijao`). Quem recarregar a página no castelo volta a encontrar-se ao pé do pé de feijão.
+- **Ligar e desligar:** `feijao` em `src/features.ts`. Precisa das carroças ligadas.
 
 ## Os Açores e o dragão
 

@@ -3,6 +3,7 @@
 // Quem quiser ajuda faz a bússola, que aponta para o desafio escolhido.
 
 import { costHTML, RECIPES, TOOL_ICONS, type Inventory } from "./crafting";
+import { FEATURES } from "./features";
 import { setButton } from "./icons";
 
 // Pela ordem em que aparecem no painel. Um continente ainda sem desafios não se mostra.
@@ -14,13 +15,14 @@ type PlaceId = keyof typeof PLACES;
 
 // Só entra aqui o que é mesmo especial: o que há nas outras ilhas é cenário e não conta como desafio.
 // Os jogos gravam o id: não mudar os que já existem
-export const CHALLENGES = [
+const ALL = [
   { id: "dragao", place: "europa", name: "Dragão", found: "Encontraste o dragão!" },
   { id: "viking", place: "europa", name: "Gigante viking", found: "Encontraste o gigante viking!" },
   { id: "natal", place: "europa", name: "Pai Natal", found: "Encontraste o Pai Natal!" },
   { id: "eiffel", place: "europa", name: "Torre Eiffel", found: "Encontraste a Torre Eiffel!" },
   { id: "coliseu", place: "europa", name: "Coliseu", found: "Encontraste o Coliseu!" },
   { id: "guimaraes", place: "europa", name: "Castelo de Guimarães", found: "Encontraste o Castelo de Guimarães!" },
+  { id: "galinha", place: "europa", name: "Galinha dos ovos de ouro", found: "Trouxeste a galinha dos ovos de ouro!" },
   { id: "piramides", place: "africa", name: "Pirâmides e Esfinge", found: "Encontraste as pirâmides e a Esfinge!" },
   { id: "muralha", place: "asia", name: "Muralha da China", found: "Encontraste a Muralha da China!" },
   { id: "godzilla", place: "asia", name: "Godzilla", found: "Encontraste o Godzilla!" },
@@ -29,7 +31,8 @@ export const CHALLENGES = [
   { id: "trex", place: "americaNorte", name: "Bando de T-Rex", found: "Encontraste o bando de T-Rex!" },
   { id: "lua", place: "espaco", name: "Volta à Lua", found: "Deste a volta à Lua e voltaste ao mesmo sítio!" },
 ] as const satisfies readonly { id: string; place: PlaceId; name: string; found: string }[];
-export type ChallengeId = (typeof CHALLENGES)[number]["id"];
+export const CHALLENGES = ALL.filter(c => c.id !== "galinha" || FEATURES.feijao);
+export type ChallengeId = (typeof ALL)[number]["id"];
 
 const COMPASS = RECIPES.find(r => r.id === "bussola")!;
 
@@ -85,7 +88,7 @@ export function mountChallengesUI(seen: Set<string>, inv: Inventory, signal: Abo
     const text = document.createElement("div");
     text.append(
       Object.assign(document.createElement("b"), { textContent: c.name }),
-      Object.assign(document.createElement("span"), { textContent: c.id === "lua" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" }),
+      Object.assign(document.createElement("span"), { textContent: c.id === "lua" || c.id === "galinha" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" }),
     );
     li.append(Object.assign(document.createElement("i"), { textContent: ok ? "✓" : "?", ariaHidden: "true" }), text);
     if (inv.has("bussola")) {

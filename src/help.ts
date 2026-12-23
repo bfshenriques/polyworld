@@ -3,6 +3,8 @@
 // Para outra linha basta acrescentá-la em ENTRIES, com os seus passos.
 
 import { costHTML, RECIPES, TOOL_ICONS, type Inventory, type ItemId, type Theme } from "./crafting";
+import type { BeanStage } from "./beanstalk";
+import { EGG, EGG_EVERY } from "./hen";
 import { FEATURES } from "./features";
 import { FLAG_OPTION } from "./flags";
 import { ICONS } from "./icons";
@@ -18,6 +20,7 @@ export interface HelpState {
   tamed: boolean; puller: boolean; horse: boolean;    // tem algum animal, um que puxe a carroça, um cavalo
   rex: boolean; packSeen: boolean;                    // tem um T-Rex, já encontrou o bando
   pen: boolean; penUsed: boolean;                     // tem uma cerca, e com animais lá dentro
+  cow: boolean; bean: BeanStage; hen: boolean;        // tem uma vaca atrás de si, em que ponto está o pé de feijão, tem a galinha
   fire: boolean; flag: boolean; rocket: boolean; moon: boolean;
 }
 interface Step { text: string; done: boolean; cost?: Cost }   // cost: o que ainda há para pagar no menu Fabricar
@@ -126,6 +129,17 @@ const ENTRIES: Entry[] = [
     tip: "Depois de aprenderes Pedreiro, as construções em pedra aparecem em Fabricar, Casas.",
   }),
 
+  {
+    id: "galinha", group: FUN, icon: ICONS.galinha, name: "Galinha dos ovos de ouro", on: FEATURES.feijao && CARTS,
+    what: `Vai contigo e põe um ovo de ouro a cada ${EGG_EVERY / 60} minutos. Cada ovo vale ${EGG.madeira} de cada material.`,
+    got: s => s.hen,
+    steps: s => [
+      { text: "Levar uma vaca domada ao velhote dos feijões mágicos, que é um dos Desafios", done: s.bean !== "nada" },
+      { text: "Plantar os feijões no canteiro ao lado dele", done: s.bean === "plantado" },
+      { text: "Subir ao pé de feijão e trazer a galinha do castelo dos gigantes", done: false },
+    ],
+    tip: "Os gigantes estão a dormir. Quando um deixar de ressonar, para e fica quieto dentro do círculo dele. Se te apanharem, voltas ao chão sem perder nada.",
+  },
   ability("futebol", FUN, ICONS.bola, { tip: "O botão Futebol faz aparecer a bola e guarda-a. Corre contra ela para a levares contigo e carrega em Chutar para um chuto forte." }),
 ];
 

@@ -168,7 +168,7 @@ const COUNTRIES: Record<string, [string, number, number][]> = {
     ["Bari", 41.12, 16.87], ["Cagliari", 39.22, 9.12], ["Sassari", 40.73, 8.56], ["Reggio Calábria", 38.11, 15.65],
     ["Pescara", 42.46, 14.21], ["Ancona", 43.62, 13.52], ["Trento", 46.07, 11.12], ["Lecce", 40.35, 18.17], ["Potenza", 40.64, 15.80]],
   Malta: [["Valeta", 35.90, 14.51]],
-  Dinamarca: [["Copenhaga", 55.68, 12.57], ["Aarhus", 56.16, 10.20], ["Aalborg", 57.05, 9.92], ["Esbjerg", 55.47, 8.45], ["Rønne", 55.10, 14.70]],
+  Dinamarca: [["Copenhaga", 55.68, 12.57], ["Odense", 55.40, 10.39], ["Aarhus", 56.16, 10.20], ["Aalborg", 57.05, 9.92], ["Esbjerg", 55.47, 8.45], ["Rønne", 55.10, 14.70]],
   Noruega: [["Oslo", 59.91, 10.75], ["Bergen", 60.39, 5.32], ["Trondheim", 63.43, 10.40], ["Stavanger", 58.97, 5.73], ["Tromsø", 69.65, 18.96],
     ["Bodø", 67.28, 14.40], ["Ålesund", 62.47, 6.15], ["Kristiansand", 58.15, 8.00], ["Lillehammer", 61.12, 10.47], ["Narvik", 68.44, 17.43],
     ["Alta", 69.97, 23.27], ["Cabo Norte", 71.17, 25.78], ["Kirkenes", 69.73, 30.05], ["Mo i Rana", 66.31, 14.14]],
