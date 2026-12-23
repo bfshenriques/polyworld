@@ -1,5 +1,5 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
-// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os das ilhas estão em island-landmarks.ts e os T-Rex em trex.ts.
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts e os T-Rex em trex.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
@@ -10,10 +10,13 @@ import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lag
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
 import { rexPack } from "./trex";
+import { argentinosaurs, aztecPyramid, gizaPyramids, godzilla, greatWall, guimaraesCastle, mayaPyramid, WALL_PATH } from "./world-landmarks";
 
 interface Spot {
   id: string; lat: number; lon: number;
   island?: string;                               // está numa ilha com relevo próprio: o id dela em islands.ts
+  quest?: ChallengeId;                           // o desafio que cumpre, se não for o do próprio id (há desafios com vários sítios)
+  path?: [x: number, z: number][];               // um marco comprido: a linha que segue. As distâncias contam-se a ela e não ao centro
   found: number;                                 // distância a que conta como visto (o cenário reage a quem chega)
   clear: number;                                 // à volta não há árvores nem se constrói
   build(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground): Model;
@@ -389,6 +392,13 @@ const SPOTS: Spot[] = [
   { id: "eiffel", lat: 48.86, lon: 2.35, found: 18, clear: 9, build: eiffel },
   { id: "coliseu", lat: 41.9, lon: 12.5, found: 23, clear: 18, build: colosseum },
   { id: "trex", lat: 47.5, lon: -106.7, found: 24, clear: 17, build: rexPack },
+  { id: "guimaraes", lat: 41.448, lon: -8.29, found: 19, clear: 12.5, build: guimaraesCastle },
+  { id: "muralha", lat: 40.36, lon: 116.02, path: WALL_PATH, found: 13, clear: 4, build: greatWall },
+  { id: "godzilla", lat: 35.6, lon: 139.74, found: 26, clear: 11, build: godzilla },
+  { id: "piramides", lat: 29.98, lon: 31, found: 36, clear: 27, build: gizaPyramids },
+  { id: "asteca", quest: "mexico", lat: 19.47, lon: -99.04, found: 22, clear: 14, build: aztecPyramid },
+  { id: "maia", quest: "mexico", lat: 20.683, lon: -88.569, found: 22, clear: 14, build: mayaPyramid },
+  { id: "argentinossauros", lat: -38.93, lon: -69.2, found: 32, clear: 25, build: argentinosaurs },
   // nas ilhas, o sítio é o de um terreiro plano ("pads" em tools/build_islands.py)
   { id: "santana", island: "madeira", lat: 32.782, lon: -16.885, found: 13, clear: 7, build: santanaHouses },
   { id: "teide", island: "tenerife", lat: 28.2751, lon: -16.639, found: 6, clear: 4, build: teideCrater },
@@ -412,6 +422,18 @@ const SPOTS: Spot[] = [
 const VIEW = 300;       // mais longe do que isto o nevoeiro já os esconde
 const PARTY = 5;        // segundos em que a câmara mostra o que se descobriu
 
+// distância de um ponto (a partir do centro do marco) ao marco
+function away(spot: Spot, x: number, z: number) {
+  if (!spot.path) return Math.hypot(x, z);
+  let best = Infinity;
+  for (let i = 0; i + 1 < spot.path.length; i++) {
+    const [ax, az] = spot.path[i], dx = spot.path[i + 1][0] - ax, dz = spot.path[i + 1][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+
 export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, seen: Set<string>) {
   const mat = new B.StandardMaterial("marcos", scene);
   mat.specularColor = B.Color3.Black();
@@ -421,24 +443,34 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     const root = new B.TransformNode("marco_" + spot.id, scene);
     root.position.set(x, 0, z);
     root.setEnabled(false);
+    const quest = CHALLENGES.find(c => c.id === (spot.quest ?? spot.id))?.id ?? null;
     return {
-      spot, x, z, root,
-      quest: CHALLENGES.find(c => c.id === spot.id)?.id ?? null,
+      spot, x, z, root, quest,
       model: null as Model | null,                       // só se constrói quando alguém lá chega perto
-      since: seen.has(spot.id) ? Infinity : -1,
+      since: seen.has(quest ?? spot.id) ? Infinity : -1,
     };
   });
   type Landmark = (typeof list)[number];
   let lent: number | null = null;                        // o T-Rex que anda com o jogador
   let party: { mark: Landmark; center: B.Vector3 } | null = null;
   return {
-    list: list.map(({ spot, x, z }) => ({ id: spot.id, x, z, clear: spot.clear })),
+    list: list.map(({ spot, quest, x, z }) => ({ id: spot.id, quest, x, z })),
+    // retângulos sem árvores
+    clearings: list.flatMap(({ spot: { path, clear }, x, z }): [x0: number, z0: number, x1: number, z1: number][] => (path ?? [[0, 0]]).flatMap(([px, pz], i) => {
+      // ao longo de um caminho, um por cada bocado de 3
+      const [nx, nz] = path?.[i + 1] ?? [px, pz], n = Math.max(1, Math.ceil(Math.hypot(nx - px, nz - pz) / 3));
+      return Array.from({ length: n }, (_, k): [number, number, number, number] => {
+        const cx = x + px + ((nx - px) * k) / n, cz = z + pz + ((nz - pz) * k) / n;
+        return [cx - clear, cz - clear, cx + clear, cz + clear];
+      });
+    })),
     // o desafio por descobrir que está mesmo ali, se houver
-    near: (px: number, pz: number) => list.find(l => l.quest && l.model && l.since < 0 && Math.hypot(px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
-    find(id: ChallengeId) {
-      const mark = list.find(l => l.spot.id === id);
-      if (!mark) return;
-      mark.since = 0;
+    near: (px: number, pz: number) => list.find(l => l.quest && l.model && l.since < 0 && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
+    find(id: ChallengeId, px: number, pz: number) {
+      const same = list.filter(l => l.quest === id), gap = (l: Landmark) => Math.hypot(px - l.x, pz - l.z);
+      if (!same.length) return;
+      const mark = same.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+      for (const l of same) l.since = l === mark ? 0 : Infinity;
       const { x, z } = mark.model?.star?.() ?? { x: 0, z: 0 };
       party = { mark, center: mark.root.position.add(v(x, mark.model?.look ?? 3, z)) };
     },
@@ -454,8 +486,8 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     get showing() { return party && party.mark.since < PARTY ? party.center : null; },
     // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
     blocks: (x0: number, z0: number, x1: number, z1: number) =>
-      list.some(l => l.model && Math.hypot(x1 - l.x, z1 - l.z) < 30 && l.model.solid(x1 - l.x, z1 - l.z) && !l.model.solid(x0 - l.x, z0 - l.z)),
-    occupied: (px: number, pz: number) => list.some(l => Math.hypot(px - l.x, pz - l.z) < l.spot.clear),
+      list.some(l => l.model && away(l.spot, x1 - l.x, z1 - l.z) < Math.max(30, l.spot.clear + 6) && l.model.solid(x1 - l.x, z1 - l.z) && !l.model.solid(x0 - l.x, z0 - l.z)),
+    occupied: (px: number, pz: number) => list.some(l => away(l.spot, px - l.x, pz - l.z) < l.spot.clear),
     animate(time: number, dt: number, px: number, pz: number) {
       for (const l of list) {
         const on = Math.hypot(px - l.x, pz - l.z) < VIEW;
@@ -463,14 +495,14 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
         if (!on) continue;
         if (!l.model) {
           // longe da Europa o relevo chega aos pedaços: só se assenta o marco quando já se conhece o chão dele
-          const { x, z, spot: { clear } } = l;
-          if (![[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => world.ready(x + i * clear, z + j * clear))) continue;
+          const { x, z, spot: { clear, path = [[0, 0]] } } = l;
+          if (!path.every(([a, b]) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => world.ready(x + a + i * clear, z + b + j * clear)))) continue;
           l.root.position.y = ground(x, z);
           l.model = l.spot.build(scene, l.root, mat, ground);
           l.model.pack?.lend(lent);
         }
         if (l.since >= 0) l.since += dt;
-        else if (!l.quest && Math.hypot(px - l.x, pz - l.z) < l.spot.found) l.since = 0;
+        else if (!l.quest && away(l.spot, px - l.x, pz - l.z) < l.spot.found) l.since = 0;
         l.model.animate?.(time, dt, px - l.x, pz - l.z, l.since);
       }
     },

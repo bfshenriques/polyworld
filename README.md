@@ -43,6 +43,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/help.ts` | Painel de ajuda: o que falta para desbloquear cada coisa |
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
+| `src/world-landmarks.ts` | Marcos do resto do mundo: Muralha da China, Godzilla, pirâmides e Esfinge, pirâmides do México, argentinossauros e Castelo de Guimarães |
 | `src/trex.ts` | O bando de T-Rex do Montana |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
@@ -105,7 +106,14 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver", arrumada por continente. Cada continente abre e fecha, e mostra quantos já foram vistos. De propósito, não diz mais nada sobre onde fica cada coisa.
 - **Bússola** (50 de cada material): faz-se uma vez, nesse painel. Depois, "Apontar" escolhe o desafio, já visto ou não, e a seta do cartão do canto passa a apontar para lá, com a distância. Troca-se ou desliga-se quando se quiser. Na Volta à Lua aponta para o foguetão, se houver um. O custo está em `RECIPES` (`src/crafting.ts`) e o desafio escolhido grava-se no campo `bussola`.
-- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. Contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
+- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla, claro):
+  - o Castelo de Guimarães, com a porta aberta para o pátio;
+  - as três pirâmides de Gizé e a Esfinge, no Egito;
+  - a Muralha da China, em Badaling: segue as cristas da serra e atravessa-se pela porta do meio. Conta ao chegar a qualquer ponto dela (`path`, em `SPOTS`);
+  - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;
+  - as pirâmides do México: a asteca na Cidade do México e a maia em Chichén Itzá. São um só desafio (`quest`, em `SPOTS`): basta encontrar uma, e a bússola aponta para a mais próxima;
+  - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro.
+- Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
 - A **Volta à Lua** cumpre-se quando o foguetão volta a pousar (ver "Foguetão").

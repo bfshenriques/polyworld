@@ -20,6 +20,12 @@ export const CHALLENGES = [
   { id: "natal", place: "europa", name: "Pai Natal", found: "Encontraste o Pai Natal!" },
   { id: "eiffel", place: "europa", name: "Torre Eiffel", found: "Encontraste a Torre Eiffel!" },
   { id: "coliseu", place: "europa", name: "Coliseu", found: "Encontraste o Coliseu!" },
+  { id: "guimaraes", place: "europa", name: "Castelo de Guimarães", found: "Encontraste o Castelo de Guimarães!" },
+  { id: "piramides", place: "africa", name: "Pirâmides e Esfinge", found: "Encontraste as pirâmides e a Esfinge!" },
+  { id: "muralha", place: "asia", name: "Muralha da China", found: "Encontraste a Muralha da China!" },
+  { id: "godzilla", place: "asia", name: "Godzilla", found: "Encontraste o Godzilla!" },
+  { id: "mexico", place: "americaNorte", name: "Pirâmides astecas e maias", found: "Encontraste as pirâmides do México!" },
+  { id: "argentinossauros", place: "americaSul", name: "Argentinossauros", found: "Encontraste os argentinossauros!" },
   { id: "trex", place: "americaNorte", name: "Bando de T-Rex", found: "Encontraste o bando de T-Rex!" },
   { id: "lua", place: "espaco", name: "Volta à Lua", found: "Deste a volta à Lua e voltaste ao mesmo sítio!" },
 ] as const satisfies readonly { id: string; place: PlaceId; name: string; found: string }[];
