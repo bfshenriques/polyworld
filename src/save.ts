@@ -49,6 +49,7 @@ export interface PlayerSave {
   habilidades?: string[];    // o que já se aprendeu, pelos ids de skills.ts
   andouCarroca?: boolean;    // já andou de carroça, e quantas viagens de avião fez sozinho até ao destino:
   voos?: number;             // são precisas para aprender a pilotar (faltam nos jogos mais antigos)
+  bola?: boolean;            // o futebol está ligado, com a bola ao pé do jogador
   atualizado: number;        // Date.now()
 }
 

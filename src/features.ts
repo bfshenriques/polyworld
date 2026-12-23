@@ -10,4 +10,5 @@ export const FEATURES = {
   carrocas: true,    // domar animais e fazer uma carroça (só com os animais ligados)
   cercas: true,      // a habilidade de pecuária e as cercas que dão comida (só com as carroças ligadas)
   montar: true,      // montar o cavalo e um T-Rex do bando (só com as carroças ligadas)
+  futebol: true,     // a habilidade de futebol, com a bola
 };

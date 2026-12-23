@@ -26,6 +26,7 @@ import { AnimalModels, Herds, SPECIES, theSpecies, turn, type Beast, type Specie
 import { mountAnimalsUI, type FollowerRow } from "./animals-ui";
 import { Flock, MAX_FOLLOWERS, type Follower } from "./flock";
 import { canChange, findEnclosure, Pens, type Enclosure, type Pen } from "./pens";
+import { Ball, KICK_REACH, WALL_GAP } from "./ball";
 import { Riding, type SteedId } from "./riding";
 import { PILOT_TRIPS, rockYield, Skills, SKILLS } from "./skills";
 import { TAME_COST, Team } from "./cart";
@@ -231,7 +232,6 @@ async function start() {
 
   const player = buildCharacter(scene, def, FEATURES.foto ? faces[def.id] : undefined);
   player.root.scaling.setAll(def.size * PLAYER_SCALE);
-  showBehind(scene, player.root.getChildMeshes());
   player.shadow.scaling.setAll(PLAYER_SCALE * def.size);
   $("quem").textContent = name;
 
@@ -364,6 +364,7 @@ async function start() {
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
     if (!e.repeat && k === "g" && !rideBtn.hidden) toggleRide();
+    if (!e.repeat && k === "b" && !ballBtn.hidden) toggleBall();
     if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); select(null); }
     keys.add(k);
   }, { signal });
@@ -423,7 +424,7 @@ async function start() {
     say("De volta à fogueira.");
   }, { signal });
   const REACH = 2.6;
-  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | { throttle: true } | null;
+  type Target = { item: Item } | { beast: Beast } | { coast: true } | { rocket: true } | { pen: Pen } | { rex: Mountable } | { throttle: true } | { ball: true } | null;
   let target: Target = null;
   let fullSpeed = false;        // a pilotar: o avião vai a toda a velocidade
   const actionBtn = $<HTMLButtonElement>("acao"), rocketBtn = $("foguetao"), launchBar = $("partida");
@@ -442,6 +443,8 @@ async function start() {
     const pen = onLand && !airborne && pens && toLeave().length ? pens.at(pos.x, pos.z, 1.5) : null;
     const rex = onLand && !airborne && riding && !riding.on && !riding.hasRex && !team!.riding && skills.has("montar") ? landmarks.rexNear(pos.x, pos.z, 3) : null;
     if (flight.active && skills.canPilot && !flight.dest && !flight.descending) target = { throttle: true };
+    // quem ligou o futebol quer jogar: a bola passa à frente das árvores e dos animais
+    else if (ball?.out && !airborne && ball.distance(pos.x, pos.z) < KICK_REACH) target = { ball: true };
     else if (onLand && !airborne && rocket.near(pos.x, pos.z, 2.8)) target = { rocket: true };
     else if (rex) target = { rex };
     else if (pen) target = { pen };
@@ -453,11 +456,11 @@ async function start() {
     const byRocket = !!target && "rocket" in target;
     if (!byRocket) askLaunch(false);
     rocketBtn.hidden = !rocketSite || byRocket;
-    const label = !target ? "" : "throttle" in target ? (fullSpeed ? "Abrandar" : "Acelerar") : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
+    const label = !target ? "" : "throttle" in target ? (fullSpeed ? "Abrandar" : "Acelerar") : "ball" in target ? "Chutar" : "rocket" in target ? "Entrar no foguetão" : "rex" in target ? "Montar o T-Rex" : "coast" in target ? "Encher água"
       : "beast" in target ? `Domar ${speciesName(target.beast.a.id)}` : "pen" in target ? (toLeave().length > 1 ? "Deixar os animais aqui" : "Deixar o animal aqui") : LABEL[target.item.kind];
     actionBtn.hidden = !target || !!placing || !launchBar.hidden;
     if (!target) return;
-    const icon: IconId = "throttle" in target ? (fullSpeed ? "abrandar" : "acelerar") : "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
+    const icon: IconId = "throttle" in target ? (fullSpeed ? "abrandar" : "acelerar") : "ball" in target ? "chutar" : "rocket" in target ? "foguetao" : "rex" in target ? "trex" : "coast" in target ? "agua" : "beast" in target ? "domar" : "pen" in target ? "cerca"
       : ACTION_ICON[target.item.kind] ?? "machado";
     setButton(actionBtn, icon, label, touch ? "" : "E");
   };
@@ -471,6 +474,7 @@ async function start() {
   const act = () => {
     if (!target || craftUI.isOpen() || !$("opcoes").hidden || flagsUI?.isOpen() || questsUI.isOpen() || helpUI.isOpen() || animalsUI?.isOpen() || mapUI.isOpen() || placing) return;
     if ("throttle" in target) { fullSpeed = !fullSpeed; findTarget(); return; }
+    if ("ball" in target) { kickBall(); return; }
     if ("rocket" in target) { askLaunch(true); return; }
     if ("rex" in target) { rideRexFromPack(target.rex); return; }
     if ("coast" in target) { inv.add("agua", 1); say("+1 água"); return; }
@@ -807,6 +811,7 @@ async function start() {
     cercas: pens ? pens.save() : saved?.cercas,
     montada: riding ? riding.save() : saved?.montada && { ...saved.montada, montado: null },
     habilidades: skills.toJSON(), andouCarroca: skills.progress.carroca, voos: skills.progress.voos,
+    bola: ballOn,
     atualizado: Date.now(),
   });
   const saveMap = () => { const bits = ended ? null : explored.pending(); if (bits) void saveExplored(bits); };
@@ -1101,6 +1106,51 @@ async function start() {
   }
   cartBtn.addEventListener("click", toggleCart, { signal });
   refreshCart();
+
+  // ---------- Futebol ----------
+  // O botão liga e desliga. Ligado, a bola está ao pé do jogador sempre que ele anda a pé em terra.
+  const TRUNK: Partial<Record<Item["kind"], number>> = { rocha: 0.8, arbusto: 0, nascente: 0 };   // o resto são troncos
+  const ball = !FEATURES.futebol ? null : new Ball(scene, {
+    height: groundY, isLand: (x, z) => terrain.isLand(x, z),
+    free: (x0, z0, x1, z1) => !builds.blocks(x0, z0, x1, z1, WALL_GAP) && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1) && !rocket.blocks(x0, z0, x1, z1),
+    trunk: (x, z) => {
+      const it = veg.nearest(x, z, 1.4), r = it ? TRUNK[it.kind] ?? 0.35 : 0;
+      return it && r ? { x: it.x, z: it.z, r } : null;
+    },
+  });
+  showBehind(scene, [...player.root.getChildMeshes(), ...(ball ? [ball.mesh] : [])]);
+  let ballOn = !!saved?.bola;
+  const ballBtn = $("futebol");
+  const onFoot = () => !flight.active && !team?.riding && !riding?.on;
+  const refreshBall = () => {
+    ballBtn.hidden = !ball || !skills.has("futebol") || !onFoot();
+    ballBtn.setAttribute("aria-pressed", String(ballOn));
+  };
+  function toggleBall() {
+    if (!ball) return;
+    ballOn = !ballOn;
+    if (!ballOn) ball.hide();
+    say(!ballOn ? "Guardaste a bola." : !terrain.isLand(pos.x, pos.z) ? "A bola aparece quando chegares a terra."
+      : `Corre contra a bola para a levares. ${touch ? "O botão Chutar" : "A tecla E"} dá um chuto forte.`, false, ballOn ? 4000 : 2600);
+    refreshBall(); findTarget(); saveSoon();
+  }
+  let kickSpeed = 0;            // a velocidade do boneco, que dá mais força ao chuto
+  function kickBall() {
+    if (!ball?.out) return;
+    heading = ball.kick(pos.x, pos.z, heading, kickSpeed);
+    player.kick(performance.now() / 1000);
+    findTarget();
+  }
+  function updateBall(speed: number, dt: number) {
+    if (!ball) return;
+    kickSpeed = speed;
+    const play = ballOn && skills.has("futebol") && onFoot() && !airborne && terrain.isLand(pos.x, pos.z);
+    if (!play) { if (ball.out) ball.hide(); return; }
+    if (!ball.out) ball.drop(pos.x, pos.z, heading);
+    const back = ball.update(pos.x, pos.z, heading, speed, dt);
+    if (back) say(back === "agua" ? "A bola caiu à água. Aqui tens outra vez." : "A bola ficou longe. Aqui tens outra vez.");
+  }
+  ballBtn.addEventListener("click", toggleBall, { signal });
 
   // ---------- Avião e mapa-mundo ----------
   const hasPlane = () => FEATURES.aviao && inv.has("aviao");
@@ -1421,7 +1471,7 @@ async function start() {
 
     // passou a borda do mapa: aparece do outro lado, com tudo à volta igual
     const lap = terrain.lap(pos.x);
-    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); riding?.shift(lap); settle(); }
+    if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); riding?.shift(lap); ball?.shift(lap); settle(); }
 
     const onSea = !terrain.isLand(pos.x, pos.z);
     const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
@@ -1446,6 +1496,7 @@ async function start() {
     pens?.update(pos.x, pos.z, dt, Math.min(1, (performance.now() - penT) / 1000), performance.now() / 1000);
     penT = performance.now();
     builds.swing(pos.x, pos.z, dt);
+    updateBall(went, dt);
     const pilot = flight.active ? flight.draw(pos, performance.now() / 1000, dt) : null;
     if (pilot) player.root.position.copyFrom(pilot.at);
     else if (seat) player.root.position.copyFrom(seat.at);
@@ -1467,7 +1518,7 @@ async function start() {
     flagModels.animate(performance.now() / 1000);
     if (placing) updatePlacing();
     targetT -= dt;
-    if (targetT <= 0) { targetT = 0.12; findTarget(); collectFood(); }
+    if (targetT <= 0) { targetT = 0.12; findTarget(); refreshBall(); collectFood(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
     // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
     const reveal = dragon.waking ? dragon.center : landmarks.showing;
@@ -1587,7 +1638,7 @@ async function start() {
       ac.abort();
       engine.stopRenderLoop();
       scene.dispose();
-      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "montar", "foguetao", "partida", "desafios", "guia", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
+      for (const id of ["fogo", "voar", "mapa", "bandeiras-abrir", "bandeiras", "carroca", "montar", "futebol", "foguetao", "partida", "desafios", "guia", "animais", "animais-abrir", "cerca", "acao", "aviso", "ajuda", "obra", "sel"]) $(id).hidden = true;
       void clearSave().then(() => resolve());
     }, { signal });
   });

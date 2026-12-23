@@ -56,6 +56,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/cart.ts` | O animal que puxa a carroça, e a carroça |
 | `src/flock.ts` | Os outros animais domados, que seguem o jogador em fila |
 | `src/riding.ts` | Montar o cavalo ou o T-Rex |
+| `src/ball.ts` | Futebol: a bola, os toques, os chutos e como ela salta e rola |
 | `src/pens.ts` | Cercas: detetar o espaço fechado, os animais lá dentro e a comida que dão |
 | `src/animals-ui.ts` | O inventário de animais |
 | `src/skills.ts` | Habilidades: o que se aprende e quanto custa |
@@ -160,6 +161,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
   - **Pedreiro** (40 pedra e 10 madeira): ver "Construir em pedra".
   - **Montar** (20 comida e 5 madeira): ver "Montar".
   - **Pilotar o avião** (50 metal, 30 madeira e 20 comida): ver "Pilotar o avião". Além de pagar, é preciso saber montar, já ter andado de carroça e ter feito 5 viagens de avião sozinho até ao destino. O menu mostra o que falta.
+  - **Futebol** (10 madeira e 10 comida): ver "Futebol".
 - **Para outra habilidade ou para mudar o custo:** uma linha em `SKILLS`, em `src/skills.ts`, e `skills.has("id")` onde ela fizer falta. Grava-se no registo do jogador (campo `habilidades`). O que é preciso ter feito antes vai em `needs`; as viagens e a carroça contam-se nos campos `voos` e `andouCarroca`.
 
 ## Montar
@@ -170,6 +172,14 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - Com um cavalo e um T-Rex, o botão propõe o último em que se montou; o outro escolhe-se no botão "Animais".
 - Grava-se no registo do jogador (campo `montada`).
 - **Ligar e desligar:** `montar` em `src/features.ts`. Precisa das carroças ligadas.
+
+## Futebol
+
+- O botão **Futebol** (ou B) liga e desliga. Ligado, aparece uma bola à frente do boneco; desligado, a bola guarda-se.
+- Correr contra a bola dá-lhe um toque e leva-a à frente. Ao pé dela, o botão de ação (ou E) é **Chutar**, que dá um chuto forte para onde o boneco está virado. Enquanto a bola estiver perto, passa à frente de cortar árvores ou domar animais.
+- A bola salta, desce as encostas e bate nas paredes, nas árvores, nas rochas e nos marcos. Vê-se através do que a tapa, como o boneco. Se cair à água ou ficar a mais de 45 km, volta para junto do jogador.
+- De avião, a cavalo, de carroça ou no mar a bola desaparece, e volta quando se andar a pé em terra. Grava-se se está ligada (campo `bola`).
+- **Mudar:** força, saltos e travagem no início de `src/ball.ts`. **Ligar e desligar:** `futebol` em `src/features.ts`.
 
 ## Cercas
 

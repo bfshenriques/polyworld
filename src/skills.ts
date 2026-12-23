@@ -4,7 +4,7 @@ import type { BuildOption, Inventory } from "./crafting";
 import { FEATURES } from "./features";
 
 // Os jogos gravam o id: não mudar os que já existem
-export type SkillId = "pecuaria" | "mineiro" | "pedreiro" | "montar" | "pilotar";
+export type SkillId = "pecuaria" | "mineiro" | "pedreiro" | "montar" | "pilotar" | "futebol";
 // O que já se fez e que algumas habilidades pedem. Grava-se no registo do jogador.
 export interface Progress { carroca: boolean; voos: number }
 interface Need { text: string; done: boolean }
@@ -46,6 +46,12 @@ export const SKILLS: Skill[] = [
       { text: "Andar de carroça", done: p.carroca },
       { text: `Viagens de avião: ${Math.min(p.voos, PILOT_TRIPS)}/${PILOT_TRIPS}`, done: p.voos >= PILOT_TRIPS },
     ],
+  },
+  {
+    id: "futebol", name: "Futebol", cost: { madeira: 10, comida: 10 },
+    what: "Tens uma bola para dares chutos onde quiseres.",
+    learned: "Já sabes jogar à bola! Carrega em Futebol e a bola aparece.",
+    on: FEATURES.futebol,
   },
 ];
 
