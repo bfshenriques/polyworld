@@ -22,6 +22,7 @@ export const ICONS = {
   ajuda: svg('<circle cx="12" cy="12" r="10" fill="#2b8fb3"/>' + line("M8.8 9.3a3.3 3.3 0 1 1 4.9 2.9c-1.1.6-1.7 1.2-1.7 2.3", "#fffcf4", 2.6) + '<circle cx="12" cy="17.8" r="1.6" fill="#fffcf4"/>'),
   mapa: svg('<path d="M2.5 6 9 3.5v14.5L2.5 20.5z" fill="#8fbf6a"/><path d="M9 3.5 15 6v14.5L9 18z" fill="#bfe0a0"/><path d="M15 6l6.5-2.5V18L15 20.5z" fill="#3fa9d6"/>' + line("M5 14c3-4 5 1 8-3", "#d9573b", 1.8)),
   desafios: svg(line("M7 5H3.5c0 4 1.5 6 4.5 6M17 5h3.5c0 4-1.5 6-4.5 6", "#b9801a", 2) + '<path d="M6.5 3h11v6c0 3.5-2.3 6-5.5 6S6.5 12.5 6.5 9z" fill="#e9b13b"/><path d="M10.8 14h2.4v4h-2.4z" fill="#b9801a"/><path d="M7.5 18h9v3h-9z" fill="#8a5a34"/>'),
+  aura: svg('<path d="M12 1.5l2.6 7.9L22.5 12l-7.9 2.6L12 22.5l-2.6-7.9L1.5 12l7.9-2.6z" fill="#7a4bb0"/><path d="M12 7l1.4 3.6L17 12l-3.6 1.4L12 17l-1.4-3.6L7 12l3.6-1.4z" fill="#ffd23a"/><path d="M19.5 2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#e889a8"/>'),
   fogueira: svg('<path d="M12 2c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.5-6.5C10 7.5 11 9 11 9c1-2 1.5-4 1-7z" fill="#e2622b"/><path d="M12 10c.5 2 3 3 3 5.5a3 3 0 0 1-6 0c0-2 2-3 3-5.5z" fill="#ffd23a"/>' + line("M4 21.5 20 18M4 18l16 3.5", "#8a5a34", 2.4)),
   bandeira: svg(line("M5.5 3v18.5", "#8a5a34", 2.4) + '<path d="M6.5 3.5 20 8 6.5 13z" fill="#7a4bb0"/>'),
   subir: svg(CART + line("M9 8.5v-6M6.3 5 9 2.3 11.7 5", "#2f6b2a", 2.2)),

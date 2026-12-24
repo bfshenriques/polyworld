@@ -1,6 +1,7 @@
 // Personagens low poly feitas só com formas simples (sem modelos 3D externos).
 // Cada personagem é descrita por uma ficha (CharacterDef): proporções, cabelo e cores.
 import * as B from "@babylonjs/core";
+import type { Pose } from "./aura-moves";
 import { mountFaceUI, type Faces } from "./face-ui";
 import { FEATURES } from "./features";
 import type { Face, Part } from "./head";
@@ -120,6 +121,7 @@ export interface Character {
   shadow: B.Mesh;
   animate(walkT: number, moving: number, time: number, seat?: Seat | null): void;
   kick(time: number): void;   // um chuto, com a perna direita
+  pose(p: Pose): void;        // depois de animate, em cada imagem: as mãos e o corpo noutra posição
   dispose(): void;
 }
 
@@ -228,11 +230,28 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
     limbs.push(node);
     return node;
   };
+  const ELBOW = 0.46, HAND = 0.36;   // do ombro ao cotovelo, e do cotovelo à mão
   const arms = [-1, 1].map(x => makeLimb("braco", new B.Vector3(x * 0.46, CHEST + 0.34, 0), () => [
     paint(place(cyl(s, 0.32, 0.27, 0.3, 6), x * 0.03, -0.12, 0), d.sleeve),
-    paint(place(cyl(s, 0.52, 0.17, 0.19, 6), x * 0.05, -0.5, 0), d.undersleeve ?? d.skin),
-    paint(place(ico(s, 0.12), x * 0.06, -0.82, 0.02), d.skin),
+    paint(place(cyl(s, 0.24, 0.18, 0.19, 6), x * 0.045, -0.36, 0), d.undersleeve ?? d.skin),
   ]));
+  // o antebraço roda no cotovelo, que só se dobra em pose()
+  const forearms = [-1, 1].map((x, i) => {
+    const node = new B.TransformNode("antebraco", s);
+    node.parent = arms[i]; node.position.set(x * 0.05, -ELBOW, 0);
+    make("antebraco", node, () => [
+      paint(place(ico(s, 0.092), 0, 0, 0), d.undersleeve ?? d.skin),
+      paint(place(cyl(s, 0.3, 0.18, 0.17, 6), 0, -0.15, 0), d.undersleeve ?? d.skin),
+      paint(place(ico(s, 0.12), x * 0.01, -HAND, 0.02), d.skin),
+    ]);
+    return node;
+  });
+  let posed = false;
+  const unpose = () => {
+    posed = false;
+    for (const n of [...arms, ...forearms]) n.rotationQuaternion = null;
+    body.rotation.setAll(0);
+  };
   const legParts = (x: number): Piece[] => {
     const parts = [
       paint(place(cyl(s, 0.36, 0.34, 0.37, 6), 0, -0.14, 0), d.shorts),
@@ -270,7 +289,28 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
         next.dispose();
       }
     },
+    pose(p) {
+      posed = true;
+      body.position.y = p.bob;
+      body.rotation.set(0, p.turn, p.lean);
+      const down = B.Vector3.Down();
+      p.hands.forEach((at, i) => {
+        const side = i ? 1 : -1, to = B.Vector3.FromArray(at).subtractInPlace(arms[i].position);
+        // a mão não chega mais longe do que o braço dá
+        const far = Math.min(to.length(), (ELBOW + HAND) * 0.999), dir = to.normalize();
+        const along = (ELBOW * ELBOW - HAND * HAND + far * far) / (2 * far), off = Math.sqrt(Math.max(0, ELBOW * ELBOW - along * along));
+        // o cotovelo fica para baixo e para fora
+        const out = new B.Vector3(side * 0.7, -0.7, -0.15);
+        out.subtractInPlace(dir.scale(B.Vector3.Dot(out, dir))).normalize();
+        const elbow = dir.scale(along).addInPlace(out.scale(off));
+        const upper = B.Quaternion.FromUnitVectorsToRef(down, elbow.scale(1 / ELBOW), new B.Quaternion());
+        const lower = B.Quaternion.FromUnitVectorsToRef(down, dir.scale(far).subtractInPlace(elbow).normalize(), new B.Quaternion());
+        arms[i].rotationQuaternion = upper;
+        forearms[i].rotationQuaternion = B.Quaternion.Inverse(upper).multiplyInPlace(lower);
+      });
+    },
     animate(walkT, moving, time, seat = null) {
+      if (posed) unpose();
       const sit = seat && SIT[seat];
       legs[0].rotation.z = -(sit ? sit.out : 0); legs[1].rotation.z = sit ? sit.out : 0;
       if (sit) {

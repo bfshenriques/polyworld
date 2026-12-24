@@ -48,6 +48,7 @@
     <button id="mapa-abrir" type="button" data-icon="mapa">Mapa</button>
     <button id="voar" type="button" hidden>Voar</button>
     <button id="desafios-abrir" type="button">Desafios</button>
+    <button id="aura-abrir" type="button">Ver Aura</button>
     <button id="guia-abrir" type="button" data-icon="ajuda">Ajuda</button>
     <button id="fogo" type="button" data-icon="fogueira" hidden>Voltar à fogueira</button>
     <button id="bandeiras-abrir" type="button" data-icon="bandeira" hidden>Bandeiras</button>
@@ -114,8 +115,14 @@
   <section id="desafios" class="painel" hidden aria-label="Desafios">
     <header><h2>Desafios</h2><button id="desafios-fechar" type="button">Fechar</button></header>
     <p id="desafios-conta"></p>
+    <div id="desafios-aura"><div class="aura-medidor"></div><button id="desafios-ver-aura" type="button" class="sim">Ver Aura</button></div>
     <div id="bussola"></div>
     <div id="desafios-lista"></div>
+  </section>
+
+  <section id="aura" hidden aria-label="A tua Aura">
+    <div class="aura-medidor"></div>
+    <button id="aura-fechar" type="button">Fechar</button>
   </section>
 
   <section id="guia" class="painel" hidden aria-label="Ajuda">
@@ -148,5 +155,5 @@
   </div>
 
   <div id="joy" aria-label="Joystick para andar"><div id="knob"></div></div>
-  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Inventário: I · Esconder: H · Carroça: F · Montar: G · Futebol: B · Mapa: M · Voar: V · Ajuda: ? · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
+  <p id="ajuda" hidden>Andar: WASD ou setas (Shift corre) · Apanhar: E ou espaço · Fabricar: C · Inventário: I · Esconder: H · Carroça: F · Montar: G · Futebol: B · Aura: U · Mapa: M · Voar: V · Ajuda: ? · Tocar numa parede: aumentar · Rodar: arrastar · Zoom: roda</p>
 </div>
