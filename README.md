@@ -40,6 +40,9 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
+| `src/aura.ts` | Aura: quanto dá cada desafio e a escala de níveis |
+| `src/aura-moves.ts` | O que o boneco faz no "Ver Aura" |
+| `src/aura-ui.ts` | O medidor de Aura e o botão com os pontos |
 | `src/help.ts` | Painel de ajuda: o que falta para desbloquear cada coisa |
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
@@ -126,6 +129,14 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - Sem a bússola ligada, a seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
 - **Para outro marco:** o modelo e uma linha em `SPOTS` (`src/landmarks.ts`). Para ser também um desafio, o nome e o continente (`place`) em `CHALLENGES` (`src/challenges.ts`), com o mesmo id. Um continente só aparece no painel quando tem desafios; a ordem está em `PLACES`. Numa ilha com relevo próprio, a linha diz qual em `island`, e um terreiro plano pede-se em `pads`, em `tools/build_islands.py`.
+
+## Aura
+
+- Cada desafio dá Aura (10, para já). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
+- O botão "Ver Aura" (ou a tecla U) põe o boneco em primeiro plano a fazer o movimento do nível em que está. Sai-se em "Fechar" ou começando a andar.
+- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` (quanto dá cada desafio), `SPECIAL` (os que dão mais ou menos) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
+- A Aura não se grava, conta-se a partir dos desafios feitos. Mudar um valor vale logo para os jogos já começados.
+- **Para outro truque:** uma função em `MOVES`, em `src/aura-moves.ts`, e o nome dela em `move`, no nível.
 
 ## Ajuda
 

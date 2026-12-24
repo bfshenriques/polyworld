@@ -329,3 +329,23 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 @media (pointer:coarse) and (min-height:481px) and (max-width:520px){
   .sem-nomes:not(.sem-inventario) #botoes{max-height:calc(100% - 290px)}
 }
+
+/* Aura: o medidor (no painel de desafios e no "Ver Aura") e os pontos no botão */
+.aura-medidor p{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0}
+.aura-medidor b{font:700 20px/1.2 "Fredoka",system-ui,sans-serif}
+.aura-medidor span{flex:none;font:700 17px/1.2 "Fredoka",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.aura-medidor div{height:16px;margin:6px 0 4px;padding:3px;border-radius:999px;background:#d8d3c4}
+.aura-medidor i{display:block;height:100%;min-width:10px;border-radius:999px;background:var(--cor);transition:width .4s}
+.aura-medidor small{font-size:14px;color:#4b475c}
+#desafios-aura{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:12px;padding:12px;border-radius:14px;background:#eadff5}
+#desafios-aura .aura-medidor{flex:1 1 200px}
+#desafios-aura button{flex:none;width:auto;min-height:44px;margin-left:auto}
+#desafios-lista em{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#eadff5;color:#56308a;font:700 14px "Fredoka",system-ui,sans-serif;white-space:nowrap}
+#aura-abrir{position:relative}
+#aura-abrir .conta{position:absolute;right:-5px;bottom:-5px;min-width:22px;padding:1px 6px;border-radius:999px;background:#56308a;color:#fff;font-size:13px;line-height:18px;text-align:center}
+body.a-ver-aura :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
+#aura{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:min(480px,calc(100vw - 24px));padding:12px 16px;border-radius:18px;background:var(--card);box-shadow:0 6px 0 rgba(30,27,42,.18)}
+#aura .aura-medidor{flex:1}
+#aura button{flex:none;min-height:48px;padding:0 16px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;color:var(--ink);font:700 16px "Fredoka",system-ui,sans-serif;cursor:pointer}
+#aura button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-height:480px){#aura{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px 14px}}

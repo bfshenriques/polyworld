@@ -2,6 +2,7 @@
 // Está arrumado por continente, mas não diz mais do que isso sobre onde fica cada coisa: descobrir é que é o desafio.
 // Quem quiser ajuda faz a bússola, que aponta para o desafio escolhido.
 
+import { auraOf } from "./aura";
 import { costHTML, RECIPES, TOOL_ICONS, type Inventory } from "./crafting";
 import { FEATURES } from "./features";
 import { setButton } from "./icons";
@@ -33,6 +34,9 @@ const ALL = [
 ] as const satisfies readonly { id: string; place: PlaceId; name: string; found: string }[];
 export const CHALLENGES = ALL.filter(c => c.id !== "galinha" || FEATURES.feijao);
 export type ChallengeId = (typeof ALL)[number]["id"];
+
+// A Aura do jogador: a soma dos desafios que já fez
+export const totalAura = (seen: Set<string>) => CHALLENGES.reduce((sum, c) => sum + (seen.has(c.id) ? auraOf(c.id) : 0), 0);
 
 const COMPASS = RECIPES.find(r => r.id === "bussola")!;
 
@@ -86,10 +90,9 @@ export function mountChallengesUI(seen: Set<string>, inv: Inventory, signal: Abo
     const li = document.createElement("li"), ok = seen.has(c.id);
     li.classList.toggle("visto", ok);
     const text = document.createElement("div");
-    text.append(
-      Object.assign(document.createElement("b"), { textContent: c.name }),
-      Object.assign(document.createElement("span"), { textContent: c.id === "lua" || c.id === "galinha" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" }),
-    );
+    const state = Object.assign(document.createElement("span"), { textContent: c.id === "lua" || c.id === "galinha" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" });
+    state.append(Object.assign(document.createElement("em"), { textContent: `+${auraOf(c.id)} Aura` }));
+    text.append(Object.assign(document.createElement("b"), { textContent: c.name }), state);
     li.append(Object.assign(document.createElement("i"), { textContent: ok ? "✓" : "?", ariaHidden: "true" }), text);
     if (inv.has("bussola")) {
       const aimed = on.target() === c.id;

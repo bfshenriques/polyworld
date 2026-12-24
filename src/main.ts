@@ -39,7 +39,10 @@ import { buildRealm, type Exit, type Realm } from "./giants";
 import { EGG, GoldenHen } from "./hen";
 import { buildLandmarks } from "./landmarks";
 import type { Mountable } from "./landmark-parts";
-import { CHALLENGES, mountChallengesUI, type ChallengeId } from "./challenges";
+import { auraLevel, auraOf } from "./aura";
+import { MOVES } from "./aura-moves";
+import { mountAuraUI } from "./aura-ui";
+import { CHALLENGES, mountChallengesUI, totalAura, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
 import { loadFaces, loadPlayer, saveFaces, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
@@ -359,6 +362,11 @@ async function start() {
       keys.add(k);
       return;
     }
+    if (aura) {             // a ver a Aura só se sai: com U ou Esc, ou começando a andar
+      if (!e.repeat && (k === "u" || k === "escape")) closeAura();
+      keys.add(k);
+      return;
+    }
     if (placing) {
       if (!e.repeat && k === "r") spinPlacing();
       if (!e.repeat && (k === "enter" || k === "e")) { e.preventDefault(); confirmPlacing(); return; }
@@ -373,6 +381,7 @@ async function start() {
     if (!e.repeat && k === "v" && !flyBtn.hidden) toggleFlight();
     if (!e.repeat && k === "f" && !cartBtn.hidden) toggleCart();
     if (!e.repeat && k === "g" && !rideBtn.hidden) toggleRide();
+    if (!e.repeat && k === "u") openAura();
     if (!e.repeat && k === "b" && !ballBtn.hidden) toggleBall();
     if (k === "escape") { askLaunch(false); craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); select(null); }
     keys.add(k);
@@ -814,11 +823,73 @@ async function start() {
     },
   });
   const discover = (id: ChallengeId) => {
+    const before = auraLevel(totalAura(seen)).level;
     seen.add(id);
     questsUI.refresh();
+    auraUI.refresh(totalAura(seen));
     saveNow();
-    say(CHALLENGES.find(c => c.id === id)!.found, true);
+    const { level } = auraLevel(totalAura(seen));
+    say(`${CHALLENGES.find(c => c.id === id)!.found} +${auraOf(id)} Aura` + (level === before ? "" : `. Subiste de nível: ${level.name}!`), true);
   };
+
+  // ---------- Ver Aura ----------
+  // A câmara chega-se ao boneco, de frente, e ele faz o movimento do nível em que está. Ao sair, volta tudo ao que era.
+  const auraUI = mountAuraUI(signal, { toggle: () => (aura ? closeAura() : openAura()), close: () => closeAura() });
+  auraUI.refresh(totalAura(seen));
+  let aura: { t: number; alpha: number; radius: number; height: number; was: { alpha: number; beta: number; radius: number } } | null = null;
+  function openAura() {
+    if (aura || airborne && !flight.active) return;
+    if (flight.active) { say("Primeiro aterra o avião."); return; }
+    if (team?.riding) { say("Desce primeiro da carroça."); return; }
+    if (riding?.on) { say(`Desce primeiro d${riding.name}.`); return; }
+    craftUI.close(); showOptions(false); flagsUI?.close(); questsUI.close(); helpUI.close(); animalsUI?.close(); mapUI.close(); stopPlacing(); select(null);
+    toast.hidden = true;
+    const tall = 3.3 * def.size * PLAYER_SCALE, tan = Math.tan(camera.fov / 2);
+    // o boneco ocupa pouco mais de metade da altura, e os braços abertos cabem num telemóvel de pé
+    const radius = Math.max(tall / (2 * tan * 0.55), tall * 0.95 / (2 * tan * engine.getAspectRatio(camera)));
+    aura = { t: 0, radius, height: tall * 0.42, alpha: camera.alpha + freeSide(radius), was: { alpha: camera.alpha, beta: wantBeta, radius: camera.radius } };
+    camera.lowerRadiusLimit = 2;
+    auraUI.show(true);
+  }
+  function closeAura() {
+    if (!aura) return;
+    camera.lowerRadiusLimit = 6;
+    camera.alpha = aura.was.alpha; camera.radius = aura.was.radius;
+    camera.beta = wantBeta = setBeta = aura.was.beta;
+    aura = null;
+    auraUI.show(false);
+  }
+  // Quanto é preciso rodar a câmara para não ficar nada entre ela e o boneco. Sem nenhum lado livre, vai para o mais desafogado.
+  function freeSide(radius: number) {
+    const beasts = [team?.animal ? { x: team.x, z: team.z } : null, ...(flock?.list ?? [])].filter(b => !!b);
+    const reach = (a: number) => {
+      const cx = Math.cos(a), cz = Math.sin(a), end = radius + 0.5;
+      let x = pos.x, z = pos.z;
+      for (let d = 0.4; d <= end; d += 0.4) {
+        const px = pos.x + cx * d, pz = pos.z + cz * d;
+        if (terrain.heightAt(px, pz) - pos.y > 0.5 || beasts.some(b => Math.hypot(b.x - px, b.z - pz) < 1.6)
+          || builds.blocks(x, z, px, pz, 0.4) || landmarks.blocks(x, z, px, pz) || dragon.blocks(x, z, px, pz) || rocket.blocks(x, z, px, pz)
+          || (d > 0.7 && veg.inside(px - 0.8, pz - 0.8, px + 0.8, pz + 0.8).some(it => it.kind !== "nascente"))) return d;
+        x = px; z = pz;
+      }
+      return Infinity;
+    };
+    let best = 0, far = 0;
+    for (let i = 0; i < 16 && far < Infinity; i++) {
+      const by = Math.ceil(i / 2) * (i % 2 ? 1 : -1) * Math.PI / 8, d = reach(camera.alpha + by);
+      if (d > far) { far = d; best = by; }
+    }
+    return best;
+  }
+  function stepAura(a: NonNullable<typeof aura>, dt: number) {
+    a.t += dt;
+    if (a.t > 1.5) return;       // depois de chegar, o jogador pode rodar e aproximar a câmara
+    const k = Math.min(1, dt * 6);
+    camera.alpha += (a.alpha - camera.alpha) * k;
+    camera.radius += (a.radius - camera.radius) * k;
+    wantBeta += (1.4 - wantBeta) * k;
+    heading = turn(heading, Math.atan2(Math.cos(a.alpha), Math.sin(a.alpha)), dt * 8);
+  }
 
   // ---------- Gravar e retomar ----------
   let ended = false;          // depois de "Recomeçar" já não se grava nada desta ronda
@@ -1551,6 +1622,7 @@ async function start() {
     const { x: ix, y: iy } = walkInput();
     const mag = Math.min(1, Math.hypot(ix, iy));
     const run = keys.has("shift") ? 2 : 1;
+    if (aura) { if (mag > 0.05 || airborne || !onFoot()) closeAura(); else stepAura(aura, dt); }
     let went = 0;                 // a que velocidade se andou, em unidades por segundo
 
     // o relevo vai-se pedindo com avanço, na direção em que se anda
@@ -1667,6 +1739,7 @@ async function start() {
     else player.root.position.set(pos.x, pos.y, pos.z);
     player.root.rotation.set(seat?.pitch ?? pilot?.pitch ?? 0, heading, pilot?.bank ?? 0);
     player.animate(walkT, moving, performance.now() / 1000, seat && riding?.on ? riding.seat : seat || pilot ? "banco" : null);
+    if (aura) player.pose(MOVES[auraLevel(totalAura(seen)).level.move](aura.t));
     player.shadow.setEnabled(!seat && !pilot);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
     ground3d.update(pos, false, flight.active ? 3 : 1);
@@ -1685,8 +1758,8 @@ async function start() {
     if (targetT <= 0) { targetT = 0.12; findTarget(); refreshBall(); collectFood(); }
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
     // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
-    const reveal = dragon.waking ? dragon.center : landmarks.showing ?? (performance.now() < growing ? new B.Vector3(beanAt!.x, terrain.heightAt(beanAt!.x, beanAt!.z) + 12, beanAt!.z) : null);
-    const look = reveal ?? pos.add(new B.Vector3(0, riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
+    const reveal = aura ? null : dragon.waking ? dragon.center : landmarks.showing ?? (performance.now() < growing ? new B.Vector3(beanAt!.x, terrain.heightAt(beanAt!.x, beanAt!.z) + 12, beanAt!.z) : null);
+    const look = reveal ?? pos.add(new B.Vector3(0, aura ? aura.height : riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
     clearView(dt);
