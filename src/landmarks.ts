@@ -1,5 +1,5 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
-// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts, os mamutes em mammoths.ts e a escola de magia em magic-school.ts.
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts, os mamutes em mammoths.ts, o barco pirata em pirate-ship.ts e a escola de magia em magic-school.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
@@ -13,6 +13,7 @@ import { magicSchool } from "./magic-school";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
 import { mammothHerd } from "./mammoths";
+import { pirateShip } from "./pirate-ship";
 import { rexPack } from "./trex";
 import { argentinosaurs, aztecPyramid, gizaPyramids, godzilla, greatWall, guimaraesCastle, mayaPyramid, WALL_PATH } from "./world-landmarks";
 
@@ -406,6 +407,7 @@ const SPOTS: Spot[] = [
   { id: "piramides", lat: 29.98, lon: 31, found: 36, clear: 27, build: gizaPyramids },
   { id: "asteca", quest: "mexico", lat: 19.47, lon: -99.04, found: 22, clear: 14, build: aztecPyramid },
   { id: "maia", quest: "mexico", lat: 20.683, lon: -88.569, found: 22, clear: 14, build: mayaPyramid },
+  { id: "barcopirata", lat: 17.55, lon: -77.5, found: 38, clear: 12, build: pirateShip },
   { id: "argentinossauros", lat: -38.93, lon: -69.2, found: 32, clear: 25, build: argentinosaurs },
   // no planalto, que ali é liso, à vista de quem chega de avião à estação Vostok
   { id: "mamutes", lat: -78.03, lon: 106.4, found: 50, clear: 40, build: mammothHerd },
