@@ -53,6 +53,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
 | `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
 | `src/trex.ts` | O bando de T-Rex do Montana |
+| `src/mammoths.ts` | Os mamutes gigantes da Antártida |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/photo.ts` | Lê uma foto no aparelho e encontra nela a cara e o cabelo |
@@ -122,7 +123,8 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
   - a Muralha da China, em Badaling: segue as cristas da serra e atravessa-se pela porta do meio. Conta ao chegar a qualquer ponto dela (`path`, em `SPOTS`);
   - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;
   - as pirâmides do México: a asteca na Cidade do México e a maia em Chichén Itzá. São um só desafio (`quest`, em `SPOTS`): basta encontrar uma, e a bússola aponta para a mais próxima;
-  - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro.
+  - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro;
+  - os mamutes gigantes da Antártida, no planalto ao pé da estação Vostok: a matriarca, dois adultos e duas crias. São mansos, e passa-se por baixo dos grandes, entre as patas. Por serem tão altos, a câmara afasta-se quando se descobrem (`far`, no modelo).
 - Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
