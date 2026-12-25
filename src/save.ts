@@ -41,6 +41,8 @@ export interface PlayerSave {
   dragao?: { sitio: number; encontrado: boolean }; // desafio dos Açores (falta nos jogos mais antigos)
   vistos?: string[];         // marcos já descobertos, pelos ids de challenges.ts (o dragão fica em "dragao")
   bussola?: string | null;   // o desafio para onde a bússola aponta (falta nos jogos mais antigos); a bússola está nas ferramentas
+  comBussola?: string[];     // os desafios a que se apontou a bússola antes de os descobrir: dão metade da Aura (falta nos jogos mais antigos)
+  radar?: string | null;     // o desafio que o radar segue; sem nenhum, é o mais próximo
   bandeiras?: FlagSave[];    // bandeiras plantadas (falta nos jogos mais antigos)
   foguetao?: { x: number; z: number } | null; // o foguetão por usar (falta nos jogos mais antigos)
   animal?: AnimalSave;       // o animal que puxa a carroça (falta nos jogos mais antigos); a carroça está nas ferramentas

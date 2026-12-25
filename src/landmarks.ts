@@ -506,6 +506,11 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
         return [cx - clear, cz - clear, cx + clear, cz + clear];
       });
     })),
+    // quantos km faltam até este desafio contar como encontrado (null se não estiver em sítio nenhum). Com vários sítios, vale o mais próximo
+    distance(id: ChallengeId, px: number, pz: number) {
+      const all = list.filter(l => l.quest === id).map(l => Math.max(0, away(l.spot, world.gap(l.x, px), pz - l.z) - l.spot.found));
+      return all.length ? Math.min(...all) : null;
+    },
     // o desafio por descobrir que está mesmo ali, se houver
     near: (px: number, pz: number) => list.find(l => l.quest && !l.spot.earned && l.model && l.since < 0 && (l.model.ready?.() ?? true) && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
     find(id: ChallengeId, px: number, pz: number) {
