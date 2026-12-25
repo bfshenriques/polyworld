@@ -1827,6 +1827,8 @@ async function start() {
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
     // o que é mesmo enorme vê-se de mais longe; depois a câmara volta à distância que tinha
     const wide = reveal ? landmarks.showingFrom : 0;
+    const side = reveal ? landmarks.showingSide : null;
+    if (side !== null) camera.alpha += Math.atan2(Math.sin(side - camera.alpha), Math.cos(side - camera.alpha)) * Math.min(1, dt * 1.6);
     if (wide > camera.radius && zoomBack === null) zoomBack = camera.radius;
     if (zoomBack !== null && !aura) {
       const to = wide || zoomBack;

@@ -20,7 +20,7 @@ export function limb(s: B.Scene, P: B.Mesh[], a: B.Vector3, b: B.Vector3, r0: nu
   m.position.copyFrom(a).addInPlace(b).scaleInPlace(0.5);
   P.push(paint(m, hex));
 }
-function palm(s: B.Scene, P: B.Mesh[], x: number, y: number, z: number, h: number, lean: number) {
+export function palm(s: B.Scene, P: B.Mesh[], x: number, y: number, z: number, h: number, lean: number) {
   P.push(beam(s, v(x, y - 0.4, z), v(x + lean * h, y + h, z), 0.28, "#a07a4c"));
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;

@@ -1,6 +1,6 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
 // a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts, os mamutes em mammoths.ts, o barco pirata em pirate-ship.ts,
-// a escola de magia em magic-school.ts e os da Grécia antiga em trojan-horse.ts, colossus.ts e acropolis.ts.
+// a escola de magia em magic-school.ts e os da Grécia antiga em trojan-horse.ts, colossus.ts e acropolis.ts, e o centro de lançamento da Florida em launch-center.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
@@ -14,8 +14,9 @@ import { FEATURES } from "./features";
 import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, teideCrater } from "./island-landmarks";
 import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
 import { magicSchool } from "./magic-school";
+import { launchCenter } from "./launch-center";
 import type { World } from "./terrain";
-import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
+import { beam, face, floorOval, joint, v, type Gaze, type Ground, type Model, type Mountable } from "./landmark-parts";
 import { mammothHerd } from "./mammoths";
 import { pirateShip } from "./pirate-ship";
 import { rexPack } from "./trex";
@@ -413,6 +414,8 @@ const SPOTS: Spot[] = [
   { id: "asteca", quest: "mexico", lat: 19.47, lon: -99.04, found: 22, clear: 14, build: aztecPyramid },
   { id: "maia", quest: "mexico", lat: 20.683, lon: -88.569, found: 22, clear: 14, build: mayaPyramid },
   { id: "barcopirata", lat: 17.55, lon: -77.5, found: 38, clear: 12, build: pirateShip },
+  // no Cabo Canaveral, com o mar a nascente
+  { id: "canaveral", lat: 28.55, lon: -80.99, found: 46, clear: 38, build: launchCenter },
   { id: "argentinossauros", lat: -38.93, lon: -69.2, found: 32, clear: 25, build: argentinosaurs },
   { id: "partenon", lat: 37.98, lon: 23.72, found: 34, clear: 27, build: acropolis },
   { id: "cavalotroia", lat: 39.77, lon: 26.39, found: 27, clear: 21, build: trojanHorse },
@@ -478,6 +481,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
   let lent: number | null = null;                        // o T-Rex que anda com o jogador
   let bean: BeanStage = "nada";                          // em que ponto está o pé de feijão
   let party: { mark: Landmark; center: B.Vector3 } | null = null;
+  let gaze: (Gaze & { center: B.Vector3 }) | null = null;   // o que um marco pede para se ver, como uma descolagem
   const reach = (l: Landmark, x: number, z: number) => away(l.spot, x - l.x, z - l.z) < Math.max(30, l.spot.clear + 6);
   // Altura a que se fica neste ponto: a do terreno ou a do chão de um marco.
   // "y" é a altura a que já se está, para saber em que andar; sem ela só contam os montes.
@@ -531,8 +535,10 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     lendRex(which: number | null) { lent = which; for (const l of list) l.model?.pack?.lend(lent); },
     setBean(stage: BeanStage, grow = false) { bean = stage; for (const l of list) l.model?.bean?.(stage, grow); },
     // para onde olha a câmara enquanto dura a festa da descoberta
-    get showing() { return party && party.mark.since < PARTY ? party.center : null; },
-    get showingFrom() { return (party && party.mark.since < PARTY && party.mark.model?.far) || 0; },
+    get showing() { return gaze ? gaze.center : party && party.mark.since < PARTY ? party.center : null; },
+    get showingFrom() { return gaze ? gaze.far : (party && party.mark.since < PARTY && party.mark.model?.far) || 0; },
+    // o ângulo de onde se vê melhor, se o marco pedir algum
+    get showingSide() { return gaze ? gaze.side : null; },
     // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
     // "y" é a altura de quem passa, para os marcos com vários andares
     blocks: (x0: number, z0: number, x1: number, z1: number, y?: number) => list.some(l => {
@@ -563,6 +569,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
       return null;
     },
     animate(time: number, dt: number, px: number, pz: number, py = 0) {
+      gaze = null;
       for (const l of list) {
         const on = Math.hypot(px - l.x, pz - l.z) < VIEW;
         if (on !== l.root.isEnabled()) l.root.setEnabled(on);
@@ -580,6 +587,8 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
         if (l.since >= 0) l.since += dt;
         else if (!l.quest && away(l.spot, px - l.x, pz - l.z) < l.spot.found) l.since = 0;
         l.model.animate?.(time, dt, px - l.x, pz - l.z, l.since, py - l.root.position.y);
+        const g = l.model.gaze?.();
+        if (g) gaze = { ...g, center: l.root.position.add(v(g.x, g.y, g.z)) };
       }
     },
   };

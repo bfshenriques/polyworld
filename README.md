@@ -55,6 +55,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/magic-school.ts` | A Escola de Magia de Brumalva, na Escócia, e os feiticeiros a voar em vassouras |
 | `src/trojan-horse.ts`, `src/colossus.ts`, `src/acropolis.ts` | A Grécia antiga: o Cavalo de Troia, o Colosso de Rodes e o Parténon na Acrópole |
 | `src/pirate-ship.ts` | O Malagueta Brava, o barco pirata das Caraíbas |
+| `src/launch-center.ts` | O centro de lançamento do Cabo Canaveral: o foguetão, a contagem, os propulsores que voltam, o hangar e o elevador da torre |
 | `src/beanstalk.ts` | O pé de feijão da Dinamarca: o velhote, o canteiro e o pé de feijão |
 | `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
 | `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
@@ -152,6 +153,8 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
   - o Malagueta Brava, um barco pirata a navegar às voltas a sul da Jamaica. O casco é uma malagueta e a bandeira é uma malagueta de pala com duas maracas. Para quando alguém se aproxima e dispara cocos dos canhões, sem fazer mal a ninguém. O nome, o barco e a tripulação são inventados para este jogo: não pôr aqui nada de livros ou filmes. A volta, a velocidade e o tempo entre salvas estão no início de `src/pirate-ship.ts`;
   - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro;
   - os mamutes gigantes da Antártida, no planalto ao pé da estação Vostok: a matriarca, dois adultos e duas crias. São mansos, e passa-se por baixo dos grandes, entre as patas. Por serem tão altos, a câmara afasta-se quando se descobrem (`far`, no modelo).
+  - o centro de lançamento de foguetões, no Cabo Canaveral (Florida). Ao ser descoberto lança logo um foguetão; depois, lança outro quem pisar o botão vermelho, em frente ao controlo da missão. Os dois propulsores aterram sozinhos e a plataforma vai buscar outro foguetão ao hangar. A contagem para enquanto houver alguém na base. O elevador da torre sobe e desce com quem lá entra, e lá em cima vai-se até à porta da cápsula. Os tempos estão no início de `src/launch-center.ts`. O foguetão, os edifícios e o emblema (uma andorinha num hexágono) são inventados para este jogo: não pôr aqui o logótipo da NASA nem de outra agência;
+- **Câmara a seguir uma coisa:** um marco pode pedir à câmara que olhe para um sítio enquanto algo acontece (`gaze`, em `src/landmark-parts.ts`). No centro de lançamento, quem se puser a andar fica com a câmara de volta.
 - Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
