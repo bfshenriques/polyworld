@@ -23,6 +23,7 @@ const ALL = [
   { id: "eiffel", place: "europa", name: "Torre Eiffel", found: "Encontraste a Torre Eiffel!" },
   { id: "coliseu", place: "europa", name: "Coliseu", found: "Encontraste o Coliseu!" },
   { id: "guimaraes", place: "europa", name: "Castelo de Guimarães", found: "Encontraste o Castelo de Guimarães!" },
+  { id: "escolamagia", place: "europa", name: "Escola de Magia de Brumalva", found: "Encontraste a Escola de Magia de Brumalva!" },
   { id: "galinha", place: "europa", name: "Galinha dos ovos de ouro", found: "Trouxeste a galinha dos ovos de ouro!" },
   { id: "piramides", place: "africa", name: "Pirâmides e Esfinge", found: "Encontraste as pirâmides e a Esfinge!" },
   { id: "muralha", place: "asia", name: "Muralha da China", found: "Encontraste a Muralha da China!" },
