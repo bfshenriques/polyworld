@@ -48,6 +48,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/landmarks.ts` | Marcos da Europa: gigante viking, Pai Natal, Torre Eiffel e Coliseu |
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/world-landmarks.ts` | Marcos do resto do mundo: Muralha da China, Godzilla, pirâmides e Esfinge, pirâmides do México, argentinossauros e Castelo de Guimarães |
+| `src/magic-school.ts` | A Escola de Magia de Brumalva, na Escócia, e os feiticeiros a voar em vassouras |
 | `src/beanstalk.ts` | O pé de feijão da Dinamarca: o velhote, o canteiro e o pé de feijão |
 | `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
 | `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
@@ -114,8 +115,9 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver", arrumada por continente. Cada continente abre e fecha, e mostra quantos já foram vistos. De propósito, não diz mais nada sobre onde fica cada coisa.
 - **Bússola** (50 de cada material): faz-se uma vez, nesse painel. Depois, "Apontar" escolhe o desafio, já visto ou não, e a seta do cartão do canto passa a apontar para lá, com a distância. Troca-se ou desliga-se quando se quiser. Na Volta à Lua aponta para o foguetão, se houver um. O custo está em `RECIPES` (`src/crafting.ts`) e o desafio escolhido grava-se no campo `bussola`.
-- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla, claro):
+- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla e a escola de magia, claro):
   - o Castelo de Guimarães, com a porta aberta para o pátio;
+  - a Escola de Magia de Brumalva, nas Terras Altas da Escócia, com telhados em forma de chapéu de feiticeiro e sete feiticeiros a voar em vassouras à volta. Entra-se no pátio pela porta do sul. O nome, o castelo e os feiticeiros são inventados para este jogo: não pôr aqui nada de livros ou filmes;
   - as três pirâmides de Gizé e a Esfinge, no Egito;
   - a Muralha da China, em Badaling: segue as cristas da serra e atravessa-se pela porta do meio. Conta ao chegar a qualquer ponto dela (`path`, em `SPOTS`);
   - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;

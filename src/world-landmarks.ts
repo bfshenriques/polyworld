@@ -13,7 +13,7 @@ const inBox = (x: number, z: number, cx: number, cz: number, w: number, d: numbe
 const smooth = (from: number, to: number, k: number) => from + (to - from) * Math.min(1, k);
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 // membro redondo entre dois pontos
-function limb(s: B.Scene, P: B.Mesh[], a: B.Vector3, b: B.Vector3, r0: number, r1: number, hex: string, sides = 8) {
+export function limb(s: B.Scene, P: B.Mesh[], a: B.Vector3, b: B.Vector3, r0: number, r1: number, hex: string, sides = 8) {
   const d = b.subtract(a), m = cyl(s, d.length(), r1 * 2, r0 * 2, sides);
   m.rotationQuaternion = new B.Quaternion();
   B.Quaternion.FromUnitVectorsToRef(B.Vector3.Up(), d.normalizeToNew(), m.rotationQuaternion);

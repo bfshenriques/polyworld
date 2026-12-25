@@ -1,5 +1,5 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
-// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts e os T-Rex em trex.ts.
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts e a escola de magia em magic-school.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
@@ -9,6 +9,7 @@ import { box, cyl, ico, merge, paint, place } from "./characters";
 import { FEATURES } from "./features";
 import { giantTortoises, moaiRow, pirateCove, santanaHouses, santoriniVillage, teideCrater } from "./island-landmarks";
 import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lagoonHuts, libertyStatue, lochMonster, oldTown, seaTorii, spiceMarket, stromboliEruption } from "./more-island-landmarks";
+import { magicSchool } from "./magic-school";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
 import { rexPack } from "./trex";
@@ -398,6 +399,7 @@ const SPOTS: Spot[] = [
   { id: "coliseu", lat: 41.9, lon: 12.5, found: 23, clear: 18, build: colosseum },
   { id: "trex", lat: 47.5, lon: -106.7, found: 24, clear: 17, build: rexPack },
   { id: "guimaraes", lat: 41.448, lon: -8.29, found: 19, clear: 12.5, build: guimaraesCastle },
+  { id: "escolamagia", lat: 57.32, lon: -3.67, found: 24, clear: 14, build: magicSchool },
   { id: "muralha", lat: 40.36, lon: 116.02, path: WALL_PATH, found: 13, clear: 4, build: greatWall },
   { id: "godzilla", lat: 35.6, lon: 139.74, found: 26, clear: 11, build: godzilla },
   { id: "piramides", lat: 29.98, lon: 31, found: 36, clear: 27, build: gizaPyramids },
