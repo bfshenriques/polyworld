@@ -45,7 +45,7 @@ import { MOVES } from "./aura-moves";
 import { mountAuraUI } from "./aura-ui";
 import { CHALLENGES, mountChallengesUI, totalAura, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
-import { heatOf } from "./heat";
+import { dragonHeat, type Heat } from "./heat";
 import { legendHours } from "./legends";
 import { mountRadarUI } from "./radar";
 import { loadFaces, loadPlayer, saveFaces, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
@@ -1574,7 +1574,7 @@ async function start() {
     // O cartão é uma placa: um lugar, a seta e a distância, sem dizer o que lá está. Aponta para os Açores;
     // depois de descobertos, a quem anda fora de Portugal aponta Lisboa, para voltar a casa.
     // Com a bússola, aponta para o desafio escolhido.
-    let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth: ReturnType<typeof heatOf> | null = null;
+    let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth: Heat | null = null;
     const compass = inv.has("bussola") ? aim : null;
     document.body.classList.toggle("com-bussola", !!compass);
     if (compass) {
@@ -1586,7 +1586,7 @@ async function start() {
       to = home; title = "Lisboa";
       tip = `a ${Math.round(Math.hypot(terrain.gap(pos.x, home.x), home.z - pos.z))} km`;
     } else if (onIsland) {
-      warmth = heatOf("dragao", Math.max(0, d - findAt));
+      warmth = dragonHeat(Math.max(0, d - findAt));
       tip = warmth.label;
     } else {
       to = { x: azores.cx, z: azores.cz };

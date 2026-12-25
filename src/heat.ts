@@ -1,6 +1,5 @@
 // A escala de quente e frio: que cor e que nome tem cada distância a um desafio.
-// É a mesma no radar, na lista de desafios e nas pistas do dragão. Tudo o que é para afinar está nas listas aqui em cima.
-import type { ChallengeId } from "./challenges";
+// As cores são as mesmas no radar, na lista de desafios e nas pistas do dragão. Tudo o que é para afinar está aqui em cima.
 
 /** Os degraus, do mais quente para o mais frio. "pulse" são os segundos de cada pulsação no radar (0 = não pulsa). */
 const STEPS = [
@@ -11,12 +10,12 @@ const STEPS = [
   { label: "Frio", color: "#62bfe6", pulse: 3.2 },
   { label: "Gelado", color: "#23479c", pulse: 4.5 },
 ];
+/** A menos km do que isto, o radar e a lista ficam sem sinal: o último bocado procura-se a olho. */
+export const SILENT = 100;
 /** Até quantos km vai cada degrau (o último não tem fim). Conta-se até ao ponto em que o desafio é encontrado. */
-const LIMITS = [20, 100, 500, 2000, 5000];
-/** Os que precisam de outras medidas. O dragão está numa ilha pequena, onde com as outras era tudo quente. */
-const SPECIAL: Partial<Record<ChallengeId, number[]>> = {
-  dragao: [8, 20, 40, 150, 5000],
-};
+const LIMITS = [250, 600, 1200, 2500, 5000];
+/** As das pistas do dragão, no cartão do sítio, para quem já está na ilha do Pico. Essas vão até ao fim. */
+const DRAGON = [8, 20, 40, 80, 150];
 
 export interface Heat {
   step: number;     // 0 é o mais quente
@@ -28,8 +27,11 @@ export interface Heat {
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-export function heatOf(id: ChallengeId, km: number): Heat {
-  const limits = SPECIAL[id] ?? LIMITS;
+/** No radar e na lista; null quando se está perto de mais e não há sinal. */
+export const radarHeat = (km: number) => (km < SILENT ? null : heatAt(km, LIMITS));
+export const dragonHeat = (km: number) => heatAt(km, DRAGON);
+
+function heatAt(km: number, limits: number[]): Heat {
   const found = limits.findIndex(l => km < l), step = found < 0 ? limits.length : found;
   // A cor certa de cada degrau está a meio dele; daí para os lados vai-se misturando com a do vizinho.
   // Conta-se em proporção (logaritmo), porque cada degrau é várias vezes maior do que o anterior.
