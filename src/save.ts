@@ -8,6 +8,7 @@
 // Se o browser não deixar usar IndexedDB (por exemplo, nalguns modos privados), o jogo
 // continua a funcionar, só não guarda nada.
 
+import type { DeedsSave } from "./deeds";
 import type { Piece } from "./building";
 import type { AnimalSave } from "./cart";
 import type { SpeciesId } from "./animals";
@@ -49,6 +50,7 @@ export interface PlayerSave {
   habilidades?: string[];    // o que já se aprendeu, pelos ids de skills.ts
   andouCarroca?: boolean;    // já andou de carroça, e quantas viagens de avião fez sozinho até ao destino:
   voos?: number;             // são precisas para aprender a pilotar (faltam nos jogos mais antigos)
+  feitos?: DeedsSave;        // o que se fez que também dá Aura (falta nos jogos mais antigos)
   bola?: boolean;            // o futebol está ligado, com a bola ao pé do jogador
   feijao?: { fase: string; ovo: number | null };   // o pé de feijão (beanstalk.ts) e, se já tem a galinha, os segundos até ao próximo ovo
   atualizado: number;        // Date.now()

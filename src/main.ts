@@ -39,7 +39,8 @@ import { buildRealm, type Exit, type Realm } from "./giants";
 import { EGG, GoldenHen } from "./hen";
 import { buildLandmarks } from "./landmarks";
 import type { Mountable } from "./landmark-parts";
-import { auraLevel, auraOf } from "./aura";
+import { auraLevel, auraOf, DEEDS, type DeedId } from "./aura";
+import { deedsFrom } from "./deeds";
 import { MOVES } from "./aura-moves";
 import { mountAuraUI } from "./aura-ui";
 import { CHALLENGES, mountChallengesUI, totalAura, type ChallengeId } from "./challenges";
@@ -812,7 +813,9 @@ async function start() {
 
   // ---------- Painel de desafios ----------
   let aim: ChallengeId | null = CHALLENGES.find(c => c.id === saved?.bussola)?.id ?? null;   // para onde aponta a bússola
-  const questsUI = mountChallengesUI(seen, inv, signal, {
+  const deeds = deedsFrom(saved);
+  const auraNow = () => totalAura(seen, deeds);
+  const questsUI = mountChallengesUI(seen, deeds, inv, signal, {
     open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); animalsUI?.close(); helpUI.close(); mapUI.close(); stopPlacing(); select(null); },
     made: () => say("Bússola pronta! Agora escolhe um desafio."),
     target: () => aim,
@@ -823,19 +826,30 @@ async function start() {
     },
   });
   const discover = (id: ChallengeId) => {
-    const before = auraLevel(totalAura(seen)).level;
-    seen.add(id);
-    questsUI.refresh();
-    auraUI.refresh(totalAura(seen));
+    const got = gain(auraOf(id), () => seen.add(id));
     saveNow();
-    const { level } = auraLevel(totalAura(seen));
-    say(`${CHALLENGES.find(c => c.id === id)!.found} +${auraOf(id)} Aura` + (level === before ? "" : `. Subiste de nível: ${level.name}!`), true);
+    say(CHALLENGES.find(c => c.id === id)!.found + got, true);
   };
+  // Faz o que dá Aura e devolve o que acrescentar ao aviso
+  function gain(points: number, change: () => void) {
+    const before = auraLevel(auraNow()).level;
+    change();
+    questsUI.refresh();
+    auraUI.refresh(auraNow());
+    const { level } = auraLevel(auraNow());
+    return ` +${points} Aura` + (level === before ? "" : `. Subiste de nível: ${level.name}!`);
+  }
+  function didDeed(id: DeedId) {
+    const deed = DEEDS.find(d => d.id === id);
+    if (!deed || !deeds.due(id)) return "";
+    saveSoon();
+    return gain(deed.points, () => deeds.add(id));
+  }
 
   // ---------- Ver Aura ----------
   // A câmara chega-se ao boneco, de frente, e ele faz o movimento do nível em que está. Ao sair, volta tudo ao que era.
   const auraUI = mountAuraUI(signal, { toggle: () => (aura ? closeAura() : openAura()), close: () => closeAura() });
-  auraUI.refresh(totalAura(seen));
+  auraUI.refresh(auraNow());
   let aura: { t: number; alpha: number; radius: number; height: number; was: { alpha: number; beta: number; radius: number } } | null = null;
   function openAura() {
     if (aura || airborne && !flight.active) return;
@@ -909,6 +923,7 @@ async function start() {
     cercas: pens ? pens.save() : saved?.cercas,
     montada: riding ? riding.save() : saved?.montada && { ...saved.montada, montado: null },
     habilidades: skills.toJSON(), andouCarroca: skills.progress.carroca, voos: skills.progress.voos,
+    feitos: deeds.save(),
     bola: ballOn,
     feijao: FEATURES.feijao ? { fase: beanStage, ovo: hen ? hen.save() : null } : saved?.feijao,
     atualizado: Date.now(),
@@ -966,6 +981,7 @@ async function start() {
     if (steed) setButton(rideBtn, riding!.on ? (steed === "trex" ? "apearTrex" : "apear") : steed, riding!.on ? "Descer" : steed === "trex" ? "Montar o T-Rex" : "Montar o cavalo");
   }
   const following = () => (team?.animal ? 1 : 0) + (flock?.list.length ?? 0) + (riding?.horse ? 1 : 0);
+  const tamedOnce = new WeakSet<Animal>();
   function tame(b: Beast) {
     if (!team || !flock || !herds) return;
     const the = capital(theSpecies(b.a.id));
@@ -975,9 +991,12 @@ async function start() {
     const pull = SPECIES[b.a.id].pull, puller = pull && !team.animal;
     if (puller) team.setAnimal(b.a, b.x, b.z, b.heading);
     else flock.add(b.a, b.x, b.z, b.heading);
+    // um animal que já foi domado e solto não volta a contar
+    const got = tamedOnce.has(b.a) ? "" : didDeed("domar");
+    tamedOnce.add(b.a);
     herdChanged();
     say(`${the} vai seguir-te! ` + (!puller ? `Levas ${following()} de ${MAX_FOLLOWERS} animais.` : team.ready ? `Na carroça, ${pull.what}.` : "Faz uma carroça (em Fabricar, Viagem) para ser puxada.")
-      + (riding && b.a.id === "cavalo" && skills.has("montar") ? " E podes montá-lo." : ""));
+      + (riding && b.a.id === "cavalo" && skills.has("montar") ? " E podes montá-lo." : "") + got);
   }
   function herdChanged() { refreshCart(); findTarget(); animalsUI?.refresh(); saveSoon(); }
 
@@ -1022,8 +1041,9 @@ async function start() {
     for (const [i, j] of enc.cells) for (const it of veg.inside(i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)) if (it.kind !== "nascente") take(it);
     saveBuilds(walls.map(pieceChunk));
     const pen = pens.create(enc.cells);
+    const got = deeds.fence(enc.cells) ? didDeed("cerca") : "";
     herdChanged();
-    say(`Agora é uma cerca! Traz até ${pens.capacity(pen)} animais: aqui dentro dão-te comida.`, true);
+    say(`Agora é uma cerca! Traz até ${pens.capacity(pen)} animais: aqui dentro dão-te comida.${got}`, true);
   }, { signal });
 
   // Os que se deixam na cerca com o botão de ação: todos, menos o que puxa a carroça
@@ -1074,20 +1094,21 @@ async function start() {
     if (Math.hypot(x - pos.x, z - pos.z) < 16 && teamFree(pos.x, pos.z, x, z)) { pos.set(x, groundY(x, z), z); heading = h; }
     stopPlacing(); herdChanged();
   }
-  function rideRex() {
+  function rideRex(news = "") {
     if (!canStartRide()) return;
     const at = riding!.mountRex(pos.x, pos.z, heading);
     if (!at) { say("Não há espaço para o T-Rex aqui."); return; }
     pos.set(at.x, groundY(at.x, at.z), at.z);
     heading = at.heading;
     stopPlacing(); herdChanged();
+    const got = didDeed("trex");
+    if (news || got) say((news || "Montaste o T-Rex!") + got, !!news);
   }
   function rideRexFromPack(r: Mountable) {
     if (!riding?.addRex(r.which, r.x, r.z, r.heading)) return;
     landmarks.lendRex(r.which);
-    rideRex();
+    rideRex("Montaste um T-Rex! Agora vai contigo para todo o lado.");
     saveNow();
-    say("Montaste um T-Rex! Agora vai contigo para todo o lado.", true);
   }
   function canStartRide() {
     if (!riding || riding.on || team!.riding || airborne) return false;
@@ -1276,7 +1297,7 @@ async function start() {
     airborne = 1; fallV = 0; fullSpeed = false;
     refreshFlight(); findTarget();
     if (dest) say(`Destino: ${dest.name}`);
-    else say(`A voar! ${touch ? "O joystick vira" : "As setas viram"} para os lados e, para cima e para baixo, ${touch ? "sobe e desce" : "sobem e descem"}.`, false, 5000);
+    else say(`A voar! ${touch ? "O joystick vira" : "As setas viram"} para os lados e, para cima e para baixo, ${touch ? "sobe e desce" : "sobem e descem"}.${didDeed("pilotar")}`, false, 5000);
   }
   const findLand = () => (skills.canPilot ? "Procura terra para aterrar." : "Escolhe outro sítio no Mapa.");
   function toggleFlight() {
@@ -1640,11 +1661,13 @@ async function start() {
       const x = pos.x, y = pos.y, z = pos.z;
       const news = flight.step(pos, pilots ? { x: cap(ix), y: cap(iy), fast: fullSpeed || run > 1 } : null, dt);
       camera.target.addInPlaceFromFloats(pos.x - x, pos.y - y, pos.z - z);
-      distance += Math.hypot(pos.x - x, pos.z - z);
+      const flown = Math.hypot(pos.x - x, pos.z - z);
+      distance += flown;
       heading = flight.heading;
       const piloting = pilots && !flight.dest && !flight.descending;
+      if (piloting) deeds.travel("pilotar", flown);
       if (flight.dest || piloting) camera.alpha = turn(camera.alpha, Math.atan2(-Math.cos(heading), -Math.sin(heading)), dt * (piloting ? 1.8 : 1.2));
-      if (auto && piloting && !news) say("Agora guias tu!");
+      if (auto && piloting && !news) say(`Agora guias tu!${didDeed("pilotar")}`);
       else if (!pilots && mag > 0.15 && !flight.descending && performance.now() - seaWarned > 6000) {
         seaWarned = performance.now();
         say("O avião vai sozinho. Para o guiares tu, aprende a pilotar em Fabricar, Habilidades.", false, 4000);
@@ -1695,6 +1718,7 @@ async function start() {
         const slow = rise > 0 && !pull?.climbs ? 1 / (1 + (rise / step) * 1.2) : 1;
         pos.x += dir.x * step * slow; pos.z += dir.z * step * slow;
         distance += step * slow;
+        if (riding?.on === "trex") deeds.travel("trex", step * slow);
         went = step * slow / dt;
         walkT += dt * 12 * mag * run;
       } else if (performance.now() - seaWarned > 4000) {
@@ -1739,7 +1763,7 @@ async function start() {
     else player.root.position.set(pos.x, pos.y, pos.z);
     player.root.rotation.set(seat?.pitch ?? pilot?.pitch ?? 0, heading, pilot?.bank ?? 0);
     player.animate(walkT, moving, performance.now() / 1000, seat && riding?.on ? riding.seat : seat || pilot ? "banco" : null);
-    if (aura) player.pose(MOVES[auraLevel(totalAura(seen)).level.move](aura.t));
+    if (aura) player.pose(MOVES[auraLevel(auraNow()).level.move](aura.t));
     player.shadow.setEnabled(!seat && !pilot);
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
     ground3d.update(pos, false, flight.active ? 3 : 1);

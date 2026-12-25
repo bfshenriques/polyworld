@@ -2,8 +2,9 @@
 // Está arrumado por continente, mas não diz mais do que isso sobre onde fica cada coisa: descobrir é que é o desafio.
 // Quem quiser ajuda faz a bússola, que aponta para o desafio escolhido.
 
-import { auraOf } from "./aura";
+import { auraOf, auraText, DEEDS } from "./aura";
 import { costHTML, RECIPES, TOOL_ICONS, type Inventory } from "./crafting";
+import type { Deeds } from "./deeds";
 import { FEATURES } from "./features";
 import { setButton } from "./icons";
 
@@ -35,12 +36,12 @@ const ALL = [
 export const CHALLENGES = ALL.filter(c => c.id !== "galinha" || FEATURES.feijao);
 export type ChallengeId = (typeof ALL)[number]["id"];
 
-// A Aura do jogador: a soma dos desafios que já fez
-export const totalAura = (seen: Set<string>) => CHALLENGES.reduce((sum, c) => sum + (seen.has(c.id) ? auraOf(c.id) : 0), 0);
+// A Aura do jogador: os desafios que já fez e o resto que também dá Aura
+export const totalAura = (seen: Set<string>, deeds: Deeds) => deeds.points() + CHALLENGES.reduce((sum, c) => sum + (seen.has(c.id) ? auraOf(c.id) : 0), 0);
 
 const COMPASS = RECIPES.find(r => r.id === "bussola")!;
 
-export function mountChallengesUI(seen: Set<string>, inv: Inventory, signal: AbortSignal, on: {
+export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventory, signal: AbortSignal, on: {
   open: () => void;
   made: () => void;                              // acabou de fazer a bússola
   target: () => ChallengeId | null;              // para onde a bússola aponta
@@ -51,7 +52,7 @@ export function mountChallengesUI(seen: Set<string>, inv: Inventory, signal: Abo
   const compass = document.getElementById("bussola")!;
   const list = document.getElementById("desafios-lista")!;
   // os continentes abertos continuam abertos quando a lista se refaz; começa pela Europa, onde o jogo começa
-  const opened = new Set<PlaceId>(["europa"]);
+  const opened = new Set<string>(["europa"]);
   const drawCompass = () => {
     const has = inv.has("bussola");
     compass.innerHTML = `${TOOL_ICONS.bussola}<div><h3>${COMPASS.name}</h3><p>${has ? "Escolhe um desafio e segue a seta." : COMPASS.what}</p>${
@@ -65,11 +66,23 @@ export function mountChallengesUI(seen: Set<string>, inv: Inventory, signal: Abo
       ? "Já viste tudo. Parabéns!" : `Já viste ${done} de ${CHALLENGES.length}. Explora o mundo para encontrares os outros.`;
     drawCompass();
     const top = panel.scrollTop;
-    list.replaceChildren(...(Object.keys(PLACES) as PlaceId[]).flatMap(place => {
+    list.replaceChildren(...(DEEDS.length ? [deedGroup()] : []), ...(Object.keys(PLACES) as PlaceId[]).flatMap(place => {
       const here = CHALLENGES.filter(c => c.place === place);
       return here.length ? [group(place, here)] : [];
     }));
     panel.scrollTop = top;
+  };
+  // o que se pode repetir, para ganhar Aura sem depender dos desafios
+  const deedGroup = () => {
+    const box = document.createElement("details");
+    box.open = opened.has("jogar");
+    box.dataset.id = "jogar";
+    box.innerHTML = `<summary><b>Aura a jogar</b><span>Podes repetir</span></summary><ul>${DEEDS.map(d => {
+      const n = deeds.count(d.id);
+      return `<li><i aria-hidden="true">↻</i><div><b>${d.name}</b><span>${n ? `${n} ${n === 1 ? "vez" : "vezes"}` : "Por fazer"}<em>+${d.points} Aura</em></span>${
+        d.every ? `<small>Volta a contar ${auraText(d.every)} km depois.</small>` : ""}</div></li>`;
+    }).join("")}</ul>`;
+    return box;
   };
   const group = (place: PlaceId, here: (typeof CHALLENGES)[number][]) => {
     const box = document.createElement("details"), head = document.createElement("summary"), ul = document.createElement("ul");
@@ -120,7 +133,7 @@ export function mountChallengesUI(seen: Set<string>, inv: Inventory, signal: Abo
   list.addEventListener("toggle", e => {
     const d = e.target as HTMLDetailsElement;
     if (!d.isConnected) return;
-    if (d.open) opened.add(d.dataset.id as PlaceId); else opened.delete(d.dataset.id as PlaceId);
+    if (d.open) opened.add(d.dataset.id!); else opened.delete(d.dataset.id!);
   }, { signal, capture: true });
   button.addEventListener("click", () => show(panel.hidden), { signal });
   document.getElementById("desafios-fechar")!.addEventListener("click", () => show(false), { signal });
