@@ -31,7 +31,7 @@ export function describeAzores(lat: number, lon: number) {
 export const HIDEOUTS: [number, number, number][] = [
   [38.4678, -28.4, 4.6],  // dentro da cratera: é preciso subir até ao rebordo
   [38.52, -28.47, 7],    // encosta noroeste
-  [38.415, -28.39, 7],   // encosta sul
+  [38.443, -28.35, 7],   // encosta sul
   [38.475, -28.29, 7],   // planalto do meio
   [38.415, -28.235, 7],  // perto das Lajes
   [38.45, -28.13, 7],    // leste
