@@ -211,7 +211,7 @@ const COUNTRIES: Record<string, [string, number, number][]> = {
     ["Elbrus", 43.35, 42.44], ["Stavropol", 45.04, 41.97], ["Mezen", 65.84, 44.24]],
   Geórgia: [["Tbilissi", 41.72, 44.79], ["Batumi", 41.64, 41.64]],
   Arménia: [["Erevan", 40.18, 44.51]],
-  Turquia: [["Istambul", 41.01, 28.98], ["Ancara", 39.93, 32.86], ["Esmirna", 38.42, 27.14], ["Antália", 36.90, 30.70], ["Adana", 37.00, 35.32],
+  Turquia: [["Istambul", 41.01, 28.98], ["Ancara", 39.93, 32.86], ["Esmirna", 38.42, 27.14], ["Antália", 36.90, 30.70], ["Troia", 39.96, 26.24], ["Adana", 37.00, 35.32],
     ["Trebizonda", 41.00, 39.72], ["Cónia", 37.87, 32.48], ["Erzurum", 39.90, 41.27], ["Diyarbakır", 37.91, 40.24], ["Samsun", 41.29, 36.33],
     ["Van", 38.50, 43.37], ["Sivas", 39.75, 37.02], ["Göreme, Capadócia", 38.64, 34.83], ["Bursa", 40.19, 29.06]],
   Chipre: [["Nicósia", 35.17, 33.36]],
