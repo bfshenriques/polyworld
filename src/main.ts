@@ -315,6 +315,8 @@ async function start() {
     setBeta = camera.beta;
   };
 
+  let zoomBack: number | null = null;   // a distância da câmara antes de se afastar para mostrar um marco
+
   // Estado do jogador
   const pos = new B.Vector3();
   let heading = 0, walkT = 0, fallV = 0, airborne = 0, distance = 0;
@@ -1786,6 +1788,14 @@ async function start() {
     const look = reveal ?? pos.add(new B.Vector3(0, aura ? aura.height : riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
+    // o que é mesmo enorme vê-se de mais longe; depois a câmara volta à distância que tinha
+    const wide = reveal ? landmarks.showingFrom : 0;
+    if (wide > camera.radius && zoomBack === null) zoomBack = camera.radius;
+    if (zoomBack !== null && !aura) {
+      const to = wide || zoomBack;
+      camera.radius += (to - camera.radius) * Math.min(1, dt * 2.5);
+      if (!wide && Math.abs(camera.radius - to) < 0.3) zoomBack = null;
+    }
     clearView(dt);
 
     // grava a posição de vez em quando, se o boneco se mexeu

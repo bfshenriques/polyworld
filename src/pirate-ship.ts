@@ -302,7 +302,7 @@ export function pirateShip(s: B.Scene, root: B.TransformNode, mat: B.Material, _
   const at = (t: number) => { const a = (t * SPEED) / COURSE; return { x: Math.cos(a) * COURSE, z: Math.sin(a) * COURSE, yaw: -a }; };
   let clock = -1, go = 1, near = 0;
   return {
-    look: 7.5 - root.position.y,
+    look: 8 - root.position.y, far: 40,
     star: () => at(clock),
     solid(x, z) {
       const p = at(clock), dx = x - p.x, dz = z - p.z, c = Math.cos(p.yaw), n = Math.sin(p.yaw);

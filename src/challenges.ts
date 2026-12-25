@@ -33,6 +33,7 @@ const ALL = [
   { id: "barcopirata", place: "americaNorte", name: "Barco pirata Malagueta Brava", found: "Encontraste o Malagueta Brava, o barco pirata!" },
   { id: "argentinossauros", place: "americaSul", name: "Argentinossauros", found: "Encontraste os argentinossauros!" },
   { id: "trex", place: "americaNorte", name: "Bando de T-Rex", found: "Encontraste o bando de T-Rex!" },
+  { id: "mamutes", place: "antartida", name: "Mamutes gigantes", found: "Encontraste os mamutes gigantes!" },
   { id: "lua", place: "espaco", name: "Volta à Lua", found: "Deste a volta à Lua e voltaste ao mesmo sítio!" },
 ] as const satisfies readonly { id: string; place: PlaceId; name: string; found: string }[];
 export const CHALLENGES = ALL.filter(c => c.id !== "galinha" || FEATURES.feijao);
