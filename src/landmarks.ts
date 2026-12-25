@@ -1,5 +1,5 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
-// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts e a escola de magia em magic-school.ts.
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts, os mamutes em mammoths.ts e a escola de magia em magic-school.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
@@ -12,6 +12,7 @@ import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lag
 import { magicSchool } from "./magic-school";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
+import { mammothHerd } from "./mammoths";
 import { rexPack } from "./trex";
 import { argentinosaurs, aztecPyramid, gizaPyramids, godzilla, greatWall, guimaraesCastle, mayaPyramid, WALL_PATH } from "./world-landmarks";
 
@@ -406,6 +407,8 @@ const SPOTS: Spot[] = [
   { id: "asteca", quest: "mexico", lat: 19.47, lon: -99.04, found: 22, clear: 14, build: aztecPyramid },
   { id: "maia", quest: "mexico", lat: 20.683, lon: -88.569, found: 22, clear: 14, build: mayaPyramid },
   { id: "argentinossauros", lat: -38.93, lon: -69.2, found: 32, clear: 25, build: argentinosaurs },
+  // no planalto, que ali é liso, à vista de quem chega de avião à estação Vostok
+  { id: "mamutes", lat: -78.03, lon: 106.4, found: 50, clear: 40, build: mammothHerd },
   // nas ilhas, o sítio é o de um terreiro plano ("pads" em tools/build_islands.py)
   { id: "santana", island: "madeira", lat: 32.782, lon: -16.885, found: 13, clear: 7, build: santanaHouses },
   { id: "teide", island: "tenerife", lat: 28.2751, lon: -16.639, found: 6, clear: 4, build: teideCrater },
@@ -493,6 +496,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     setBean(stage: BeanStage, grow = false) { bean = stage; for (const l of list) l.model?.bean?.(stage, grow); },
     // para onde olha a câmara enquanto dura a festa da descoberta
     get showing() { return party && party.mark.since < PARTY ? party.center : null; },
+    get showingFrom() { return (party && party.mark.since < PARTY && party.mark.model?.far) || 0; },
     // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
     blocks: (x0: number, z0: number, x1: number, z1: number) =>
       list.some(l => l.model && away(l.spot, x1 - l.x, z1 - l.z) < Math.max(30, l.spot.clear + 6) && l.model.solid(x1 - l.x, z1 - l.z) && !l.model.solid(x0 - l.x, z0 - l.z)),
