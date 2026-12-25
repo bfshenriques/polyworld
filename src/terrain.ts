@@ -147,9 +147,11 @@ export class World {
     this.all = [...islands, main, europe, planet];
   }
   island(id: string) { return this.islands.find(i => i.id === `${id}_`)!; }
+  // chão que não é do relevo, por cima do mar (a Atlântida): a altura, ou null onde não há
+  deck: (x: number, z: number) => number | null = () => null;
   patchAt(x: number, z: number) { return this.all.find(t => t.covers(x, z)) ?? null; }
-  isLand(x: number, z: number) { return this.patchAt(x, z)?.isLand(x, z) ?? false; }
-  heightAt(x: number, z: number) { return this.patchAt(x, z)?.heightAt(x, z) ?? SEABED; }
+  isLand(x: number, z: number) { return this.deck(x, z) !== null || (this.patchAt(x, z)?.isLand(x, z) ?? false); }
+  heightAt(x: number, z: number) { return this.deck(x, z) ?? this.patchAt(x, z)?.heightAt(x, z) ?? SEABED; }
   // coordenadas reais; no mar entre Portugal e os Açores não há, porque a viagem foi encurtada
   latLon(x: number, z: number) {
     const t = this.patchAt(x, z);

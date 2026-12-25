@@ -40,6 +40,8 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
+| `src/legends.ts` | Desafios lendários: a que horas se pode encontrar cada um |
+| `src/atlantis.ts` | A Atlântida: a cidade em anéis, e como sobe do mar e volta para o fundo |
 | `src/aura.ts` | Aura: quanto dá cada desafio e a escala de níveis |
 | `src/deeds.ts` | O que dá Aura sem ser desafio, e quantas vezes já se fez |
 | `src/aura-moves.ts` | O que o boneco faz no "Ver Aura" |
@@ -123,6 +125,8 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
   - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;
   - as pirâmides do México: a asteca na Cidade do México e a maia em Chichén Itzá. São um só desafio (`quest`, em `SPOTS`): basta encontrar uma, e a bússola aponta para a mais próxima;
   - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro.
+- **Desafios lendários:** dão mais Aura (500) e só existem a certas horas do relógio do aparelho. No painel têm um grupo próprio, que diz as horas. Para outro: uma linha em `LEGENDS` (`src/legends.ts`), o desafio em `CHALLENGES` com `place: "lendarios"`, e o modelo a perguntar por `legendOpen`.
+  - A **Atlântida**, no meio do Atlântico, das 18h30 às 22h30: sobe do mar quando alguém se aproxima. Entra-se de barco pelo canal, do lado de Portugal, ou aterra-se lá de avião, e anda-se nela a pé (`deck`, em `landmark-parts.ts`). Acabadas as horas, só volta para o fundo depois de o jogador sair. Não se constrói lá nem se plantam bandeiras. O desenho vem da lenda antiga: não pôr aqui nada de filmes, livros ou outros jogos.
 - Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
@@ -135,11 +139,11 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 ## Aura
 
-- Cada desafio dá Aura (200, para já). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
+- Cada desafio dá Aura (200, para já; os lendários, 500). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
 - Também dá Aura, sempre que se faz: domar um animal e criar uma cerca (10), montar o T-Rex e pilotar o avião (15). Está no painel, em "Aura a jogar".
 - Para não se ganhar sem fim no mesmo sítio: o T-Rex volta a contar depois de 1000 km montado nele, e o avião depois de 5000 km a pilotar (contam ao montar ou ao levantar voo seguinte). Uma cerca refeita no mesmo sítio e um animal solto e domado outra vez não contam.
 - O botão "Ver Aura" (ou a tecla U) põe o boneco em primeiro plano a fazer o movimento do nível em que está. Sai-se em "Fechar" ou começando a andar.
-- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` (quanto dá cada desafio), `SPECIAL` (os que dão mais ou menos), `ALL_DEEDS` (o resto que dá Aura) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
+- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` e `PER_LEGEND` (quanto dá cada desafio, e cada lendário), `SPECIAL` (os que dão mais ou menos), `ALL_DEEDS` (o resto que dá Aura) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
 - A Aura não se grava, conta-se a partir dos desafios feitos e das vezes que se fez o resto (campo `feitos`). Os jogos de antes disso começam com os animais, as cercas e o T-Rex que já têm. Mudar um valor vale logo para os jogos já começados.
 - **Para outro truque:** uma função em `MOVES`, em `src/aura-moves.ts`, e o nome dela em `move`, no nível.
 

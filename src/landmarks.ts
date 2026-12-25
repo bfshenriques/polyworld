@@ -3,6 +3,7 @@
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
+import { atlantis } from "./atlantis";
 import { beanPatch, type BeanStage } from "./beanstalk";
 import { CHALLENGES, type ChallengeId } from "./challenges";
 import { box, cyl, ico, merge, paint, place } from "./characters";
@@ -406,6 +407,8 @@ const SPOTS: Spot[] = [
   { id: "asteca", quest: "mexico", lat: 19.47, lon: -99.04, found: 22, clear: 14, build: aztecPyramid },
   { id: "maia", quest: "mexico", lat: 20.683, lon: -88.569, found: 22, clear: 14, build: mayaPyramid },
   { id: "argentinossauros", lat: -38.93, lon: -69.2, found: 32, clear: 25, build: argentinosaurs },
+  // no mar alto, longe de tudo. Só lá está às horas de legends.ts
+  { id: "atlantida", lat: 33.5, lon: -41, found: 46, clear: 34, build: atlantis },
   // nas ilhas, o sítio é o de um terreiro plano ("pads" em tools/build_islands.py)
   { id: "santana", island: "madeira", lat: 32.782, lon: -16.885, found: 13, clear: 7, build: santanaHouses },
   { id: "teide", island: "tenerife", lat: 28.2751, lon: -16.639, found: 6, clear: 4, build: teideCrater },
@@ -461,6 +464,8 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
   let lent: number | null = null;                        // o T-Rex que anda com o jogador
   let bean: BeanStage = "nada";                          // em que ponto está o pé de feijão
   let party: { mark: Landmark; center: B.Vector3 } | null = null;
+  const over = (px: number, pz: number) => list.find(l => l.model?.deck && Math.hypot(px - l.x, pz - l.z) < l.spot.clear);
+  world.deck = (px, pz) => { const l = over(px, pz); return l?.model!.deck!(px - l.x, pz - l.z) ?? null; };
   return {
     list: list.map(({ spot, quest, x, z }) => ({ id: spot.id, quest, x, z })),
     // retângulos sem árvores
@@ -473,7 +478,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
       });
     })),
     // o desafio por descobrir que está mesmo ali, se houver
-    near: (px: number, pz: number) => list.find(l => l.quest && !l.spot.earned && l.model && l.since < 0 && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
+    near: (px: number, pz: number) => list.find(l => l.quest && !l.spot.earned && l.model && l.since < 0 && (l.model.ready?.() ?? true) && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
     find(id: ChallengeId, px: number, pz: number) {
       const same = list.filter(l => l.quest === id), gap = (l: Landmark) => Math.hypot(px - l.x, pz - l.z);
       if (!same.length) return;
@@ -497,6 +502,19 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     blocks: (x0: number, z0: number, x1: number, z1: number) =>
       list.some(l => l.model && away(l.spot, x1 - l.x, z1 - l.z) < Math.max(30, l.spot.clear + 6) && l.model.solid(x1 - l.x, z1 - l.z) && !l.model.solid(x0 - l.x, z0 - l.z)),
     occupied: (px: number, pz: number) => list.some(l => away(l.spot, px - l.x, pz - l.z) < l.spot.clear),
+    // aterra-se nos marcos que têm chão próprio, longe do que não se atravessa
+    canLand(px: number, pz: number) {
+      const l = over(px, pz);
+      return !!l?.model!.ready?.() && [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].every(([i, j]) => {
+        const x = px - l.x + i, z = pz - l.z + j;
+        return l.model!.deck!(x, z) !== null && !l.model!.solid(x, z);
+      });
+    },
+    // o que um marco tem para dizer ao jogador, se houver alguma coisa
+    news() {
+      for (const l of list) { const n = l.root.isEnabled() ? l.model?.news?.() : null; if (n) return n; }
+      return null;
+    },
     animate(time: number, dt: number, px: number, pz: number) {
       for (const l of list) {
         const on = Math.hypot(px - l.x, pz - l.z) < VIEW;

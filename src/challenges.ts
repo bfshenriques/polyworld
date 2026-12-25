@@ -7,9 +7,11 @@ import { costHTML, RECIPES, TOOL_ICONS, type Inventory } from "./crafting";
 import type { Deeds } from "./deeds";
 import { FEATURES } from "./features";
 import { setButton } from "./icons";
+import { isLegend, legendHours, legendOpen } from "./legends";
 
 // Pela ordem em que aparecem no painel. Um continente ainda sem desafios não se mostra.
 const PLACES = {
+  lendarios: "Lendários",      // os que só aparecem a certas horas (legends.ts), seja onde for
   europa: "Europa", africa: "África", asia: "Ásia", americaNorte: "América do Norte", americaSul: "América do Sul",
   oceania: "Oceânia", antartida: "Antártida", espaco: "Espaço",
 };
@@ -18,6 +20,7 @@ type PlaceId = keyof typeof PLACES;
 // Só entra aqui o que é mesmo especial: o que há nas outras ilhas é cenário e não conta como desafio.
 // Os jogos gravam o id: não mudar os que já existem
 const ALL = [
+  { id: "atlantida", place: "lendarios", name: "Atlântida", found: "Desafio lendário! Encontraste a Atlântida!" },
   { id: "dragao", place: "europa", name: "Dragão", found: "Encontraste o dragão!" },
   { id: "viking", place: "europa", name: "Gigante viking", found: "Encontraste o gigante viking!" },
   { id: "natal", place: "europa", name: "Pai Natal", found: "Encontraste o Pai Natal!" },
@@ -52,8 +55,8 @@ export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventor
   const button = document.getElementById("desafios-abrir")!;
   const compass = document.getElementById("bussola")!;
   const list = document.getElementById("desafios-lista")!;
-  // os continentes abertos continuam abertos quando a lista se refaz; começa pela Europa, onde o jogo começa
-  const opened = new Set<string>(["europa"]);
+  // os continentes abertos continuam abertos quando a lista se refaz; começa pelos lendários e pela Europa, onde o jogo começa
+  const opened = new Set<string>(["lendarios", "europa"]);
   const drawCompass = () => {
     const has = inv.has("bussola");
     compass.innerHTML = `${TOOL_ICONS.bussola}<div><h3>${COMPASS.name}</h3><p>${has ? "Escolhe um desafio e segue a seta." : COMPASS.what}</p>${
@@ -107,6 +110,7 @@ export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventor
     const state = Object.assign(document.createElement("span"), { textContent: c.id === "lua" || c.id === "galinha" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" });
     state.append(Object.assign(document.createElement("em"), { textContent: `+${auraOf(c.id)} Aura` }));
     text.append(Object.assign(document.createElement("b"), { textContent: c.name }), state);
+    if (isLegend(c.id)) text.append(Object.assign(document.createElement("small"), { textContent: legendOpen(c.id) ? `Está lá agora! Só aparece ${legendHours(c.id)}.` : `Só aparece ${legendHours(c.id)}.` }));
     li.append(Object.assign(document.createElement("i"), { textContent: ok ? "✓" : "?", ariaHidden: "true" }), text);
     if (inv.has("bussola")) {
       const aimed = on.target() === c.id;

@@ -4,11 +4,15 @@
 import type { MoveId } from "./aura-moves";
 import type { ChallengeId } from "./challenges";
 import { FEATURES } from "./features";
+import { isLegend } from "./legends";
 
 /** Quanto dá cada desafio, se não disser outra coisa em SPECIAL. */
 const PER_CHALLENGE = 200;
 
-/** Desafios que dão mais ou menos do que os outros. Por exemplo: { lua: 500, galinha: 300 } */
+/** Quanto dá um desafio lendário (legends.ts). */
+const PER_LEGEND = 500;
+
+/** Desafios que dão mais ou menos do que os outros. Por exemplo: { lua: 400, galinha: 300 } */
 const SPECIAL: Partial<Record<ChallengeId, number>> = {};
 
 /** O que também dá Aura, sempre que se faz (deeds.ts). Os jogos gravam o id: não mudar os que já existem. */
@@ -42,7 +46,7 @@ const LEVELS: AuraLevel[] = [
 /** 10000 escreve-se "10 000". */
 export const auraText = (points: number) => points.toLocaleString("pt-PT");
 
-export const auraOf = (id: ChallengeId) => SPECIAL[id] ?? PER_CHALLENGE;
+export const auraOf = (id: ChallengeId) => SPECIAL[id] ?? (isLegend(id) ? PER_LEGEND : PER_CHALLENGE);
 
 /** O nível em que se está, o seguinte (se houver) e quanto dos pontos dele já se tem, de 0 a 1. */
 export function auraLevel(points: number) {
