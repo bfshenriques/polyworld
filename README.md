@@ -49,6 +49,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/world-landmarks.ts` | Marcos do resto do mundo: Muralha da China, Godzilla, pirâmides e Esfinge, pirâmides do México, argentinossauros e Castelo de Guimarães |
 | `src/magic-school.ts` | A Escola de Magia de Brumalva, na Escócia, e os feiticeiros a voar em vassouras |
+| `src/trojan-horse.ts`, `src/colossus.ts`, `src/acropolis.ts` | A Grécia antiga: o Cavalo de Troia, o Colosso de Rodes e o Parténon na Acrópole |
 | `src/beanstalk.ts` | O pé de feijão da Dinamarca: o velhote, o canteiro e o pé de feijão |
 | `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
 | `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
@@ -118,6 +119,9 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla e a escola de magia, claro):
   - o Castelo de Guimarães, com a porta aberta para o pátio;
   - a Escola de Magia de Brumalva, nas Terras Altas da Escócia, com telhados em forma de chapéu de feiticeiro e sete feiticeiros a voar em vassouras à volta. Entra-se no pátio pela porta do sul. O nome, o castelo e os feiticeiros são inventados para este jogo: não pôr aqui nada de livros ou filmes;
+  - o Parténon, em Atenas, no alto da Acrópole: sobe-se pela rampa do sul, passa-se a porta de colunas e entra-se no templo pelo lado nascente, onde está a estátua de Atena. O telhado sai da frente quando se está lá dentro;
+  - o Colosso de Rodes, com um pé de cada lado da entrada do porto. Passa-se de barco por baixo, e ele acende-se e segue os barcos com o olhar;
+  - o Cavalo de Troia, na Turquia, um pouco a sudeste do sítio verdadeiro, onde o chão dá para a rampa. Sobe-se à barriga, onde estão os soldados, e daí até à cabeça. Com o jogador lá dentro, as tábuas de fora desaparecem;
   - as três pirâmides de Gizé e a Esfinge, no Egito;
   - a Muralha da China, em Badaling: segue as cristas da serra e atravessa-se pela porta do meio. Conta ao chegar a qualquer ponto dela (`path`, em `SPOTS`);
   - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;
@@ -129,6 +133,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 - A **Galinha dos ovos de ouro** cumpre-se ao trazê-la cá para baixo, e não ao chegar perto (`earned`, em `SPOTS`; ver "Pé de feijão").
 - A **Volta à Lua** cumpre-se quando o foguetão volta a pousar (ver "Foguetão").
 - Passa-se por baixo da torre e entra-se na arena do Coliseu pelas duas pontas mais compridas. Não se constrói em cima dos marcos.
+- **Marcos com rampas e andares:** o modelo diz em `floors` as alturas do chão em cada ponto (`src/landmark-parts.ts`), e o jogo trata do resto: degraus até 0,9 sobem-se, das beiras não se cai. Com `hill` (a Acrópole) o chão vale para toda a gente. Sem isso (o cavalo), os animais que seguem o jogador esperam cá em baixo.
 - Sem a bússola ligada, a seta do cartão do canto só diz o nome do lugar e a distância: Açores ou, depois de encontrado o dragão, Lisboa para quem anda fora de Portugal.
 - O que já foi visto grava-se no registo do jogador (campo `vistos`; o dragão continua em `dragao`).
 - **Para outro marco:** o modelo e uma linha em `SPOTS` (`src/landmarks.ts`). Para ser também um desafio, o nome e o continente (`place`) em `CHALLENGES` (`src/challenges.ts`), com o mesmo id. Um continente só aparece no painel quando tem desafios; a ordem está em `PLACES`. Numa ilha com relevo próprio, a linha diz qual em `island`, e um terreiro plano pede-se em `pads`, em `tools/build_islands.py`.

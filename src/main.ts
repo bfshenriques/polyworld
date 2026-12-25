@@ -214,7 +214,7 @@ async function start() {
     ground3d.recheck(); veg.recheck();
     flagModels.settle();
     rocket.settle();
-    fire?.node.position.set(fire.x, terrain.heightAt(fire.x, fire.z), fire.z);
+    fire?.node.position.set(fire.x, landmarks.level(fire.x, fire.z), fire.z);
   };
 
   const water = B.MeshBuilder.CreateGround("mar", { width: 3000, height: 3000 }, scene);
@@ -261,8 +261,7 @@ async function start() {
   const placeFire = (x: number, z: number) => {
     fire?.node.dispose();
     const node = new B.TransformNode("fogueira", scene);
-    const y = terrain.heightAt(x, z);
-    node.position.set(x, y, z);
+    node.position.set(x, landmarks.level(x, z), z);
     node.scaling.setAll(PLAYER_SCALE * 1.2);
     const stoneMat = new B.StandardMaterial("pedraFogo", scene);
     stoneMat.diffuseColor = B.Color3.FromHexString("#8f877e"); stoneMat.specularColor = B.Color3.Black();
@@ -307,7 +306,7 @@ async function start() {
     let free = wantBeta;
     for (let i = 1; i <= 16; i++) {
       const d = (flat * i) / 16;
-      const over = terrain.heightAt(t.x + Math.cos(camera.alpha) * d, t.z + Math.sin(camera.alpha) * d) + Math.min(1.5, d * 0.2) - t.y;
+      const over = landmarks.level(t.x + Math.cos(camera.alpha) * d, t.z + Math.sin(camera.alpha) * d) + Math.min(1.5, d * 0.2) - t.y;
       free = Math.min(free, Math.atan2(d, over));
     }
     free = Math.max(camera.lowerBetaLimit!, free);
@@ -546,6 +545,10 @@ async function start() {
   const seen = new Set<string>(saved?.vistos ?? []);
   if (saved?.dragao?.encontrado) seen.add("dragao");
   const landmarks = buildLandmarks(scene, terrain, groundY, seen);
+  // o chão onde se anda: o do terreno ou, na Acrópole, o do cimo do rochedo
+  const floorY = (x: number, z: number) => landmarks.level(x, z);
+  // terra firme: o terreno ou um chão de um marco, mesmo que por baixo haja mar
+  const firm = (x: number, z: number, y?: number) => terrain.isLand(x, z) || landmarks.level(x, z, y) > Math.max(0, terrain.heightAt(x, z)) + 0.01;
   for (const box of landmarks.clearings) veg.clear(...box);
   // o pé de feijão: onde fica, em que ponto está, e a subida ou a visita ao castelo dos gigantes
   const beanAt = landmarks.list.find(l => l.id === "feijao") ?? null;
@@ -768,7 +771,8 @@ async function start() {
   // ---------- Bandeiras ----------
   // A lista vem do jogo gravado e volta a gravar-se mesmo com as bandeiras desligadas, para não se perderem
   const flags: FlagSave[] = [...(saved?.bandeiras ?? [])];
-  const flagModels = new FlagModels(scene, groundY);
+  const flagModels = new FlagModels(scene, floorY);
+  landmarks.onHill = () => { flagModels.settle(); if (fire) fire.node.position.y = floorY(fire.x, fire.z); };
   if (FEATURES.bandeiras) flags.forEach(f => flagModels.add(f));
   $("perde-bandeiras").hidden = !FEATURES.bandeiras;
   const flagsUI = !FEATURES.bandeiras ? null : mountFlagsUI(flags, signal, {
@@ -794,8 +798,8 @@ async function start() {
   });
   function plantFlag() {
     let x = pos.x + Math.sin(heading) * 1.6, z = pos.z + Math.cos(heading) * 1.6;
-    if (!terrain.isLand(x, z) || rocket.near(x, z) || builds.blocks(pos.x, pos.z, x, z, 0.45)) { x = pos.x; z = pos.z; }
-    if (airborne || !terrain.isLand(x, z)) { say("As bandeiras plantam-se em terra firme."); return; }
+    if (!firm(x, z) || rocket.near(x, z) || builds.blocks(pos.x, pos.z, x, z, 0.45)) { x = pos.x; z = pos.z; }
+    if (airborne || !firm(x, z)) { say("As bandeiras plantam-se em terra firme."); return; }
     if (flags.some(f => Math.hypot(f.x - x, f.z - z) < 3)) { say("Já tens uma bandeira aqui."); return; }
     if (!inv.pay(FLAG_OPTION.cost)) return;
     for (const it of veg.inside(x - 0.6, z - 0.6, x + 0.6, z + 0.6)) if (it.kind !== "nascente") take(it);
@@ -955,22 +959,22 @@ async function start() {
   // ---------- Animais e carroça ----------
   // As manadas nascem sempre nos mesmos sítios; não se gravam. Não entram no mar, nas paredes, nos marcos nem no covil do dragão.
   type Free = (x0: number, z0: number, x1: number, z1: number) => boolean;
-  const clearPath = (x0: number, z0: number, x1: number, z1: number, gates = false) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6, gates) && !rocket.near(x1, z1);
+  const clearPath = (x0: number, z0: number, x1: number, z1: number, gates = false) => firm(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6, gates) && !rocket.near(x1, z1);
   const herdFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1, true) && !landmarks.occupied(x1, z1);
   // o animal do jogador vai com ele até aos marcos, só não os atravessa
   const teamFree: Free = (x0, z0, x1, z1) => clearPath(x0, z0, x1, z1) && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1);
   const animals = new AnimalModels(scene);
   const herds = FEATURES.animais ? new Herds(terrain, animals, { height: groundY, free: herdFree }, { x: lair.x, z: lair.z, r: 16 }) : null;
   // o animal que puxa a carroça, os outros que seguem o jogador e as cercas
-  const team = herds && FEATURES.carrocas ? new Team(scene, animals, { height: groundY, free: teamFree }, 1.07 * def.size * PLAYER_SCALE) : null;
-  const flock = team ? new Flock(animals, { height: groundY, free: teamFree }) : null;
+  const team = herds && FEATURES.carrocas ? new Team(scene, animals, { height: floorY, free: teamFree }, 1.07 * def.size * PLAYER_SCALE) : null;
+  const flock = team ? new Flock(animals, { height: floorY, free: teamFree }) : null;
   // dentro de uma cerca os animais não passam o portão
   const penFree: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 0.6, true);
   const pens = team && FEATURES.cercas ? new Pens(animals, { height: groundY, free: penFree }) : null;
   // o cavalo ou o T-Rex em que o jogador vai montado. O T-Rex não cabe nas portas nem nos portões.
-  const rexFree: Free = (x0, z0, x1, z1) => terrain.isLand(x1, z1) && !builds.blocks(x0, z0, x1, z1, 1.3, "tudo") && !rocket.near(x1, z1, 1.6)
+  const rexFree: Free = (x0, z0, x1, z1) => firm(x1, z1) && !builds.blocks(x0, z0, x1, z1, 1.3, "tudo") && !rocket.near(x1, z1, 1.6)
     && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1);
-  const riding = team && FEATURES.montar ? new Riding(scene, { height: groundY, free: teamFree }, { height: groundY, free: rexFree }, 1.07 * def.size * PLAYER_SCALE) : null;
+  const riding = team && FEATURES.montar ? new Riding(scene, { height: floorY, free: teamFree }, { height: floorY, free: rexFree }, 1.07 * def.size * PLAYER_SCALE) : null;
   const cartBtn = $("carroca"), rideBtn = $("montar");
   $("perde-animal").hidden = !team;
   function refreshCart() {
@@ -1232,7 +1236,7 @@ async function start() {
   // O botão liga e desliga. Ligado, a bola está ao pé do jogador sempre que ele anda a pé em terra.
   const TRUNK: Partial<Record<Item["kind"], number>> = { rocha: 0.8, arbusto: 0, nascente: 0 };   // o resto são troncos
   const ball = !FEATURES.futebol ? null : new Ball(scene, {
-    height: groundY, isLand: (x, z) => terrain.isLand(x, z),
+    height: floorY, isLand: firm,
     free: (x0, z0, x1, z1) => !builds.blocks(x0, z0, x1, z1, WALL_GAP) && !landmarks.blocks(x0, z0, x1, z1) && !dragon.blocks(x0, z0, x1, z1) && !rocket.blocks(x0, z0, x1, z1),
     trunk: (x, z) => {
       const it = veg.nearest(x, z, 1.4), r = it ? TRUNK[it.kind] ?? 0.35 : 0;
@@ -1447,7 +1451,7 @@ async function start() {
     player.animate(h * 2.2, 1, performance.now() / 1000);
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, player.root.position.add(new B.Vector3(0, 1, 0)), Math.min(1, dt * 8)));
     clearView(dt);
-    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
+    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z, pos.y);
     if (c.up && c.t > LONG - 0.7) curtain.classList.add("fechada");
     if (c.t < LONG) return;
     climb = null;
@@ -1501,7 +1505,7 @@ async function start() {
     discover("galinha");
     setTimeout(() => { if (!ended) say(`A galinha vai contigo. De vez em quando põe um ovo de ouro, que vale ${EGG.madeira} de cada material.`, false, 6000); }, 5000);
   }
-  function addHen(left?: number) { hen ??= new GoldenHen(scene, { height: groundY, free: teamFree }, left); }
+  function addHen(left?: number) { hen ??= new GoldenHen(scene, { height: floorY, free: teamFree }, left); }
   function updateHen(onLand: boolean, dt: number) {
     const news = hen?.update(pos.x, pos.z, heading, onLand && !flight.active, dt, performance.now() / 1000);
     if (news === "posto") say("A galinha pôs um ovo de ouro! Vai apanhá-lo.");
@@ -1619,7 +1623,7 @@ async function start() {
     heading = saved.direcao || 0;
     distance = saved.percorrido || 0;
     // o relevo pode ter mudado desde que se gravou: ninguém fica no mar sem ter como sair
-    if (!terrain.isLand(pos.x, pos.z) && !canSail()) {
+    if (!terrain.isLand(pos.x, pos.z) && !canSail() && !landmarks.occupied(pos.x, pos.z)) {
       const dry = terrain.shore(pos.x, pos.z, 80);
       if (dry) pos.set(dry.x, terrain.heightAt(dry.x, dry.z), dry.z);
     }
@@ -1633,6 +1637,8 @@ async function start() {
   saveNow();
   saveGame = saveNow;
   let lastSaved = pos.clone(), saveT = 0;
+  let radiusWas: number | null = null;     // a distância da câmara antes de mostrar um marco grande
+  const camp = { x: pos.x, z: pos.z };
   let targetT = 0, needT = 0, penT = performance.now();
 
   scene.onBeforeRenderObservable.add(() => {
@@ -1695,26 +1701,26 @@ async function start() {
         step = SPEED * pull.speed * (run > 1 ? 1.4 : 1) * mag * Math.max(0.05, Math.cos(target - heading)) * dt;
         dir.set(Math.sin(heading), 0, Math.cos(heading));
       }
-      if (hasBoat() && !terrain.isLand(pos.x, pos.z)) step *= BOAT;
+      if (hasBoat() && !firm(pos.x, pos.z, pos.y)) step *= BOAT;
       const nx = pos.x + dir.x * step, nz = pos.z + dir.z * step;
       const inMap = terrain.inMap(nx, nz);
       const walled = builds.blocks(pos.x, pos.z, nx, nz, 0.45) // as paredes não se atravessam
-        || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz) || rocket.blocks(pos.x, pos.z, nx, nz);
+        || dragon.blocks(pos.x, pos.z, nx, nz) || landmarks.blocks(pos.x, pos.z, nx, nz, pos.y) || rocket.blocks(pos.x, pos.z, nx, nz);
       const front = cart ? team!.front(nx, nz, heading) : steed ? riding!.front(nx, nz, heading) : null;
       if (inMap && !terrain.ready(nx, nz)) {
         if (performance.now() - seaWarned > 4000) { seaWarned = performance.now(); say("Este bocado do mundo ainda está a chegar…"); }
       }
       else if (walled) { /* fica parado, mas pode rodar */ }
-      else if (front && inMap && !(terrain.isLand(nx, nz) && terrain.isLand(front.x, front.z))) {
+      else if (front && inMap && !(firm(nx, nz) && firm(front.x, front.z))) {
         if (performance.now() - seaWarned > 4000) {
           seaWarned = performance.now();
           say(`${cart ? "A carroça" : capital(riding!.name)} não anda na água. Se quiseres ir de jangada, desce primeiro.`);
         }
       }
       else if (front && !(cart ? teamFree(pos.x, pos.z, front.x, front.z) : riding!.fits(pos.x, pos.z, front.x, front.z))) { /* o animal tem uma parede ou um marco à frente */ }
-      else if (inMap && (terrain.isLand(nx, nz) || canSail())) {
+      else if (inMap && (firm(nx, nz, pos.y) || canSail())) {
         // subir custa: abranda em encostas
-        const rise = terrain.heightAt(nx, nz) - terrain.heightAt(pos.x, pos.z);
+        const rise = landmarks.level(nx, nz, pos.y) - pos.y;
         const slow = rise > 0 && !pull?.climbs ? 1 / (1 + (rise / step) * 1.2) : 1;
         pos.x += dir.x * step * slow; pos.z += dir.z * step * slow;
         distance += step * slow;
@@ -1732,8 +1738,10 @@ async function start() {
     const lap = terrain.lap(pos.x);
     if (lap) { pos.x += lap; camera.target.x += lap; team?.shift(lap); flock?.shift(lap); riding?.shift(lap); ball?.shift(lap); hen?.shift(lap); settle(); }
 
-    const onSea = !terrain.isLand(pos.x, pos.z);
-    const ground = onSea ? Math.max(0.05, terrain.heightAt(pos.x, pos.z)) : terrain.heightAt(pos.x, pos.z);
+    const onSea = !firm(pos.x, pos.z, pos.y);
+    const under = landmarks.level(pos.x, pos.z, pos.y), ground = onSea ? Math.max(0.05, under) : under;
+    // os animais não sobem a andares: esperam no sítio de onde o jogador subiu
+    if (under - floorY(pos.x, pos.z) < 0.5) { camp.x = pos.x; camp.z = pos.z; }
     raft.setEnabled(onSea && !airborne && !hasBoat());
     boat.setEnabled(onSea && !airborne && hasBoat());
     if (flight.active) { /* a altura é a do voo */ }
@@ -1746,10 +1754,10 @@ async function start() {
     }
 
     const moving = mag > 0.05 && !airborne ? Math.min(1, mag * run) : 0;
-    const cartSeat = team?.update(pos.x, pos.z, heading, moving, !onSea && !airborne, dt, performance.now() / 1000);
-    flock?.update(pos.x, pos.z, team!.tail, !onSea && !airborne, dt, performance.now() / 1000);
+    const cartSeat = team?.update(camp.x, camp.z, heading, moving, !onSea && !airborne, dt, performance.now() / 1000);
+    flock?.update(camp.x, camp.z, team!.tail, !onSea && !airborne, dt, performance.now() / 1000);
     const behind = team ? team.tail + flock!.list.length * 2.2 + 2.5 : 0;
-    const rideSeat = riding?.update(pos.x, pos.z, heading, went, behind, !onSea && !airborne, dt, performance.now() / 1000);
+    const rideSeat = riding?.update(camp.x, camp.z, heading, went, behind, !onSea && !airborne, dt, performance.now() / 1000);
     const seat = cartSeat ?? rideSeat;
     // com a página escondida o jogo para, e as cercas também
     pens?.update(pos.x, pos.z, dt, Math.min(1, (performance.now() - penT) / 1000), performance.now() / 1000);
@@ -1768,7 +1776,7 @@ async function start() {
     player.shadow.position.set(pos.x, ground + 0.03, pos.z);
     ground3d.update(pos, false, flight.active ? 3 : 1);
     veg.update(pos);
-    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z);
+    landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z, pos.y);
     // o mar acompanha o jogador, para nunca acabar
     water.position.x = seabed.position.x = pos.x;
     water.position.z = seabed.position.z = pos.z;
@@ -1786,6 +1794,13 @@ async function start() {
     const look = reveal ?? pos.add(new B.Vector3(0, aura ? aura.height : riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
+    // os marcos muito grandes veem-se de mais longe, e depois a câmara volta para onde estava
+    const far = reveal ? landmarks.far : 0;
+    if (far > camera.radius) { radiusWas ??= camera.radius; camera.radius += (far + 0.5 - camera.radius) * Math.min(1, dt * 2.5); }
+    else if (!reveal && radiusWas !== null) {
+      camera.radius += (radiusWas - camera.radius) * Math.min(1, dt * 4);
+      if (aura || airborne || Math.abs(camera.radius - radiusWas) < 0.5) radiusWas = null;
+    }
     clearView(dt);
 
     // grava a posição de vez em quando, se o boneco se mexeu

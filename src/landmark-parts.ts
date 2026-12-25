@@ -8,13 +8,17 @@ export interface Mountable { which: number; x: number; z: number; heading: numbe
 // O que cada construtor devolve. As coordenadas são a partir do centro do marco.
 export interface Model {
   look: number;                                  // altura para onde a câmara olha quando se descobre
+  far?: number;                                  // a que distância fica então a câmara, pelo menos, para caber tudo
   star?(): { x: number; z: number };             // para onde olha, se o mais importante não estiver no centro
-  solid(x: number, z: number): boolean;          // aqui não se passa
+  solid(x: number, z: number, y: number): boolean;   // aqui não se passa ("y": altura de quem passa, a partir do centro do marco)
+  // chãos por cima do terreno onde se anda (rampas, escadas, andares): as alturas deles neste ponto. As beiras não se saltam.
+  floors?(x: number, z: number): number[];
+  hill?: boolean;                                // é um monte: o chão dele vale para todos. Sem isto, os animais ficam cá em baixo
   // os T-Rex: o mais próximo que se pode montar, e o que está emprestado ao jogador (null: nenhum)
   pack?: { nearest(x: number, z: number, reach: number): Mountable | null; lend(which: number | null): void };
   bean?(stage: BeanStage, grow: boolean): void;  // o pé de feijão: em que ponto está, e se é para o ver crescer
   // "since" são os segundos desde a descoberta (Infinity se já vem de um jogo gravado, -1 se falta descobrir)
-  animate?(time: number, dt: number, px: number, pz: number, since: number): void;
+  animate?(time: number, dt: number, px: number, pz: number, since: number, py: number): void;
 }
 
 export const v = (x: number, y: number, z: number) => new B.Vector3(x, y, z);
@@ -27,6 +31,46 @@ export function beam(s: B.Scene, a: B.Vector3, b: B.Vector3, thick: number, hex:
   B.Quaternion.FromUnitVectorsToRef(B.Vector3.Up(), d.scale(1 / len), m.rotationQuaternion);
   m.position.copyFrom(a).addInPlace(b).scaleInPlace(0.5);
   return paint(m, hex);
+}
+// Pele por cima de anéis de pontos (todos com o mesmo número): cada quadrado é uma peça, com a cor que "tone" disser; null deixa um buraco
+export function loft(s: B.Scene, rings: B.Vector3[][], tone: (i: number, k: number) => string | null, caps?: string) {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const mid = (r: B.Vector3[]) => r.reduce((a, b) => a.add(b), B.Vector3.Zero()).scale(1 / r.length);
+  const tri = (a: B.Vector3, b: B.Vector3, c: B.Vector3, from: B.Vector3, hex: string) => {
+    const n = B.Vector3.Cross(b.subtract(a), c.subtract(a));
+    if (n.lengthSquared() < 1e-9) return;
+    n.normalize();
+    // virada para fora
+    if (B.Vector3.Dot(n, a.add(b).add(c).scale(1 / 3).subtract(from)) < 0) n.scaleInPlace(-1);
+    const { r, g, b: blue } = B.Color3.FromHexString(hex);
+    for (const p of [a, b, c]) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); col.push(r, g, blue, 1); }
+  };
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const lo = rings[i], hi = rings[i + 1], from = mid(lo).add(mid(hi)).scale(0.5);
+    for (let k = 0; k < lo.length; k++) {
+      const hex = tone(i, k), n = (k + 1) % lo.length;
+      if (!hex) continue;
+      tri(lo[k], lo[n], hi[n], from, hex); tri(lo[k], hi[n], hi[k], from, hex);
+    }
+  }
+  if (caps) for (const [end, next] of [[rings[0], rings[1]], [rings[rings.length - 1], rings[rings.length - 2]]]) {
+    const c = mid(end), from = mid(next);
+    for (let k = 0; k < end.length; k++) tri(c, end[k], end[(k + 1) % end.length], from, caps);
+  }
+  const vd = new B.VertexData();
+  vd.positions = pos; vd.normals = nor; vd.colors = col;
+  vd.uvs = new Array((pos.length / 3) * 2).fill(0);
+  vd.indices = Array.from({ length: pos.length / 3 }, (_, i) => i);
+  const m = new B.Mesh("p", s);
+  vd.applyToMesh(m);
+  return m;
+}
+// Anel de "n" pontos à volta de "c", nas direções "u" e "w" (horizontal, se não se disser)
+export function ring(c: B.Vector3, ru: number, rw: number, n: number, u = v(1, 0, 0), w = v(0, 0, 1)) {
+  return Array.from({ length: n }, (_, k) => {
+    const a = ((k + 0.5) / n) * Math.PI * 2;
+    return c.add(u.scale(Math.cos(a) * ru)).addInPlace(w.scale(Math.sin(a) * rw));
+  });
 }
 // Chão pintado num oval, assente no terreno, para não esconder os pés de quem lá anda
 export function floorOval(s: B.Scene, root: B.TransformNode, mat: B.Material, ground: Ground, rx: number, rz: number, tones: string[]) {

@@ -146,8 +146,8 @@ export const stromboliEruption: Build = (s, root, mat, ground) => {
   });
   return {
     look: 3, solid: crater.solid,
-    animate(time, dt, px, pz, since) {
-      crater.animate?.(time, dt, px, pz, since);
+    animate(time, dt, px, pz, since, py) {
+      crater.animate?.(time, dt, px, pz, since, py);
       for (const b of bombs) {
         const k = (time * 0.55 + b.at) % 1;
         b.m.position.set(Math.cos(b.a) * b.out * k * 2, 0.3 + b.up * 4 * k * (1 - k) - k * 1.2, Math.sin(b.a) * b.out * k * 2);
