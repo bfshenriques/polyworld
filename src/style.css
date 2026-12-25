@@ -95,18 +95,17 @@ body.a-escolher #lado,body.a-escolher #canto,body.a-escolher #botoes,body.a-esco
 /* radar: um disco com a cor da distância, que pulsa mais depressa quanto mais perto se está */
 #radar{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px 12px;width:236px;padding:10px 12px;border-radius:16px;background:var(--card);box-shadow:0 6px 0 rgba(30,27,42,.18)}
 #radar-disco{position:relative;width:52px;height:52px;border-radius:50%;background:#1e3a4c;display:grid;place-items:center;overflow:hidden}
-#radar-disco::before{content:"";position:absolute;inset:0;border-radius:50%;border:4px solid var(--calor,#8fd0ea);animation:radar var(--pulso,3s) ease-out infinite}
-#radar-disco i{width:26px;height:26px;border:2px solid #fffcf4;border-radius:50%;background:var(--calor,#8fd0ea)}
+#radar-disco::before{content:"";position:absolute;inset:0;border-radius:50%;border:4px solid var(--calor,#a39d8c);animation:radar var(--pulso,3s) ease-out infinite}
+#radar-disco i{width:26px;height:26px;border:2px solid #fffcf4;border-radius:50%;background:var(--calor,#a39d8c)}
 #radar.parado #radar-disco::before{display:none}
 #radar.lendario #radar-disco{box-shadow:0 0 0 4px #e9b13b}
 @keyframes radar{from{transform:scale(.4);opacity:1}to{transform:scale(1.05);opacity:0}}
 @media (prefers-reduced-motion:reduce){#radar-disco::before{animation:none}}
 #radar p{margin:0;line-height:1.25}
 #radar b,#radar span{display:block}
+#radar span:empty{display:none}
 #radar b{font:700 18px/1.2 "Fredoka",system-ui,sans-serif}
 #radar span{font-size:14px;color:#4b475c}
-#radar [data-rumo=aquecer]{color:#a1321f;font-weight:800}
-#radar [data-rumo=arrefecer]{color:#23479c;font-weight:800}
 #radar select{grid-column:1/-1;width:100%;min-height:44px;padding:0 8px;border:2px solid #d8d3c4;border-radius:10px;background:#fff;color:var(--ink);font:700 16px "Nunito",system-ui,sans-serif;cursor:pointer}
 #radar select:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
 

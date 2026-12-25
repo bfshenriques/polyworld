@@ -7,7 +7,7 @@ import { auraOf, auraText, DEEDS } from "./aura";
 import { costHTML, RECIPES, TOOL_ICONS, type Inventory } from "./crafting";
 import type { Deeds } from "./deeds";
 import { FEATURES } from "./features";
-import { heatOf } from "./heat";
+import { radarHeat } from "./heat";
 import { setButton } from "./icons";
 import { isLegend, legendHours, legendOpen } from "./legends";
 
@@ -74,10 +74,10 @@ export function mountChallengesUI(seen: Set<string>, aided: Set<string>, deeds: 
     for (const [id, li] of warm) {
       const km = on.distance(id);
       if (km === null) continue;
-      const heat = heatOf(id, km);
-      li.style.setProperty("--calor", heat.color);
-      li.style.setProperty("--tinta", heat.ink);
-      li.querySelector(".calor")!.textContent = heat.label;
+      const heat = radarHeat(km);
+      li.style.setProperty("--calor", heat?.color ?? "#6b6880");
+      li.style.setProperty("--tinta", heat?.ink ?? "#fff");
+      li.querySelector(".calor")!.textContent = heat?.label ?? "Sem sinal";
     }
   };
   const drawCompass = () => {
