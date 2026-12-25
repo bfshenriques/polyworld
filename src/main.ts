@@ -21,7 +21,7 @@ import { buildBoat, Flight, type Destination } from "./plane";
 import { mountMapUI } from "./map";
 import { buildGround, SEA_FLOOR } from "./ground";
 import { buildIslands, Island, type IslandsFile } from "./islands";
-import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores, heat } from "./azores";
+import { AZORES, HIDEOUTS, buildCrater, buildDragon, describeAzores } from "./azores";
 import { AnimalModels, Herds, SPECIES, stand, theSpecies, turn, type Animal, type Beast, type SpeciesId } from "./animals";
 import { mountAnimalsUI, type FollowerRow } from "./animals-ui";
 import { Flock, MAX_FOLLOWERS, type Follower } from "./flock";
@@ -45,7 +45,9 @@ import { MOVES } from "./aura-moves";
 import { mountAuraUI } from "./aura-ui";
 import { CHALLENGES, mountChallengesUI, totalAura, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
+import { heatOf } from "./heat";
 import { legendHours } from "./legends";
+import { mountRadarUI } from "./radar";
 import { loadFaces, loadPlayer, saveFaces, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const BOAT = 3.5;          // vezes mais depressa no barco rápido
@@ -359,6 +361,8 @@ async function start() {
   const keys = new Set<string>();
   window.addEventListener("keydown", e => {
     const k = e.key.toLowerCase(), field = e.target as HTMLInputElement;
+    // depois de escolher no radar, as letras de andar voltam a ser do jogo; as setas ainda são da lista
+    if (field.tagName === "SELECT") { if (!"wasd".includes(k)) return; e.preventDefault(); field.blur(); }
     // a escrever um nome não se joga; num interruptor das Opções só o espaço é que é dele
     if ((field.tagName === "INPUT" && (field.type !== "checkbox" || k === " ")) || rocket.flying) return;
     if (climb || realm) {   // no pé de feijão ou no castelo dos gigantes só se anda e age
@@ -821,21 +825,41 @@ async function start() {
   const explored = new Explored(terrain, known);
 
   // ---------- Painel de desafios ----------
+  // O esconderijo do dragão é sorteado em cada jogo novo (e também num jogo gravado antes de haver dragão)
+  const dragonSpot = saved?.dragao && HIDEOUTS[saved.dragao.sitio] ? saved.dragao.sitio : Math.floor(Math.random() * HIDEOUTS.length);
+  const [lairLat, lairLon, findAt] = HIDEOUTS[dragonSpot];
+  const lair = azores.fromLatLon(lairLat, lairLon);
   let aim: ChallengeId | null = CHALLENGES.find(c => c.id === saved?.bussola)?.id ?? null;   // para onde aponta a bússola
+  // Os desafios a que se apontou a bússola antes de os descobrir. Num jogo de antes desta regra, o que já estava apontado não perde nada.
+  const aided = new Set<string>(saved?.comBussola ?? []);
+  let tracked: ChallengeId | null = CHALLENGES.find(c => c.id === saved?.radar && !seen.has(c.id))?.id ?? null;   // o que o radar segue; null é o mais próximo
   const deeds = deedsFrom(saved);
-  const auraNow = () => totalAura(seen, deeds);
-  const questsUI = mountChallengesUI(seen, deeds, inv, signal, {
+  const auraNow = () => totalAura(seen, aided, deeds);
+  // km até um desafio contar como encontrado. A Lua não fica em sítio nenhum.
+  const questDistance = (id: ChallengeId) => id === "dragao"
+    ? Math.max(0, Math.hypot(terrain.gap(pos.x, lair.x), lair.z - pos.z) - findAt) : landmarks.distance(id, pos.x, pos.z);
+  const track = (id: ChallengeId | null) => { tracked = id; saveSoon(); };
+  const questsUI = mountChallengesUI(seen, aided, deeds, inv, signal, {
     open: () => { craftUI.close(); showOptions(false); flagsUI?.close(); animalsUI?.close(); helpUI.close(); mapUI.close(); stopPlacing(); select(null); },
     made: () => say("Bússola pronta! Agora escolhe um desafio."),
     target: () => aim,
     point: id => {
       aim = id;
+      if (id && !seen.has(id)) aided.add(id);
       saveSoon();
       if (id) say(`A bússola aponta para: ${CHALLENGES.find(c => c.id === id)!.name}`);
     },
+    distance: questDistance,
+    radar: () => tracked,
+    track: id => {
+      track(id);
+      radarUI.update();
+      if (id) { screenUI.showRadar(); say(`O radar procura: ${CHALLENGES.find(c => c.id === id)!.name}`); }
+    },
   });
+  const radarUI = mountRadarUI(seen, signal, { distance: questDistance, chosen: () => tracked, choose: track });
   const discover = (id: ChallengeId) => {
-    const got = gain(auraOf(id), () => seen.add(id));
+    const got = gain(auraOf(id, aided.has(id)), () => { seen.add(id); if (tracked === id) tracked = null; });
     saveNow();
     say(CHALLENGES.find(c => c.id === id)!.found + got, true);
   };
@@ -925,6 +949,8 @@ async function start() {
     dragao: { sitio: dragonSpot, encontrado: dragon.awake },
     vistos: [...seen].filter(id => id !== "dragao"),
     bussola: aim,
+    comBussola: [...aided],
+    radar: tracked,
     bandeiras: flags,
     foguetao: rocketSite,
     animal: team ? team.save() : saved?.animal,
@@ -953,11 +979,7 @@ async function start() {
   window.addEventListener("pagehide", saveNow, { signal });
 
   // ---------- Desafios: o dragão dos Açores e os marcos do mundo ----------
-  // O esconderijo é sorteado em cada jogo novo (e também num jogo gravado antes de haver dragão)
   const crater = buildCrater(scene, azores);
-  const dragonSpot = saved?.dragao && HIDEOUTS[saved.dragao.sitio] ? saved.dragao.sitio : Math.floor(Math.random() * HIDEOUTS.length);
-  const [lairLat, lairLon, findAt] = HIDEOUTS[dragonSpot];
-  const lair = azores.fromLatLon(lairLat, lairLon);
   const dragon = buildDragon(scene, lair.x, lair.z, groundY, !!saved?.dragao?.encontrado);
   veg.clear(lair.x - 4, lair.z - 4, lair.x + 4, lair.z + 4);
 
@@ -1552,7 +1574,7 @@ async function start() {
     // O cartão é uma placa: um lugar, a seta e a distância, sem dizer o que lá está. Aponta para os Açores;
     // depois de descobertos, a quem anda fora de Portugal aponta Lisboa, para voltar a casa.
     // Com a bússola, aponta para o desafio escolhido.
-    let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth = "";
+    let to: { x: number; z: number } | null = null, title = "Açores", tip = "", warmth: ReturnType<typeof heatOf> | null = null;
     const compass = inv.has("bussola") ? aim : null;
     document.body.classList.toggle("com-bussola", !!compass);
     if (compass) {
@@ -1564,8 +1586,8 @@ async function start() {
       to = home; title = "Lisboa";
       tip = `a ${Math.round(Math.hypot(terrain.gap(pos.x, home.x), home.z - pos.z))} km`;
     } else if (onIsland) {
-      const h = heat(d);
-      tip = h.label; warmth = h.id;
+      warmth = heatOf("dragao", Math.max(0, d - findAt));
+      tip = warmth.label;
     } else {
       to = { x: azores.cx, z: azores.cz };
       if (here instanceof Island && here.info.azores) title = "Ilha do Pico";   // já se está nos Açores
@@ -1574,7 +1596,8 @@ async function start() {
     }
     questTitle.textContent = title;
     questTip.textContent = tip;
-    quest.dataset.calor = warmth;
+    quest.classList.toggle("com-calor", !!warmth);
+    if (warmth) { quest.style.setProperty("--calor", warmth.color); quest.style.setProperty("--tinta", warmth.ink); }
     questArrow.toggleAttribute("hidden", !to);
     if (!to) return;
     // a contar com o lado para onde a câmara está virada
@@ -1824,6 +1847,8 @@ async function start() {
       hudT = 0.25;
       explored.visit(pos.x, pos.z);
       flagsUI?.updateDistances();
+      radarUI.update();
+      if (questsUI.isOpen()) questsUI.drawHeat();
       hudPlace.textContent = whereIs(pos.x, pos.z);
       const ll = terrain.latLon(pos.x, pos.z);
       hudCoord.textContent = ll ? `${Math.abs(ll.lat).toFixed(2)}° ${ll.lat < 0 ? "S" : "N"}  ${Math.abs(ll.lon).toFixed(2)}° ${ll.lon < 0 ? "O" : "E"}` : "Mar alto";

@@ -6,7 +6,10 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 #app{position:fixed;inset:0}
 #mundo{width:100%;height:100%;display:block;outline:none;touch-action:none}
 #estado{position:absolute;inset:0;display:grid;place-items:center;font:700 20px "Fredoka",system-ui,sans-serif;color:#1e4a5c;background:linear-gradient(#9fd3e6,#cfe9d8);padding:24px;text-align:center}
-#hud{position:absolute;top:calc(68px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));background:var(--card);border-radius:16px;padding:12px 16px 12px;box-shadow:0 6px 0 rgba(30,27,42,.18);max-width:min(300px,calc(100vw - 24px))}
+/* à esquerda, por baixo dos botões: onde estou e o radar */
+#lado{position:absolute;top:calc(68px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));display:flex;flex-direction:column;align-items:flex-start;gap:14px;pointer-events:none}
+#lado>*{pointer-events:auto}
+#hud{background:var(--card);border-radius:16px;padding:12px 16px 12px;box-shadow:0 6px 0 rgba(30,27,42,.18);max-width:min(300px,calc(100vw - 24px))}
 #hud h1{font:700 22px/1 "Fredoka",system-ui,sans-serif;margin:0 0 6px}
 #hud h1 span{font-weight:500;font-size:13px;color:#6b6880;margin-left:4px}
 #lugar{margin:0;font-weight:800;font-size:16px;color:var(--accent)}
@@ -18,10 +21,7 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 #desafio p{margin:0;font-size:14px;line-height:1.25}
 #desafio b,#desafio span{display:block}
 #desafio span{color:#4b475c}
-#desafio[data-calor=frio] span,#desafio[data-calor=morno] span,#desafio[data-calor=quente] span,#desafio[data-calor=ferver] span{width:max-content;margin-top:3px;padding:2px 10px;border-radius:999px;font-weight:800;color:#fff;background:#2b6f9e}
-#desafio[data-calor=morno] span{background:#8a6414}
-#desafio[data-calor=quente] span{background:#b84e12}
-#desafio[data-calor=ferver] span{background:#b3211b}
+#desafio.com-calor span{width:max-content;margin-top:3px;padding:2px 10px;border-radius:999px;font-weight:800;background:var(--calor);color:var(--tinta)}
 #aviso{position:absolute;left:50%;top:calc(50% - 120px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:calc(100vw - 32px);text-align:center;pointer-events:none}
 #joy{position:absolute;left:calc(24px + env(safe-area-inset-left,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));width:120px;height:120px;border-radius:50%;background:rgba(255,252,244,.35);border:3px solid rgba(255,252,244,.8);display:none;place-items:center;touch-action:none}
 #knob{width:52px;height:52px;border-radius:50%;background:var(--card);box-shadow:0 4px 0 rgba(30,27,42,.25);pointer-events:none}
@@ -31,7 +31,7 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 
 
 /* ecrã de escolha */
-body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolher #ajuda,body.a-escolher #inv,body.a-escolher #acao{display:none!important}
+body.a-escolher #lado,body.a-escolher #canto,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolher #ajuda,body.a-escolher #inv,body.a-escolher #acao{display:none!important}
 #escolha{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #escolha h2{margin:0;text-align:center;font:700 clamp(26px,6vw,40px)/1.05 "Fredoka",system-ui,sans-serif;color:#17384a}
 .opcoes{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px;width:100%;margin:0 auto}
@@ -79,7 +79,7 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 .botoes button:focus-visible,#acao:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 
 /* o que se escolheu ver (screen.ts). O nome dos botões só se esconde à vista: os leitores de ecrã continuam a lê-lo */
-.sem-sitio #hud,.sem-posicao #hud dl,.sem-seta #desafio,.sem-inventario #inv{display:none}
+.sem-sitio #hud,.sem-posicao #hud dl,.sem-seta #desafio,.sem-radar #radar,.sem-inventario #inv{display:none}
 /* a bússola ligada vê-se sempre, mesmo com o resto do cartão fechado */
 .com-bussola #desafio{display:flex}
 .com-bussola.sem-sitio:not(.limpo) #hud{display:block}
@@ -88,9 +88,27 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 .com-bussola #desafio-seta{width:44px;height:44px;padding:7px;border:3px solid #c98a2b;border-radius:50%;background:#fffcf4}
 .sem-nomes :is(.botoes,#acao) .nome{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .sem-nomes .botoes button{width:44px;padding:0}
-.limpo :is(#hud,#botoes,#inv,#ajuda,#canto button:not(#esconder)){display:none}
+.limpo :is(#lado,#botoes,#inv,#ajuda,#canto button:not(#esconder)){display:none}
 .limpo #esconder{opacity:.75}
 .limpo #joy{opacity:.6}
+
+/* radar: um disco com a cor da distância, que pulsa mais depressa quanto mais perto se está */
+#radar{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:8px 12px;width:236px;padding:10px 12px;border-radius:16px;background:var(--card);box-shadow:0 6px 0 rgba(30,27,42,.18)}
+#radar-disco{position:relative;width:52px;height:52px;border-radius:50%;background:#1e3a4c;display:grid;place-items:center;overflow:hidden}
+#radar-disco::before{content:"";position:absolute;inset:0;border-radius:50%;border:4px solid var(--calor,#8fd0ea);animation:radar var(--pulso,3s) ease-out infinite}
+#radar-disco i{width:26px;height:26px;border:2px solid #fffcf4;border-radius:50%;background:var(--calor,#8fd0ea)}
+#radar.parado #radar-disco::before{display:none}
+#radar.lendario #radar-disco{box-shadow:0 0 0 4px #e9b13b}
+@keyframes radar{from{transform:scale(.4);opacity:1}to{transform:scale(1.05);opacity:0}}
+@media (prefers-reduced-motion:reduce){#radar-disco::before{animation:none}}
+#radar p{margin:0;line-height:1.25}
+#radar b,#radar span{display:block}
+#radar b{font:700 18px/1.2 "Fredoka",system-ui,sans-serif}
+#radar span{font-size:14px;color:#4b475c}
+#radar [data-rumo=aquecer]{color:#a1321f;font-weight:800}
+#radar [data-rumo=arrefecer]{color:#23479c;font-weight:800}
+#radar select{grid-column:1/-1;width:100%;min-height:44px;padding:0 8px;border:2px solid #d8d3c4;border-radius:10px;background:#fff;color:var(--ink);font:700 16px "Nunito",system-ui,sans-serif;cursor:pointer}
+#radar select:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
 
 /* inventário */
 #inv{position:absolute;left:50%;transform:translateX(-50%);width:max-content;bottom:calc(48px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:calc(100vw - 24px);pointer-events:none}
@@ -167,14 +185,14 @@ body.a-escolher #hud,body.a-escolher #canto,body.a-escolher #botoes,body.a-escol
 body.a-escolher .barra{display:none!important}
 
 /* no pé de feijão e no castelo dos gigantes: só o joystick, a ação, os avisos e o estado do gigante mais perto */
-body.nos-gigantes :is(#hud,#canto,#botoes,#ajuda,#inv,.barra,#oficina,.painel){display:none!important}
+body.nos-gigantes :is(#lado,#canto,#botoes,#ajuda,#inv,.barra,#oficina,.painel){display:none!important}
 body.a-subir :is(#joy,#acao){display:none!important}
 #gigante{position:absolute;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:8px 20px;border-radius:999px;background:#2b6f9e;color:#fff;font:700 20px "Fredoka",system-ui,sans-serif;text-align:center;pointer-events:none}
 #gigante[data-sono=acordar]{background:#ffd23a;color:var(--ink)}
 #gigante[data-sono=acordado]{background:#b3211b}
 
 /* viagem de foguetão: só se vê o céu e os avisos; a cortina escurece o ecrã ao mudar de cena */
-body.a-viajar :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
+body.a-viajar :is(#lado,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
 body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px));width:max-content;background:var(--card);color:var(--ink);font:700 19px "Fredoka",system-ui,sans-serif}
 #cortina{position:absolute;inset:0;background:#070b1d;opacity:0;pointer-events:none;transition:opacity .6s}
 #cortina.fechada{opacity:1}
@@ -241,9 +259,16 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 #desafios-lista [open] summary::after{margin-top:4px;transform:rotate(225deg)}
 #desafios-lista .completo summary{background:#2f6b2a}
 #desafios-lista ul{list-style:none;margin:0;padding:8px 0 4px;display:grid;gap:8px}
-#desafios-lista li{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;background:#ece6d6;color:#4b475c}
+#desafios-lista li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:52px;padding:6px 14px 6px 10px;border-radius:14px;background:#ece6d6;color:#4b475c}
 #desafios-lista i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fffcf4;color:#6b6880;font:700 18px "Fredoka",system-ui,sans-serif}
-#desafios-lista li div{flex:1}
+#desafios-lista li div{flex:1 1 150px}
+#desafios-lista li .acoes{flex:0 1 auto;display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+#desafios-lista li .acoes button{margin:0}
+#desafios-lista li.a-avisar .acoes{flex-basis:100%;justify-content:flex-end}
+#desafios-lista li p{margin:6px 0 0;font-size:15px;color:var(--ink)}
+/* quente ou frio: a cor no círculo e o nome dela ao lado */
+#desafios-lista li[style*="--calor"] i{background:var(--calor);color:var(--tinta)}
+#desafios-lista .calor{display:inline-block;margin-right:8px;padding:1px 8px;border-radius:999px;background:var(--calor);color:var(--tinta);font:700 14px "Fredoka",system-ui,sans-serif;white-space:nowrap}
 #desafios-lista b,#desafios-lista span{display:block}
 #desafios-lista b{font:700 17px "Fredoka",system-ui,sans-serif}
 #desafios-lista span{font-size:14px;font-weight:700}
@@ -311,6 +336,7 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 /* telemóvel deitado: o inventário em baixo, entre o joystick e a ação, para não tapar o painel */
 @media (pointer:coarse) and (max-height:480px){
   #inv{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #lado{flex-direction:row}
   #joy{width:100px;height:100px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
   .barra{bottom:calc(120px + env(safe-area-inset-bottom,0px))}
   #aviso.festa{bottom:calc(130px + env(safe-area-inset-bottom,0px))}
@@ -343,7 +369,7 @@ body.a-viajar #aviso{top:auto;bottom:calc(48px + env(safe-area-inset-bottom,0px)
 #desafios-lista em{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#eadff5;color:#56308a;font:700 14px "Fredoka",system-ui,sans-serif;white-space:nowrap}
 #aura-abrir{position:relative}
 #aura-abrir .conta{position:absolute;right:-5px;bottom:-5px;min-width:22px;padding:1px 6px;border-radius:999px;background:#56308a;color:#fff;font-size:13px;line-height:18px;text-align:center}
-body.a-ver-aura :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
+body.a-ver-aura :is(#lado,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.painel){display:none!important}
 #aura{position:absolute;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:min(480px,calc(100vw - 24px));padding:12px 16px;border-radius:18px;background:var(--card);box-shadow:0 6px 0 rgba(30,27,42,.18)}
 #aura .aura-medidor{flex:1}
 #aura button{flex:none;min-height:48px;padding:0 16px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;color:var(--ink);font:700 16px "Fredoka",system-ui,sans-serif;cursor:pointer}

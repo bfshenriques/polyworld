@@ -40,6 +40,8 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
+| `src/radar.ts` | O radar: quente ou frio para o desafio mais próximo ou para um escolhido |
+| `src/heat.ts` | A escala de quente e frio: as distâncias, as cores e os nomes |
 | `src/legends.ts` | Desafios lendários: a que horas se pode encontrar cada um |
 | `src/atlantis.ts` | A Atlântida: a cidade em anéis, e como sobe do mar e volta para o fundo |
 | `src/aura.ts` | Aura: quanto dá cada desafio e a escala de níveis |
@@ -93,7 +95,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 
 - **No telemóvel** o ecrã começa limpo: botões só com símbolo, e o inventário e o cartão do sítio fechados. A mochila e o alfinete abrem-nos e fecham-nos. **No computador** começa tudo à vista, com símbolo e nome.
 - O **olho** (ou H) esconde tudo menos ele próprio, o joystick e o botão de ação. Outro toque volta a mostrar o que lá estava. A tecla I abre e fecha o inventário.
-- Nas **Opções** escolhe-se o que se vê: onde estou, posição e altitude, seta para os Açores, inventário e nomes nos botões.
+- Nas **Opções** escolhe-se o que se vê: onde estou, posição e altitude, seta para os Açores, radar, inventário e nomes nos botões.
 - As escolhas ficam guardadas neste dispositivo (`terra.ecra`, no localStorage) e não se perdem ao recomeçar o jogo.
 - **Para outro botão:** um símbolo em `ICONS` (`src/icons.ts`) e `data-icon` no HTML, em `src/shell.html` e `index.html`.
 
@@ -118,8 +120,13 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 ## Desafios
 
-- O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver", arrumada por continente. Cada continente abre e fecha, e mostra quantos já foram vistos. De propósito, não diz mais nada sobre onde fica cada coisa.
+- O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver", arrumada por continente. Cada continente abre e fecha, e mostra quantos já foram vistos. Cada um por descobrir tem a cor de quente ou frio, mas a lista não diz a distância nem para que lado fica.
+- **Radar** (grátis, sem custo em Aura): o cartão à esquerda segue o desafio mais próximo por descobrir, sem dizer qual é, ou um que se escolha no próprio cartão ou em "Ativar radar", na lista. Mostra a cor, se se está a aquecer ou a arrefecer, e pulsa mais depressa ao perto. No vermelho o telemóvel vibra, se o browser deixar. O botão "Radar" minimiza-o.
+  - Só troca de desafio sozinho quando o que segue ficou bem mais longe do que outro (`FARTHER` e `MARGIN`, em `src/radar.ts`). Os lendários só contam dentro do horário, e têm um aro dourado. A Volta à Lua não entra, porque não fica em sítio nenhum.
+  - **Escala:** `STEPS` (nomes e cores) e `LIMITS` (até quantos km vai cada um), em `src/heat.ts`: 20, 100, 500, 2000 e 5000 km, contados até ao ponto em que o desafio é encontrado. A do dragão está em `SPECIAL`, mais apertada, porque a ilha é pequena.
+  - O desafio escolhido grava-se no campo `radar`.
 - **Bússola** (50 de cada material): faz-se uma vez, nesse painel. Depois, "Apontar" escolhe o desafio, já visto ou não, e a seta do cartão do canto passa a apontar para lá, com a distância. Troca-se ou desliga-se quando se quiser. Na Volta à Lua aponta para o foguetão, se houver um. O custo está em `RECIPES` (`src/crafting.ts`) e o desafio escolhido grava-se no campo `bussola`.
+- **A bússola tira metade da Aura** do desafio a que se aponta, se ainda estiver por descobrir (`WITH_COMPASS`, em `src/aura.ts`). O jogo avisa antes, e desligá-la não devolve os pontos. Os que já estavam descobertos ficam com a Aura toda. Gravam-se no campo `comBussola`; o que já estava apontado num jogo de antes desta regra não perde nada.
 - Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla, a escola de magia e o barco pirata, claro):
   - o Castelo de Guimarães, com a porta aberta para o pátio;
   - a Escola de Magia de Brumalva, nas Terras Altas da Escócia, com telhados em forma de chapéu de feiticeiro e sete feiticeiros a voar em vassouras à volta. Entra-se no pátio pela porta do sul. O nome, o castelo e os feiticeiros são inventados para este jogo: não pôr aqui nada de livros ou filmes;
@@ -321,7 +328,7 @@ O jogo grava sozinho no browser (IndexedDB, base de dados `polyworld`), por isso
 ## Os Açores e o dragão
 
 - A ilha do Pico fica no mar a oeste de Lisboa. Chega-se lá de jangada (12 madeira), a seguir a seta do cartão do canto. A viagem demora perto de 20 segundos: a distância real foi encurtada e a ilha está 2,5 vezes maior.
-- O dragão está a dormir num de 6 esconderijos, sorteado em cada jogo novo. Na ilha, o cartão diz se se está frio, morno, quente ou a ferver. Ao chegar perto ele acorda e o desafio fica cumprido.
+- O dragão está a dormir num de 6 esconderijos, sorteado em cada jogo novo. Na ilha, o cartão diz se se está quente ou frio, com a escala do radar (`src/heat.ts`). Ao chegar perto ele acorda e o desafio fica cumprido.
 - O esconderijo e o desafio cumprido gravam-se no registo do jogador (campo `dragao`). Os jogos gravados antes disto continuam a abrir.
 - As outras oito ilhas ficam à volta do Pico, também maiores do que na realidade. Faial, Pico e São Jorge estão quase nos sítios certos entre si. As outras estão do lado certo, mas mais perto, porque entre o Pico do jogo e Portugal não cabiam as distâncias verdadeiras. O Pico não mudou de sítio nem de relevo.
 

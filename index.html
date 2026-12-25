@@ -13,6 +13,7 @@
   <canvas id="mundo" touch-action="none"></canvas>
   <div id="estado">A carregar o motor 3D…</div>
 
+  <div id="lado">
   <section id="hud" aria-live="polite">
     <h1>Terra <span id="quem">protótipo</span></h1>
     <p id="lugar">—</p>
@@ -26,6 +27,12 @@
       <p><b id="desafio-titulo">Açores</b><span id="desafio-dica"></span></p>
     </div>
   </section>
+  <section id="radar" aria-label="Radar de desafios">
+    <div id="radar-disco" aria-hidden="true"><i></i></div>
+    <p><b id="radar-calor"></b><span id="radar-rumo"></span></p>
+    <select id="radar-escolha" aria-label="O que o radar procura"></select>
+  </section>
+  </div>
 
   <section id="escolha" hidden>
     <div>
@@ -52,6 +59,7 @@
     <button id="esconder" type="button">Esconder tudo</button>
     <button id="opcoes-abrir" type="button" data-icon="opcoes">Opções</button>
     <button id="sitio-abrir" type="button" data-icon="sitio">Onde estou</button>
+    <button id="radar-abrir" type="button" data-icon="radar">Radar</button>
   </div>
   <div id="botoes" class="botoes">
     <button id="fabricar" type="button" data-icon="fabricar">Fabricar</button>
@@ -100,6 +108,7 @@
         <label>Onde estou<input type="checkbox" role="switch" name="sitio"></label>
         <label class="parte">Posição, altitude e percurso<input type="checkbox" role="switch" name="posicao"></label>
         <label class="parte">Seta para os Açores<input type="checkbox" role="switch" name="seta"></label>
+        <label>Radar de desafios<input type="checkbox" role="switch" name="radar"></label>
         <label>Inventário<input type="checkbox" role="switch" name="inventario"></label>
         <label>Nomes nos botões<input type="checkbox" role="switch" name="nomes"></label>
       </fieldset>

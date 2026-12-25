@@ -37,14 +37,6 @@ export const HIDEOUTS: [number, number, number][] = [
   [38.45, -28.13, 7],    // leste
 ];
 
-// Quente ou frio, conforme a distância ao dragão
-export function heat(d: number) {
-  if (d < 16) return { id: "ferver", label: "A ferver!" };
-  if (d < 32) return { id: "quente", label: "Quente" };
-  if (d < 55) return { id: "morno", label: "Morno" };
-  return { id: "frio", label: "Frio" };
-}
-
 const M = B.MeshBuilder;
 function flat(scene: B.Scene, name: string, hex: string, glow = false) {
   const m = new B.StandardMaterial(name, scene);

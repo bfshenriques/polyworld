@@ -36,7 +36,7 @@ export const RECIPES: Recipe[] = [
   { id: "carroca", theme: "viagem", name: "Carroça", what: "Puxada por um cavalo, um boi ou um burro. Para domar um, dá-lhe 2 comida.", cost: { madeira: 10, pedra: 2 }, tool: true },
   { id: "barco", theme: "viagem", name: "Barco rápido", what: "Anda no mar três vezes mais depressa do que a jangada. O metal vem das rochas da serra, com uma picareta.", cost: { madeira: 25, metal: 1 }, tool: true },
   { id: "aviao", theme: "viagem", name: "Avião", what: "Voas para qualquer parte do mundo. Escolhes o destino no Mapa e ele vai sozinho.", cost: { madeira: 30, pedra: 5, metal: 3 }, tool: true },
-  { id: "bussola", name: "Bússola", what: "Aponta para o desafio que escolheres. Podes trocar quando quiseres.", cost: { madeira: 50, pedra: 50, agua: 50, comida: 50, metal: 50 }, tool: true },
+  { id: "bussola", name: "Bússola", what: "Aponta para o desafio que escolheres, mas esse passa a dar só metade da Aura.", cost: { madeira: 50, pedra: 50, agua: 50, comida: 50, metal: 50 }, tool: true },
 ];
 // desligadas em features.ts: não aparecem, mas quem já as fez não as perde
 const shown = (id: ItemId) =>

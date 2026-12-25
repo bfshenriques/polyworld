@@ -1,16 +1,18 @@
 // Painel de desafios: o que há para descobrir no mundo e o que já foi visto.
 // Está arrumado por continente, mas não diz mais do que isso sobre onde fica cada coisa: descobrir é que é o desafio.
-// Quem quiser ajuda faz a bússola, que aponta para o desafio escolhido.
+// Quem quiser ajuda tem o radar, que diz se está quente ou frio, e pode fazer a bússola, que aponta mesmo para o desafio
+// escolhido mas lhe tira metade da Aura.
 
 import { auraOf, auraText, DEEDS } from "./aura";
 import { costHTML, RECIPES, TOOL_ICONS, type Inventory } from "./crafting";
 import type { Deeds } from "./deeds";
 import { FEATURES } from "./features";
+import { heatOf } from "./heat";
 import { setButton } from "./icons";
 import { isLegend, legendHours, legendOpen } from "./legends";
 
 // Pela ordem em que aparecem no painel. Um continente ainda sem desafios não se mostra.
-const PLACES = {
+export const PLACES = {
   lendarios: "Lendários",      // os que só aparecem a certas horas (legends.ts), seja onde for
   europa: "Europa", africa: "África", asia: "Ásia", americaNorte: "América do Norte", americaSul: "América do Sul",
   oceania: "Oceânia", antartida: "Antártida", espaco: "Espaço",
@@ -45,16 +47,20 @@ const ALL = [
 export const CHALLENGES = ALL.filter(c => c.id !== "galinha" || FEATURES.feijao);
 export type ChallengeId = (typeof ALL)[number]["id"];
 
-// A Aura do jogador: os desafios que já fez e o resto que também dá Aura
-export const totalAura = (seen: Set<string>, deeds: Deeds) => deeds.points() + CHALLENGES.reduce((sum, c) => sum + (seen.has(c.id) ? auraOf(c.id) : 0), 0);
+// A Aura do jogador: os desafios que já fez (em "aided", os que fez com a bússola) e o resto que também dá Aura
+export const totalAura = (seen: Set<string>, aided: Set<string>, deeds: Deeds) =>
+  deeds.points() + CHALLENGES.reduce((sum, c) => sum + (seen.has(c.id) ? auraOf(c.id, aided.has(c.id)) : 0), 0);
 
 const COMPASS = RECIPES.find(r => r.id === "bussola")!;
 
-export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventory, signal: AbortSignal, on: {
+export function mountChallengesUI(seen: Set<string>, aided: Set<string>, deeds: Deeds, inv: Inventory, signal: AbortSignal, on: {
   open: () => void;
   made: () => void;                              // acabou de fazer a bússola
   target: () => ChallengeId | null;              // para onde a bússola aponta
   point: (id: ChallengeId | null) => void;       // escolheu um desafio, ou desligou-a
+  distance: (id: ChallengeId) => number | null;  // km até se encontrar, ou null se não estiver em sítio nenhum
+  radar: () => ChallengeId | null;               // o que o radar segue, se se escolheu um
+  track: (id: ChallengeId | null) => void;       // pôs o radar a seguir um desafio, ou desligou-o
 }) {
   const panel = document.getElementById("desafios")!;
   const button = document.getElementById("desafios-abrir")!;
@@ -62,6 +68,18 @@ export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventor
   const list = document.getElementById("desafios-lista")!;
   // os continentes abertos continuam abertos quando a lista se refaz; começa pelos lendários e pela Europa, onde o jogo começa
   const opened = new Set<string>(["lendarios", "europa"]);
+  let asking: ChallengeId | null = null;         // o desafio em que se está a avisar que a bússola tira Aura
+  const warm = new Map<ChallengeId, HTMLElement>();   // as linhas que mostram se está quente ou frio
+  const drawHeat = () => {
+    for (const [id, li] of warm) {
+      const km = on.distance(id);
+      if (km === null) continue;
+      const heat = heatOf(id, km);
+      li.style.setProperty("--calor", heat.color);
+      li.style.setProperty("--tinta", heat.ink);
+      li.querySelector(".calor")!.textContent = heat.label;
+    }
+  };
   const drawCompass = () => {
     const has = inv.has("bussola");
     compass.innerHTML = `${TOOL_ICONS.bussola}<div><h3>${COMPASS.name}</h3><p>${has ? "Escolhe um desafio e segue a seta." : COMPASS.what}</p>${
@@ -75,11 +93,13 @@ export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventor
       ? "Já viste tudo. Parabéns!" : `Já viste ${done} de ${CHALLENGES.length}. Explora o mundo para encontrares os outros.`;
     drawCompass();
     const top = panel.scrollTop;
+    warm.clear();
     list.replaceChildren(...(DEEDS.length ? [deedGroup()] : []), ...(Object.keys(PLACES) as PlaceId[]).flatMap(place => {
       const here = CHALLENGES.filter(c => c.place === place);
       return here.length ? [group(place, here)] : [];
     }));
     panel.scrollTop = top;
+    drawHeat();
   };
   // o que se pode repetir, para ganhar Aura sem depender dos desafios
   const deedGroup = () => {
@@ -113,24 +133,52 @@ export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventor
     li.classList.toggle("visto", ok);
     const text = document.createElement("div");
     const state = Object.assign(document.createElement("span"), { textContent: c.id === "lua" || c.id === "galinha" ? (ok ? "Já feito" : "Por fazer") : ok ? "Já visto" : "Por ver" });
-    state.append(Object.assign(document.createElement("em"), { textContent: `+${auraOf(c.id)} Aura` }));
+    state.append(Object.assign(document.createElement("em"), { textContent: `+${auraOf(c.id, aided.has(c.id))} Aura` }));
     text.append(Object.assign(document.createElement("b"), { textContent: c.name }), state);
     if (isLegend(c.id)) text.append(Object.assign(document.createElement("small"), { textContent: legendOpen(c.id) ? `Está lá agora! Só aparece ${legendHours(c.id)}.` : `Só aparece ${legendHours(c.id)}.` }));
+    if (aided.has(c.id)) text.append(Object.assign(document.createElement("small"), { textContent: "Com bússola: metade da Aura." }));
     li.append(Object.assign(document.createElement("i"), { textContent: ok ? "✓" : "?", ariaHidden: "true" }), text);
-    if (inv.has("bussola")) {
-      const aimed = on.target() === c.id;
-      const b = Object.assign(document.createElement("button"), { type: "button", textContent: aimed ? "Desligar" : "Apontar" });
-      b.setAttribute("aria-label", aimed ? `Desligar a bússola, que aponta para: ${c.name}` : `Apontar a bússola para: ${c.name}`);
-      li.classList.toggle("apontado", aimed);
-      b.addEventListener("click", () => {
-        on.point(aimed ? null : c.id);
-        if (aimed) refresh(); else show(false);   // fecha-se o painel para se ver a seta
-      });
-      li.append(b);
+    const button = (label: string, name: string, click: () => void, cls = "") => {
+      const b = Object.assign(document.createElement("button"), { type: "button", textContent: label, className: cls });
+      b.setAttribute("aria-label", name);
+      b.addEventListener("click", click);
+      return b;
+    };
+    const buttons = Object.assign(document.createElement("div"), { className: "acoes" });
+    const aimed = inv.has("bussola") && on.target() === c.id;
+    li.classList.toggle("apontado", aimed);
+    const point = () => { asking = null; on.point(c.id); show(false); };   // fecha-se o painel para se ver a seta
+    if (asking === c.id) {
+      li.classList.add("a-avisar");
+      text.append(Object.assign(document.createElement("p"), {
+        textContent: `Com a bússola, este desafio passa a dar ${auraOf(c.id, true)} Aura em vez de ${auraOf(c.id)}. Desligá-la depois não devolve os pontos.`,
+      }));
+      buttons.append(
+        button("Apontar", `Apontar a bússola para: ${c.name}`, point, "sim"),
+        button("Cancelar", "Não apontar a bússola", () => { asking = null; refresh(); }),
+      );
+    } else {
+      if (!ok && on.distance(c.id) !== null) {
+        const tracked = on.radar() === c.id;
+        text.querySelector("span")!.prepend(Object.assign(document.createElement("strong"), { className: "calor" }));
+        warm.set(c.id, li);
+        buttons.append(button(tracked ? "Desligar radar" : "Ativar radar", `${tracked ? "Desligar o radar de" : "Ativar o radar para"}: ${c.name}`, () => {
+          on.track(tracked ? null : c.id);
+          if (tracked) refresh(); else show(false);
+        }));
+      }
+      if (inv.has("bussola")) buttons.append(button(aimed ? "Desligar bússola" : "Apontar",
+        aimed ? `Desligar a bússola, que aponta para: ${c.name}` : `Apontar a bússola para: ${c.name}`, () => {
+          if (aimed) { on.point(null); refresh(); }
+          else if (ok || aided.has(c.id)) point();
+          else { asking = c.id; refresh(); }
+        }));
     }
+    if (buttons.childElementCount) li.append(buttons);
     return li;
   };
   const show = (v: boolean) => {
+    asking = null;
     if (v) {
       on.open();
       const aimed = CHALLENGES.find(c => c.id === on.target());
@@ -156,5 +204,5 @@ export function mountChallengesUI(seen: Set<string>, deeds: Deeds, inv: Inventor
   inv.onChange(() => { if (!panel.hidden && !inv.has("bussola")) drawCompass(); });
   show(false);
   refresh();
-  return { refresh, close: () => show(false), isOpen: () => !panel.hidden };
+  return { refresh, drawHeat, close: () => show(false), isOpen: () => !panel.hidden };
 }

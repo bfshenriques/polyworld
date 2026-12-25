@@ -12,6 +12,9 @@ const PER_CHALLENGE = 200;
 /** Quanto dá um desafio lendário (legends.ts). */
 const PER_LEGEND = 500;
 
+/** A parte que se recebe de um desafio a que se apontou a bússola. O radar não tira nada. */
+const WITH_COMPASS = 0.5;
+
 /** Desafios que dão mais ou menos do que os outros. Por exemplo: { lua: 400, galinha: 300 } */
 const SPECIAL: Partial<Record<ChallengeId, number>> = {};
 
@@ -46,7 +49,10 @@ const LEVELS: AuraLevel[] = [
 /** 10000 escreve-se "10 000". */
 export const auraText = (points: number) => points.toLocaleString("pt-PT");
 
-export const auraOf = (id: ChallengeId) => SPECIAL[id] ?? (isLegend(id) ? PER_LEGEND : PER_CHALLENGE);
+export function auraOf(id: ChallengeId, compass = false) {
+  const full = SPECIAL[id] ?? (isLegend(id) ? PER_LEGEND : PER_CHALLENGE);
+  return compass ? Math.round(full * WITH_COMPASS) : full;
+}
 
 /** O nível em que se está, o seguinte (se houver) e quanto dos pontos dele já se tem, de 0 a 1. */
 export function auraLevel(points: number) {
