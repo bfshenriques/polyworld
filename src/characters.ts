@@ -2,17 +2,15 @@
 // Cada personagem é descrita por uma ficha (CharacterDef): proporções, cabelo e cores.
 import * as B from "@babylonjs/core";
 import type { Pose } from "./aura-moves";
-import { mountFaceUI, type Faces } from "./face-ui";
-import { FEATURES } from "./features";
 import type { Face, Part } from "./head";
 
 export interface CharacterDef {
-  id: string;
-  defaultName: string;
+  id: string;                         // fica nos jogos gravados: não mudar
+  label: string;                      // o tema, por baixo do boneco no ecrã de escolha e nas Opções
   size: number;                       // altura relativa (1 = o mais alto)
   skin: string;
   hair: string;
-  hairStyle: "espetado" | "farto";
+  hairStyle: "espetado" | "farto" | "trancas" | "rabo";
   headband?: string;
   smile: "fechado" | "aberto";
   shirt: string;                      // cor principal da camisola
@@ -28,23 +26,47 @@ export interface CharacterDef {
   shoe: string;
   shoeAccent: string;
   shoeSole: string;
+  // o que só alguns têm
+  lashes?: boolean;                   // pestanas
+  hat?: { color: string; band: string };   // chapéu de palha
+  trousers?: string;                  // calças compridas, em vez de pernas à mostra e meias
+  bib?: string;                       // peitilho e alças das jardineiras
+  scarf?: string;
+  backpack?: string;
 }
 
-// As duas personagens, a partir da imagem de referência (só formas e cores gerais)
+// Os bonecos, pela ordem do menu rotativo. São todos inventados: não pôr aqui parecenças com personagens conhecidas.
+// Um boneco novo vai para o fim da lista.
 export const CHARACTERS: CharacterDef[] = [
   {
-    id: "azul", defaultName: "Jogador 1", size: 0.86,
+    id: "azul", label: "Futebol", size: 0.86,
     skin: "#e0a77a", hair: "#3b2418", hairStyle: "espetado", smile: "fechado",
     shirt: "#22389a", shirtPanel: "#d6263a", shirtStripe: "#f4f4f4", collar: "#1a2a78", sleeve: "#22389a",
     shorts: "#23232b", socks: "#f2f2f0", sockBand: "#f2c230", sockHigh: false,
     shoe: "#f1f1f4", shoeAccent: "#3550c8", shoeSole: "#e7e7ea",
   },
   {
-    id: "roxo", defaultName: "Jogador 2", size: 1,
+    id: "roxo", label: "Basquete", size: 1,
     skin: "#e6ad84", hair: "#3a2417", hairStyle: "farto", headband: "#eeeeee", smile: "aberto",
     shirt: "#1d1b22", collar: "#5b2a91", sleeve: "#1d1b22", undersleeve: "#5b2a91",
     shorts: "#2f9a8c", socks: "#151418", sockHigh: true,
     shoe: "#f2f0f2", shoeAccent: "#e889a8", shoeSole: "#3b4ea8",
+  },
+  {
+    id: "quinta", label: "Quinta", size: 0.8, lashes: true,
+    skin: "#b97a4e", hair: "#2a1a16", hairStyle: "trancas", smile: "aberto",
+    shirt: "#f0b43c", collar: "#d9952a", sleeve: "#f0b43c",
+    shorts: "#3f7f78", trousers: "#3f7f78", bib: "#3f7f78", socks: "#f2f2f0", sockHigh: false,
+    shoe: "#8a4b2c", shoeAccent: "#6b3820", shoeSole: "#3d2a20",
+    hat: { color: "#e6c878", band: "#3f7f78" },
+  },
+  {
+    id: "montanha", label: "Montanha", size: 1, lashes: true,
+    skin: "#f0c4a4", hair: "#d9a441", hairStyle: "rabo", smile: "fechado",
+    shirt: "#c43d6b", shirtPanel: "#f4d35e", collar: "#8f2a4c", sleeve: "#c43d6b", undersleeve: "#c43d6b",
+    shorts: "#2f3d63", trousers: "#2f3d63", socks: "#f2f2f0", sockHigh: false,
+    shoe: "#7b5a42", shoeAccent: "#f4d35e", shoeSole: "#3a2c24",
+    scarf: "#5fb3c9", backpack: "#e07b39",
   },
 ];
 
@@ -167,6 +189,9 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
       P.push(paint(place(ico(s, 0.03, 0), x * 0.21 + 0.03, HEAD + 0.07, 0.635), "#ffffff"));         // brilho
       P.push(paint(place(box(s, 0.2, 0.05, 0.05), x * 0.22, HEAD + 0.2, 0.55, 1, 1, 1, 0, 0, x * -0.12), d.hair)); // sobrancelhas
     }
+    if (d.lashes) for (const x of [-1, 1]) for (const i of [0, 1]) {
+      P.push(paint(place(box(s, 0.1, 0.03, 0.03), x * (0.285 + i * 0.015), HEAD + 0.085 - i * 0.05, 0.575, 1, 1, 1, 0, x * 0.4, x * (0.6 - i * 0.45)), "#2a1a14"));
+    }
     P.push(paint(place(ico(s, 0.08, 0), 0, HEAD - 0.08, 0.63, 1, 0.9, 0.8), d.skin));               // nariz
     // sorriso: meio disco virado para baixo
     const mouthR = d.smile === "aberto" ? 0.19 : 0.13;
@@ -188,7 +213,7 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
       }
       // franja curta para a frente
       for (const x of [-0.28, -0.08, 0.12, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.38, 0.4), new B.Vector3(x * 0.4, 0.35, 1), 0.3, 0.22, d.hair));
-    } else {
+    } else if (d.hairStyle === "farto") {
       P.push(paint(place(ico(s, 0.71), 0, HEAD + 0.18, -0.1, 1.05, 0.78, 1.05), d.hair));
       for (let i = 0; i < 22; i++) {
         const phi = (i / 22) * Math.PI * 2 + (i % 2) * 0.25;
@@ -199,6 +224,24 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
       }
       // franja a cair sobre a testa
       for (const x of [-0.32, -0.12, 0.1, 0.3]) P.push(spike(s, new B.Vector3(x, HEAD + 0.5, 0.3), new B.Vector3(x * 0.5, -0.15, 1), 0.32, 0.24, d.hair));
+    } else {
+      // cabelo liso: uma touca que deixa a testa à mostra, e o resto conforme o penteado
+      P.push(paint(place(ico(s, 0.68), 0, HEAD + 0.15, -0.12, 1.02, 0.9, 0.98), d.hair));
+      if (d.hairStyle === "trancas") for (const x of [-1, 1]) {
+        for (let i = 0; i < 4; i++) P.push(paint(place(ico(s, 0.16 - i * 0.015), x * (0.62 + i * 0.03), HEAD - 0.26 - i * 0.2, 0.08), d.hair));
+        P.push(paint(place(cyl(s, 0.08, 0.17, 0.17), x * 0.71, HEAD - 0.98, 0.08), d.hat?.band ?? d.collar));
+        P.push(paint(place(cyl(s, 0.18, 0.16, 0.04), x * 0.71, HEAD - 1.1, 0.08), d.hair));
+      }
+      if (d.hairStyle === "rabo") {
+        P.push(paint(place(cyl(s, 0.12, 0.24, 0.24), 0, HEAD - 0.02, -0.78, 1, 1, 1, Math.PI / 2 - 0.4), d.collar));
+        for (const [y, z, w] of [[-0.12, -0.9, 0.24], [-0.4, -0.96, 0.22], [-0.66, -0.94, 0.15]]) P.push(paint(place(ico(s, w), 0, HEAD + y, z, 1, 1.2, 0.9), d.hair));
+        for (const x of [-1, 1]) P.push(paint(place(ico(s, 0.15), x * 0.57, HEAD - 0.1, 0.2, 0.7, 1.9, 0.8), d.hair));
+      }
+    }
+    if (d.hat) {
+      P.push(paint(place(cyl(s, 0.07, 2.1, 2.2, 14), 0, HEAD + 0.4, -0.08, 1, 1, 1, -0.12), d.hat.color));
+      P.push(paint(place(cyl(s, 0.14, 1.28, 1.34, 12), 0, HEAD + 0.48, -0.09, 1, 1, 1, -0.12), d.hat.band));
+      P.push(paint(place(cyl(s, 0.36, 0.94, 1.26, 12), 0, HEAD + 0.7, -0.12, 1, 1, 1, -0.12), d.hat.color));
     }
     if (d.headband) {
       const band = M.CreateTorus("p", { diameter: 1.34, thickness: 0.11, tessellation: 10 }, s);
@@ -217,6 +260,21 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
     if (d.shirtPanel) P.push(paint(place(box(s, 0.32, 0.84, 0.04), 0, CHEST, 0.235), d.shirtPanel));
     if (d.shirtStripe) for (const x of [-0.18, 0.18]) P.push(paint(place(box(s, 0.045, 0.84, 0.045), x, CHEST, 0.232), d.shirtStripe));
     P.push(paint(place(cyl(s, 0.08, 0.42, 0.5, 6), 0, CHEST + 0.44, 0.02, 1, 1, 0.8), d.collar));
+    if (d.bib) {
+      P.push(paint(place(cyl(s, 0.3, 0.81, 0.78, 6), 0, CHEST - 0.28, 0, 1, 1, 0.65), d.bib));
+      P.push(paint(place(box(s, 0.46, 0.36, 0.05), 0, CHEST + 0.02, 0.24), d.bib));
+      P.push(paint(place(box(s, 0.26, 0.16, 0.03), 0, CHEST + 0.02, 0.27), d.collar));         // bolso
+      for (const x of [-0.19, 0.19]) for (const z of [-0.235, 0.235]) P.push(paint(place(box(s, 0.09, z > 0 ? 0.3 : 0.62, 0.05), x, CHEST + (z > 0 ? 0.3 : 0.14), z), d.bib));
+    }
+    if (d.scarf) {
+      P.push(paint(place(cyl(s, 0.2, 0.62, 0.7, 8), 0, CHEST + 0.46, 0.02, 1, 1, 0.9), d.scarf));
+      P.push(paint(place(box(s, 0.17, 0.5, 0.07), 0.17, CHEST + 0.16, 0.29, 1, 1, 1, 0, 0, 0.08), d.scarf));
+    }
+    if (d.backpack) {
+      P.push(paint(place(box(s, 0.62, 0.72, 0.3), 0, CHEST + 0.02, -0.4), d.backpack));
+      P.push(paint(place(box(s, 0.44, 0.28, 0.1), 0, CHEST - 0.12, -0.58), d.collar));
+      for (const x of [-0.27, 0.27]) P.push(paint(place(box(s, 0.08, 0.72, 0.05), x, CHEST + 0.04, 0.25), d.backpack));
+    }
     P.push(paint(place(cyl(s, 0.22, 0.2, 0.24, 6), 0, CHEST + 0.55, 0), d.skin));         // pescoço
     return P.concat(face ? photoHead(face) : ownHead());
   });
@@ -255,8 +313,10 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
   const legParts = (x: number): Piece[] => {
     const parts = [
       paint(place(cyl(s, 0.36, 0.34, 0.37, 6), 0, -0.14, 0), d.shorts),
-      paint(place(cyl(s, 0.62, 0.2, 0.22, 6), 0, -0.55, 0), d.skin),
-      paint(place(cyl(s, d.sockHigh ? 0.42 : 0.2, 0.225, 0.225, 6), 0, d.sockHigh ? -0.66 : -0.76, 0), d.socks),
+      ...(d.trousers ? [paint(place(cyl(s, 0.62, 0.32, 0.28, 6), 0, -0.55, 0), d.trousers)] : [
+        paint(place(cyl(s, 0.62, 0.2, 0.22, 6), 0, -0.55, 0), d.skin),
+        paint(place(cyl(s, d.sockHigh ? 0.42 : 0.2, 0.225, 0.225, 6), 0, d.sockHigh ? -0.66 : -0.76, 0), d.socks),
+      ]),
       paint(place(box(s, 0.32, 0.2, 0.5), 0, -0.93, 0.07), d.shoe),
       paint(place(box(s, 0.34, 0.06, 0.52), 0, -1.02, 0.07), d.shoeSole),
       paint(place(box(s, 0.04, 0.1, 0.3), x * 0.165, -0.92, 0.06), d.shoeAccent),
@@ -333,73 +393,4 @@ export function buildCharacter(scene: B.Scene, first: CharacterDef, photo?: Face
     },
     dispose() { root.dispose(); shadow.dispose(); mat.dispose(); sm.dispose(); },
   };
-}
-
-// ---------- Ecrã de escolha ----------
-// Mostra as personagens lado a lado num pequeno palco e espera pela escolha.
-// "faces" são as caras tiradas de fotos; "onFace" avisa quando uma muda.
-export function chooseCharacter(engine: B.Engine, names: string[], faces: Faces, onFace: () => void): Promise<number> {
-  const scene = new B.Scene(engine);
-  scene.clearColor = B.Color4.FromHexString("#9fd3e6ff");
-  const hemi = new B.HemisphericLight("ceu", new B.Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.6; hemi.groundColor = B.Color3.FromHexString("#6b7a60");
-  const sun = new B.DirectionalLight("sol", new B.Vector3(-0.5, -1, -0.8), scene); // de frente, para se verem as caras;
-  sun.intensity = 0.9; sun.diffuse = B.Color3.FromHexString("#fff1d6");
-
-  // palco: ilha de relva low poly
-  const stage = M.CreateCylinder("palco", { height: 0.6, diameterTop: 9, diameterBottom: 7.5, tessellation: 9 }, scene);
-  stage.position.y = -0.3; stage.convertToFlatShadedMesh();
-  const stMat = new B.StandardMaterial("palcoMat", scene);
-  stMat.diffuseColor = B.Color3.FromHexString("#7fae55"); stMat.specularColor = B.Color3.Black();
-  stage.material = stMat;
-
-  const chars = CHARACTERS.map((d, i) => {
-    const c = buildCharacter(scene, d, faces[d.id]);
-    const x = (i === 0 ? 1 : -1) * 1.55; // a câmara olha de frente, por isso o 1.º fica à esquerda no ecrã
-    c.root.position.set(x, 0, 0);
-    c.root.rotation.y = (i === 0 ? -1 : 1) * 0.18;
-    c.shadow.position.set(x, 0.01, 0);
-    return c;
-  });
-
-  const cam = new B.ArcRotateCamera("cam", Math.PI / 2, 1.38, 10, new B.Vector3(0, 1.5, 0), scene);
-  cam.fov = 0.6;
-  const fit = () => {
-    const aspect = engine.getRenderWidth() / engine.getRenderHeight();
-    cam.radius = aspect < 1 ? 8.6 / aspect : 8.5;
-    cam.target.y = aspect < 1 ? 1.9 : 1.55;
-  };
-  fit();
-  const onResize = () => { engine.resize(); fit(); };
-  window.addEventListener("resize", onResize);
-
-  let t = 0;
-  scene.onBeforeRenderObservable.add(() => {
-    t += engine.getDeltaTime() / 1000;
-    chars.forEach((c, i) => c.animate(0, 0, t + i));
-  });
-  engine.runRenderLoop(() => scene.render());
-
-  const panel = document.getElementById("escolha")!;
-  panel.hidden = false;
-  const ac = new AbortController();
-  const plays = names.map((_, i) => document.getElementById("esc" + i) as HTMLButtonElement);
-  document.getElementById("escolha-foto")!.hidden = !FEATURES.foto;
-  if (FEATURES.foto) CHARACTERS.forEach((d, i) => mountFaceUI(document.getElementById("cara" + i)!, faces[d.id] ?? null, ac.signal, f => {
-    if (f) faces[d.id] = f; else delete faces[d.id];
-    chars[i].setLook(d, faces[d.id]);
-    onFace();
-  }, on => { for (const b of plays) b.disabled = on; }));   // não se começa a jogar com uma foto a meio
-  return new Promise(resolve => {
-    names.forEach((_, i) => {
-      plays[i].addEventListener("click", () => {
-        ac.abort(); // desliga os dois botões, para não ficarem ativos na próxima ronda
-        panel.hidden = true;
-        window.removeEventListener("resize", onResize);
-        engine.stopRenderLoop();
-        scene.dispose();
-        resolve(i);
-      }, { signal: ac.signal });
-    });
-  });
 }

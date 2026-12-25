@@ -32,18 +32,33 @@ body{font:15px/1.4 "Nunito",system-ui,sans-serif;color:var(--ink)}
 
 /* ecrã de escolha */
 body.a-escolher #lado,body.a-escolher #canto,body.a-escolher #botoes,body.a-escolher #joy,body.a-escolher #ajuda,body.a-escolher #inv,body.a-escolher #acao{display:none!important}
-#escolha{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#escolha{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;padding:calc(18px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
 #escolha h2{margin:0;text-align:center;font:700 clamp(26px,6vw,40px)/1.05 "Fredoka",system-ui,sans-serif;color:#17384a}
-.opcoes{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:760px;width:100%;margin:0 auto}
-.opcao{pointer-events:auto;background:var(--card);border-radius:16px;padding:10px;display:grid;gap:6px;box-shadow:0 6px 0 rgba(30,27,42,.18)}
-.opcao label{font-size:13px;color:#6b6880}
-.opcao input{font:700 16px "Nunito",system-ui,sans-serif;min-height:44px;border:2px solid #d8d3c4;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);width:100%}
-.opcao input:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
-.opcao button{min-height:48px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:700 16px "Fredoka",system-ui,sans-serif;box-shadow:0 5px 0 #9c3a25;cursor:pointer}
-#escolha-foto{max-width:560px;margin:8px auto 0;text-align:center;font-weight:700;color:#17384a}
-.opcao button:disabled{opacity:.5;cursor:default}
-.opcao button:active{transform:translateY(3px);box-shadow:0 2px 0 #9c3a25}
-.opcao button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+/* o espaço livre onde se vê o boneco: a câmara de choose.ts ajusta-se a ele */
+#escolha-palco{flex:1;width:100%;max-width:760px;min-height:0;display:flex;align-items:center;justify-content:space-between}
+#escolha-palco button{pointer-events:auto;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:50%;background:var(--card);color:var(--accent);box-shadow:0 5px 0 rgba(30,27,42,.18);cursor:pointer}
+#escolha-palco svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}
+#escolha-palco button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(30,27,42,.18)}
+#escolha-painel{pointer-events:auto;width:100%;max-width:420px;padding:12px;border-radius:18px;background:var(--card);box-shadow:0 6px 0 rgba(30,27,42,.18)}
+#escolha-qual{margin:0;text-align:center;font:700 22px/1.1 "Fredoka",system-ui,sans-serif}
+#escolha-pontos{display:flex;justify-content:center;gap:8px;margin:8px 0 4px}
+#escolha-pontos i{width:10px;height:10px;border-radius:50%;background:#bdb7a6;transition:background .2s}
+#escolha-pontos i.este{background:var(--accent)}
+#escolha-painel label{font-size:14px;color:#4b475c}
+#escolha-nome{display:block;width:100%;min-height:46px;margin:2px 0 8px;padding:0 12px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;color:var(--ink);font:700 17px "Nunito",system-ui,sans-serif}
+#escolha-nome:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
+#escolha-foto>p{margin:6px 0 0;font-size:14px;line-height:1.3;color:#4b475c}
+#escolha-jogar{width:100%;min-height:50px;margin:10px 0 5px;border:0;border-radius:12px;background:var(--accent);color:#fff;font:700 18px "Fredoka",system-ui,sans-serif;box-shadow:0 5px 0 #9c3a25;cursor:pointer}
+#escolha-jogar:active{transform:translateY(3px);box-shadow:0 2px 0 #9c3a25}
+#escolha button:disabled{opacity:.5;cursor:default}
+#escolha button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+/* telemóvel deitado: o boneco à esquerda e o painel à direita */
+@media (max-height:560px) and (min-width:560px){
+  #escolha{display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(0,360px);gap:6px 14px}
+  #escolha h2{font-size:24px}
+  #escolha-palco{height:100%;margin:0 auto}
+  #escolha-painel{grid-area:1/2/3/3;align-self:center;max-height:100%;overflow-y:auto}
+}
 
 /* a cara de uma foto: no ecrã de escolha e nas Opções */
 .cara{display:flex;flex-wrap:wrap;gap:6px}
@@ -60,8 +75,8 @@ body.a-escolher #lado,body.a-escolher #canto,body.a-escolher #botoes,body.a-esco
 #opcoes-boneco label{font-size:13px;color:#6b6880}
 #opcoes-boneco input:not([type=file]){display:block;width:100%;min-height:44px;margin:2px 0 8px;padding:0 10px;border:2px solid #d8d3c4;border-radius:10px;background:#fff;color:var(--ink);font:700 16px "Nunito",system-ui,sans-serif}
 #opcoes-boneco input:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
-#boneco-corpo{display:flex;gap:6px;margin-bottom:6px}
-#boneco-corpo button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;margin:0;font:700 14px "Fredoka",system-ui,sans-serif}
+#boneco-corpo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+#boneco-corpo button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:66px;margin:0;padding:4px 0;font:700 13px "Fredoka",system-ui,sans-serif}
 #boneco-corpo button[aria-pressed=true]{background:#e1f0d6;border-color:#2f6b2a}
 #boneco-corpo button:disabled{opacity:.5;cursor:default}
 #boneco-corpo svg{width:32px;height:40px}

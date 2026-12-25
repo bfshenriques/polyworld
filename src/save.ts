@@ -31,8 +31,8 @@ export interface PlayerSave {
   formato: number;
   mapa: string;              // identifica o mapa (tamanho da grelha); outro mapa = jogo novo
   nome: string;
-  personagem: number;        // índice em CHARACTERS
-  personagemId: string;      // id da personagem, para confirmar que é a mesma
+  personagem: number;        // índice em CHARACTERS (já não se usa para abrir o jogo)
+  personagemId: string;      // id da personagem, que diz qual é
   pos: { x: number; y: number; z: number };
   direcao: number;
   percorrido: number;        // km
@@ -142,7 +142,7 @@ export function saveChunk(c: ChunkSave) {
   return run(WORLD, "readwrite", s => { s.put(c); });
 }
 
-// "Recomeçar": apaga o jogador e todas as alterações ao mundo. As caras ficam, como os nomes das personagens.
+// "Recomeçar": apaga o jogador e todas as alterações ao mundo. As caras ficam, como o nome e o último boneco.
 export async function clearSave() {
   const db = await open();
   if (!db) return;
