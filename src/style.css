@@ -349,3 +349,5 @@ body.a-ver-aura :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.
 #aura button{flex:none;min-height:48px;padding:0 16px;border:2px solid #d8d3c4;border-radius:12px;background:#fff;color:var(--ink);font:700 16px "Fredoka",system-ui,sans-serif;cursor:pointer}
 #aura button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media (max-height:480px){#aura{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px 14px}}
+#desafios-lista small{display:block;font-size:13px}
+#desafios-lista [data-id=jogar] summary{background:#56308a}

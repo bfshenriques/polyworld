@@ -41,6 +41,7 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
 | `src/aura.ts` | Aura: quanto dá cada desafio e a escala de níveis |
+| `src/deeds.ts` | O que dá Aura sem ser desafio, e quantas vezes já se fez |
 | `src/aura-moves.ts` | O que o boneco faz no "Ver Aura" |
 | `src/aura-ui.ts` | O medidor de Aura e o botão com os pontos |
 | `src/help.ts` | Painel de ajuda: o que falta para desbloquear cada coisa |
@@ -134,10 +135,12 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 ## Aura
 
-- Cada desafio dá Aura (10, para já). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
+- Cada desafio dá Aura (200, para já). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
+- Também dá Aura, sempre que se faz: domar um animal e criar uma cerca (10), montar o T-Rex e pilotar o avião (15). Está no painel, em "Aura a jogar".
+- Para não se ganhar sem fim no mesmo sítio: o T-Rex volta a contar depois de 1000 km montado nele, e o avião depois de 5000 km a pilotar (contam ao montar ou ao levantar voo seguinte). Uma cerca refeita no mesmo sítio e um animal solto e domado outra vez não contam.
 - O botão "Ver Aura" (ou a tecla U) põe o boneco em primeiro plano a fazer o movimento do nível em que está. Sai-se em "Fechar" ou começando a andar.
-- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` (quanto dá cada desafio), `SPECIAL` (os que dão mais ou menos) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
-- A Aura não se grava, conta-se a partir dos desafios feitos. Mudar um valor vale logo para os jogos já começados.
+- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` (quanto dá cada desafio), `SPECIAL` (os que dão mais ou menos), `ALL_DEEDS` (o resto que dá Aura) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
+- A Aura não se grava, conta-se a partir dos desafios feitos e das vezes que se fez o resto (campo `feitos`). Os jogos de antes disso começam com os animais, as cercas e o T-Rex que já têm. Mudar um valor vale logo para os jogos já começados.
 - **Para outro truque:** uma função em `MOVES`, em `src/aura-moves.ts`, e o nome dela em `move`, no nível.
 
 ## Ajuda

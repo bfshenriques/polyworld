@@ -1,5 +1,5 @@
 // O medidor de Aura, que aparece no painel de desafios e no "Ver Aura", e o botão com os pontos.
-import { auraLevel } from "./aura";
+import { auraLevel, auraText } from "./aura";
 import { setButton } from "./icons";
 
 export function mountAuraUI(signal: AbortSignal, on: { toggle: () => void; close: () => void }) {
@@ -9,11 +9,11 @@ export function mountAuraUI(signal: AbortSignal, on: { toggle: () => void; close
   const count = button.querySelector(".conta") ?? button.appendChild(Object.assign(document.createElement("b"), { className: "conta" }));
   const refresh = (points: number) => {
     const { level, next, progress } = auraLevel(points);
-    count.textContent = String(points);
+    count.textContent = auraText(points);
     document.querySelectorAll<HTMLElement>(".aura-medidor").forEach(m => {
       m.style.setProperty("--cor", level.color);
-      m.innerHTML = `<p><b>${level.name}</b><span>${points} Aura</span></p><div><i style="width:${progress * 100}%"></i></div><small>${
-        next ? `Faltam ${next.from - points} para: ${next.name}` : "Estás no nível mais alto!"}</small>`;
+      m.innerHTML = `<p><b>${level.name}</b><span>${auraText(points)} Aura</span></p><div><i style="width:${progress * 100}%"></i></div><small>${
+        next ? `Faltam ${auraText(next.from - points)} para: ${next.name}` : "Estás no nível mais alto!"}</small>`;
     });
   };
   button.addEventListener("click", on.toggle, { signal });
