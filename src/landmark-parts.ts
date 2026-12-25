@@ -4,12 +4,15 @@ import type { BeanStage } from "./beanstalk";
 import { box, paint } from "./characters";
 
 export type Ground = (x: number, z: number) => number;
+// Para onde a câmara olha, a partir do centro do marco: a que distância fica e de que lado (o ângulo dela)
+export interface Gaze { x: number; y: number; z: number; far: number; side: number }
 export interface Mountable { which: number; x: number; z: number; heading: number }
 // O que cada construtor devolve. As coordenadas são a partir do centro do marco.
 export interface Model {
   look: number;                                  // altura para onde a câmara olha quando se descobre
   far?: number;                                  // a que distância fica a câmara nesse momento, para o que não cabe no ecrã
   star?(): { x: number; z: number };             // para onde olha, se o mais importante não estiver no centro
+  gaze?(): Gaze | null;                          // o que a câmara deve seguir agora, para o que tem de se ver acontecer (null: nada)
   solid(x: number, z: number, y: number): boolean;   // aqui não se passa ("y": altura de quem passa, a partir do centro do marco)
   // chãos por cima do terreno onde se anda (rampas, escadas, andares): as alturas deles neste ponto. As beiras não se saltam.
   floors?(x: number, z: number): number[];
