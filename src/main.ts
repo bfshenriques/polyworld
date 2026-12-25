@@ -4,7 +4,8 @@ import * as B from "@babylonjs/core";
 import { buildVegetation, CHUNK } from "./vegetation";
 import { Builds, BLUEPRINTS, type Blueprint, isFlat, pieceName, pieceRes, wallCost, S as CELL, H as LEVEL, buildPiece, corners, facingOf, footprint, layout, makeMats, pieceKey, reseat, wallGround, type Piece } from "./building";
 import { showBehind } from "./silhouette";
-import { CHARACTERS, buildCharacter, chooseCharacter } from "./characters";
+import { CHARACTERS, buildCharacter } from "./characters";
+import { chooseCharacter, drawing } from "./choose";
 import { Inventory, mountInventoryUI, type Recipe } from "./crafting";
 import { mountFaceUI } from "./face-ui";
 import { drawIcons, setButton, type IconId } from "./icons";
@@ -122,13 +123,12 @@ class Joystick {
 }
 
 // ---------- Jogo ----------
-// nomes das personagens, guardados neste browser (se der)
-function loadNames() {
-  return CHARACTERS.map((c, i) => {
-    try { return localStorage.getItem("terra.nome" + i) || c.defaultName; } catch { return c.defaultName; }
-  });
-}
-function saveName(i: number, v: string) { try { localStorage.setItem("terra.nome" + i, v); } catch { /* sem armazenamento */ } }
+// O nome de quem joga e o último boneco, guardados neste browser (se der). Ficam ao recomeçar o jogo.
+const DEFAULT_NAME = "Jogador";
+const recall = (key: string) => { try { return localStorage.getItem("terra." + key) ?? ""; } catch { return ""; } };
+function remember(key: string, v: string) { try { localStorage.setItem("terra." + key, v); } catch { /* sem armazenamento */ } }
+// Dantes cada um dos dois bonecos tinha o seu nome (nome0 e nome1)
+const lastName = () => recall("nome") || recall("nome0") || recall("nome1");
 
 const speciesName = (id: SpeciesId) => SPECIES[id].name.toLowerCase();
 const capital = (t: string) => t[0].toUpperCase() + t.slice(1);
@@ -149,12 +149,10 @@ async function start() {
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
 
   // 1) escolher a personagem
-  const names = loadNames();
-  names.forEach((n, i) => {
-    const input = $<HTMLInputElement>("nome" + i);
-    input.value = n;
-    input.addEventListener("input", () => saveName(i, input.value.trim() || CHARACTERS[i].defaultName));
-  });
+  const newName = $<HTMLInputElement>("escolha-nome");
+  newName.placeholder = DEFAULT_NAME;
+  newName.addEventListener("input", () => remember("nome", newName.value.trim()));
+  newName.addEventListener("keydown", e => { if (e.key === "Enter") newName.blur(); });   // no telemóvel, fecha o teclado
   const terrainP = terrainFiles.then(([main, azores, europe, planetFile, islands]) => {
     const mainland = new Terrain(main);
     const eu = new Europe(europe, mainland);
@@ -177,13 +175,16 @@ async function start() {
   const azores = terrain.islands[0];   // o Pico, onde está o dragão
   // só conta a grelha de Portugal: acrescentar ilhas ou o resto do mundo não estraga os jogos já gravados
   const mapId = `${terrain.main.w}x${terrain.main.h}`;
-  let saved = await loadPlayer(mapId);
-  if (saved && CHARACTERS[saved.personagem]?.id !== saved.personagemId) saved = null;
+  const saved = await loadPlayer(mapId);
   status.hidden = true;
   const faces = await loadFaces();
-  let pick = saved ? saved.personagem : await chooseCharacter(engine, names, faces, () => void saveFaces(faces));
+  const bodyAt = (id: string) => Math.max(0, CHARACTERS.findIndex(c => c.id === id));   // pelo id, para a ordem da lista não contar
+  if (!saved) newName.value = lastName();
+  let pick = saved ? bodyAt(saved.personagemId) : await chooseCharacter(engine, bodyAt(recall("boneco")), faces, () => void saveFaces(faces));
   let def = CHARACTERS[pick];
-  let name = saved ? saved.nome : $<HTMLInputElement>("nome" + pick).value.trim() || def.defaultName;
+  let name = saved ? saved.nome : newName.value.trim() || DEFAULT_NAME;
+  remember("nome", name === DEFAULT_NAME ? "" : name);
+  remember("boneco", def.id);
   status.hidden = false;
   status.textContent = "A construir o terreno…";
   await new Promise(r => setTimeout(r, 30));
@@ -1868,9 +1869,9 @@ async function start() {
   const nameBox = $<HTMLInputElement>("boneco-nome");
   nameBox.value = name;
   nameBox.addEventListener("input", () => {
-    name = nameBox.value.trim() || def.defaultName;
+    name = nameBox.value.trim() || DEFAULT_NAME;
     $("quem").textContent = name;
-    saveName(pick, name);
+    remember("nome", nameBox.value.trim());
     saveSoon();
   }, { signal });
   nameBox.addEventListener("change", () => { nameBox.value = name; }, { signal });   // não fica em branco
@@ -1888,9 +1889,8 @@ async function start() {
   };
   const bodies = CHARACTERS.map((c, i) => {
     const b = Object.assign(document.createElement("button"), { type: "button" });
-    // um desenho simples: cabelo, cara, camisola e calções nas cores de cada um
-    b.innerHTML = `<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M5 9 4 4l4 1 1-4 3 3 3-3 1 4 4-1-1 5z" fill="${c.hair}"/><circle cx="12" cy="10" r="6" fill="${c.skin}"/><path d="M5 17h14v7H5z" fill="${c.shirt}"/><path d="M10 17h4v7h-4z" fill="${c.shirtPanel ?? c.shirt}"/><path d="M4 17h2.5v6H4zM17.5 17H20v6h-2.5z" fill="${c.undersleeve ?? c.sleeve}"/><path d="M6 24h12v5h-5v-3h-2v3H6z" fill="${c.shorts}"/></svg>`;
-    b.append(`Boneco ${i + 1}`);
+    b.innerHTML = drawing(c);
+    b.append(c.label);
     b.addEventListener("click", () => { if (i !== pick) changeBody(i); }, { signal });
     return b;
   });
@@ -1916,7 +1916,7 @@ async function start() {
     team?.setHip(1.07 * size);
     riding?.setHip(1.07 * size);
     flight.size = size;
-    saveName(pick, name);
+    remember("boneco", def.id);
     saveNow();
     showLook();
     showOff();

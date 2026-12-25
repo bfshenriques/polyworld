@@ -61,7 +61,8 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/trex.ts` | O bando de T-Rex do Montana |
 | `src/mammoths.ts` | Os mamutes gigantes da Antártida |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
-| `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
+| `src/characters.ts` | Os bonecos: as fichas (cores, penteado, chapéu…) e como se constroem e mexem |
+| `src/choose.ts` | O ecrã de novo jogo: o menu rotativo dos bonecos |
 | `src/photo.ts` | Lê uma foto no aparelho e encontra nela a cara e o cabelo |
 | `src/head.ts` | Faz a cara, o cabelo e a barba do boneco em triângulos, a partir do que se encontrou na foto |
 | `src/face-ui.ts` | Os botões para escolher a foto, pôr ou tirar a barba e voltar à cara de origem |
@@ -103,9 +104,16 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 
 O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades*), definidos em `THEMES`, em `src/crafting.ts`. Cada receita (`RECIPES`) e cada obra (`BLUEPRINTS`, em `src/building.ts`) diz em que separador aparece com o campo `theme`.
 
+## Escolher o boneco
+
+- Num jogo novo os bonecos estão numa roda: roda-se com as setas do ecrã ou do teclado, a arrastar, ou tocando num dos lados. Há uma só caixa para o nome, que vale para qualquer boneco.
+- A foto posta num boneco vai atrás para os outros enquanto se roda, menos para os que já têm uma sua. Só fica gravada no boneco em que se pôs e naquele com que se joga.
+- O nome e o último boneco ficam guardados neste browser (`terra.nome` e `terra.boneco`, no localStorage) e já aparecem ao recomeçar.
+- **Para outro boneco:** uma ficha no fim de `CHARACTERS` (`src/characters.ts`). O `id` fica nos jogos gravados, por isso não se muda. São todos inventados: não pôr aqui parecenças com personagens conhecidas.
+
 ## Mudar o boneco a meio do jogo
 
-- Nas Opções, em "O teu boneco": o nome, o boneco (1 ou 2) e a cara de uma foto. Muda logo, sem recomeçar, e não se perde nada.
+- Nas Opções, em "O teu boneco": o nome, o boneco (qualquer um dos quatro) e a cara de uma foto. Muda logo, sem recomeçar, e não se perde nada.
 - Ao trocar de boneco, a cara da foto vai atrás, a não ser que o outro já tenha uma sua.
 
 ## A cara de uma foto

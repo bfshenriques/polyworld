@@ -34,24 +34,22 @@
   </section>
   </div>
 
-  <section id="escolha" hidden>
-    <div>
-      <h2>Escolhe a personagem</h2>
-      <p id="escolha-foto">Dá-lhe a tua cara com uma foto de frente, sem chapéu. A foto não sai deste aparelho.</p>
+  <section id="escolha" hidden aria-label="Escolher o boneco">
+    <h2>Escolhe o teu boneco</h2>
+    <div id="escolha-palco">
+      <button id="escolha-antes" type="button" aria-label="Boneco anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+      <button id="escolha-depois" type="button" aria-label="Boneco seguinte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
     </div>
-    <div class="opcoes">
-      <div class="opcao">
-        <label for="nome0">Nome</label>
-        <input id="nome0" maxlength="16" autocomplete="off">
-        <div id="cara0" class="cara"></div>
-        <button id="esc0" type="button">Jogar com este</button>
+    <div id="escolha-painel">
+      <p id="escolha-qual" aria-live="polite"></p>
+      <div id="escolha-pontos" aria-hidden="true"></div>
+      <label for="escolha-nome">O teu nome</label>
+      <input id="escolha-nome" maxlength="16" autocomplete="off" enterkeyhint="done">
+      <div id="escolha-foto">
+        <div id="escolha-cara" class="cara"></div>
+        <p>Põe a tua cara no boneco: foto de frente, sem chapéu. Não sai deste aparelho.</p>
       </div>
-      <div class="opcao">
-        <label for="nome1">Nome</label>
-        <input id="nome1" maxlength="16" autocomplete="off">
-        <div id="cara1" class="cara"></div>
-        <button id="esc1" type="button">Jogar com este</button>
-      </div>
+      <button id="escolha-jogar" type="button">Jogar com este</button>
     </div>
   </section>
 
