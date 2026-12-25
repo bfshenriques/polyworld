@@ -40,6 +40,8 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/azores.ts` | A ilha do Pico: onde fica, o vulcão, o dragão e os esconderijos |
 | `src/islands.ts` | As ilhas com relevo próprio (as outras oito dos Açores, Madeira, Tenerife, Santorini, Páscoa, Galápagos, Tortuga e mais doze): nomes, natureza e animais |
 | `src/challenges.ts` | Painel de desafios: a lista do que há para ver e do que já foi visto |
+| `src/legends.ts` | Desafios lendários: a que horas se pode encontrar cada um |
+| `src/atlantis.ts` | A Atlântida: a cidade em anéis, e como sobe do mar e volta para o fundo |
 | `src/aura.ts` | Aura: quanto dá cada desafio e a escala de níveis |
 | `src/deeds.ts` | O que dá Aura sem ser desafio, e quantas vezes já se fez |
 | `src/aura-moves.ts` | O que o boneco faz no "Ver Aura" |
@@ -50,10 +52,12 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/world-landmarks.ts` | Marcos do resto do mundo: Muralha da China, Godzilla, pirâmides e Esfinge, pirâmides do México, argentinossauros e Castelo de Guimarães |
 | `src/magic-school.ts` | A Escola de Magia de Brumalva, na Escócia, e os feiticeiros a voar em vassouras |
 | `src/trojan-horse.ts`, `src/colossus.ts`, `src/acropolis.ts` | A Grécia antiga: o Cavalo de Troia, o Colosso de Rodes e o Parténon na Acrópole |
+| `src/pirate-ship.ts` | O Malagueta Brava, o barco pirata das Caraíbas |
 | `src/beanstalk.ts` | O pé de feijão da Dinamarca: o velhote, o canteiro e o pé de feijão |
 | `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
 | `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
 | `src/trex.ts` | O bando de T-Rex do Montana |
+| `src/mammoths.ts` | Os mamutes gigantes da Antártida |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/photo.ts` | Lê uma foto no aparelho e encontra nela a cara e o cabelo |
@@ -116,7 +120,7 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver", arrumada por continente. Cada continente abre e fecha, e mostra quantos já foram vistos. De propósito, não diz mais nada sobre onde fica cada coisa.
 - **Bússola** (50 de cada material): faz-se uma vez, nesse painel. Depois, "Apontar" escolhe o desafio, já visto ou não, e a seta do cartão do canto passa a apontar para lá, com a distância. Troca-se ou desliga-se quando se quiser. Na Volta à Lua aponta para o foguetão, se houver um. O custo está em `RECIPES` (`src/crafting.ts`) e o desafio escolhido grava-se no campo `bussola`.
-- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla e a escola de magia, claro):
+- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla, a escola de magia e o barco pirata, claro):
   - o Castelo de Guimarães, com a porta aberta para o pátio;
   - a Escola de Magia de Brumalva, nas Terras Altas da Escócia, com telhados em forma de chapéu de feiticeiro e sete feiticeiros a voar em vassouras à volta. Entra-se no pátio pela porta do sul. O nome, o castelo e os feiticeiros são inventados para este jogo: não pôr aqui nada de livros ou filmes;
   - o Parténon, em Atenas, no alto da Acrópole: sobe-se pela rampa do sul, passa-se a porta de colunas e entra-se no templo pelo lado nascente, onde está a estátua de Atena. O telhado sai da frente quando se está lá dentro;
@@ -127,6 +131,11 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
   - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;
   - as pirâmides do México: a asteca na Cidade do México e a maia em Chichén Itzá. São um só desafio (`quest`, em `SPOTS`): basta encontrar uma, e a bússola aponta para a mais próxima;
   - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro.
+- **Desafios lendários:** dão mais Aura (500) e só existem a certas horas do relógio do aparelho. No painel têm um grupo próprio, que diz as horas. Para outro: uma linha em `LEGENDS` (`src/legends.ts`), o desafio em `CHALLENGES` com `place: "lendarios"`, e o modelo a perguntar por `legendOpen`.
+  - A **Atlântida**, no meio do Atlântico, das 18h30 às 22h30: sobe do mar quando alguém se aproxima. Entra-se de barco pelo canal, do lado de Portugal, ou aterra-se lá de avião, e anda-se nela a pé (`deck`, em `landmark-parts.ts`). Acabadas as horas, só volta para o fundo depois de o jogador sair. Não se constrói lá nem se plantam bandeiras. O desenho vem da lenda antiga: não pôr aqui nada de filmes, livros ou outros jogos.
+  - o Malagueta Brava, um barco pirata a navegar às voltas a sul da Jamaica. O casco é uma malagueta e a bandeira é uma malagueta de pala com duas maracas. Para quando alguém se aproxima e dispara cocos dos canhões, sem fazer mal a ninguém. O nome, o barco e a tripulação são inventados para este jogo: não pôr aqui nada de livros ou filmes. A volta, a velocidade e o tempo entre salvas estão no início de `src/pirate-ship.ts`;
+  - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro;
+  - os mamutes gigantes da Antártida, no planalto ao pé da estação Vostok: a matriarca, dois adultos e duas crias. São mansos, e passa-se por baixo dos grandes, entre as patas. Por serem tão altos, a câmara afasta-se quando se descobrem (`far`, no modelo).
 - Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
@@ -140,11 +149,11 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 ## Aura
 
-- Cada desafio dá Aura (200, para já). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
+- Cada desafio dá Aura (200, para já; os lendários, 500). O painel de desafios diz quanto dá cada um, e o medidor mostra os pontos, o nível e o que falta para o seguinte.
 - Também dá Aura, sempre que se faz: domar um animal e criar uma cerca (10), montar o T-Rex e pilotar o avião (15). Está no painel, em "Aura a jogar".
 - Para não se ganhar sem fim no mesmo sítio: o T-Rex volta a contar depois de 1000 km montado nele, e o avião depois de 5000 km a pilotar (contam ao montar ou ao levantar voo seguinte). Uma cerca refeita no mesmo sítio e um animal solto e domado outra vez não contam.
 - O botão "Ver Aura" (ou a tecla U) põe o boneco em primeiro plano a fazer o movimento do nível em que está. Sai-se em "Fechar" ou começando a andar.
-- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` (quanto dá cada desafio), `SPECIAL` (os que dão mais ou menos), `ALL_DEEDS` (o resto que dá Aura) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
+- **Mudar valores:** tudo em `src/aura.ts`: `PER_CHALLENGE` e `PER_LEGEND` (quanto dá cada desafio, e cada lendário), `SPECIAL` (os que dão mais ou menos), `ALL_DEEDS` (o resto que dá Aura) e `LEVELS` (os níveis: pontos, nome, cor e movimento). A escala atual é provisória.
 - A Aura não se grava, conta-se a partir dos desafios feitos e das vezes que se fez o resto (campo `feitos`). Os jogos de antes disso começam com os animais, as cercas e o T-Rex que já têm. Mudar um valor vale logo para os jogos já começados.
 - **Para outro truque:** uma função em `MOVES`, em `src/aura-moves.ts`, e o nome dela em `move`, no nível.
 

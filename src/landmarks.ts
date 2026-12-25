@@ -1,10 +1,11 @@
 // Marcos espalhados pelo mundo, para descobrir a andar: um gigante viking, o Pai Natal,
-// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts, a escola de magia em magic-school.ts
-// e os da Grécia antiga em trojan-horse.ts, colossus.ts e acropolis.ts.
+// a Torre Eiffel em madeira e o Coliseu em madeira e pedra. Os do resto do mundo estão em world-landmarks.ts, os das ilhas estão em island-landmarks.ts, os T-Rex em trex.ts, os mamutes em mammoths.ts, o barco pirata em pirate-ship.ts,
+// a escola de magia em magic-school.ts e os da Grécia antiga em trojan-horse.ts, colossus.ts e acropolis.ts.
 // Para outro marco: uma função que o constrói e uma linha em SPOTS. Só é um desafio se o id estiver em challenges.ts;
 // os outros são cenário: não dão mensagem nem contam no painel.
 import * as B from "@babylonjs/core";
 import { acropolis } from "./acropolis";
+import { atlantis } from "./atlantis";
 import { beanPatch, type BeanStage } from "./beanstalk";
 import { CHALLENGES, type ChallengeId } from "./challenges";
 import { box, cyl, ico, merge, paint, place } from "./characters";
@@ -15,6 +16,8 @@ import { berlengaFort, bigWave, jumpingDolphins, knightsGate, komodoDragons, lag
 import { magicSchool } from "./magic-school";
 import type { World } from "./terrain";
 import { beam, face, floorOval, joint, v, type Ground, type Model, type Mountable } from "./landmark-parts";
+import { mammothHerd } from "./mammoths";
+import { pirateShip } from "./pirate-ship";
 import { rexPack } from "./trex";
 import { trojanHorse } from "./trojan-horse";
 import { argentinosaurs, aztecPyramid, gizaPyramids, godzilla, greatWall, guimaraesCastle, mayaPyramid, WALL_PATH } from "./world-landmarks";
@@ -409,10 +412,15 @@ const SPOTS: Spot[] = [
   { id: "piramides", lat: 29.98, lon: 31, found: 36, clear: 27, build: gizaPyramids },
   { id: "asteca", quest: "mexico", lat: 19.47, lon: -99.04, found: 22, clear: 14, build: aztecPyramid },
   { id: "maia", quest: "mexico", lat: 20.683, lon: -88.569, found: 22, clear: 14, build: mayaPyramid },
+  { id: "barcopirata", lat: 17.55, lon: -77.5, found: 38, clear: 12, build: pirateShip },
   { id: "argentinossauros", lat: -38.93, lon: -69.2, found: 32, clear: 25, build: argentinosaurs },
   { id: "partenon", lat: 37.98, lon: 23.72, found: 34, clear: 27, build: acropolis },
   { id: "cavalotroia", lat: 39.77, lon: 26.39, found: 27, clear: 21, build: trojanHorse },
   { id: "colosso", lat: 36.44, lon: 28.3, found: 30, clear: 13, build: colossus },
+  // no mar alto, longe de tudo. Só lá está às horas de legends.ts
+  { id: "atlantida", lat: 33.5, lon: -41, found: 46, clear: 34, build: atlantis },
+  // no planalto, que ali é liso, à vista de quem chega de avião à estação Vostok
+  { id: "mamutes", lat: -78.03, lon: 106.4, found: 50, clear: 40, build: mammothHerd },
   // nas ilhas, o sítio é o de um terreiro plano ("pads" em tools/build_islands.py)
   { id: "santana", island: "madeira", lat: 32.782, lon: -16.885, found: 13, clear: 7, build: santanaHouses },
   { id: "teide", island: "tenerife", lat: 28.2751, lon: -16.639, found: 6, clear: 4, build: teideCrater },
@@ -484,6 +492,8 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     }
     return best;
   };
+  const over = (px: number, pz: number) => list.find(l => l.model?.deck && Math.hypot(px - l.x, pz - l.z) < l.spot.clear);
+  world.deck = (px, pz) => { const l = over(px, pz); return l?.model!.deck!(px - l.x, pz - l.z) ?? null; };
   return {
     onHill: () => {},                                    // apareceu um monte: o que lá está em cima tem de subir
     list: list.map(({ spot, quest, x, z }) => ({ id: spot.id, quest, x, z })),
@@ -497,7 +507,7 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
       });
     })),
     // o desafio por descobrir que está mesmo ali, se houver
-    near: (px: number, pz: number) => list.find(l => l.quest && !l.spot.earned && l.model && l.since < 0 && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
+    near: (px: number, pz: number) => list.find(l => l.quest && !l.spot.earned && l.model && l.since < 0 && (l.model.ready?.() ?? true) && away(l.spot, px - l.x, pz - l.z) < l.spot.found)?.quest ?? null,
     find(id: ChallengeId, px: number, pz: number) {
       const same = list.filter(l => l.quest === id), gap = (l: Landmark) => Math.hypot(px - l.x, pz - l.z);
       if (!same.length) return;
@@ -516,8 +526,8 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     lendRex(which: number | null) { lent = which; for (const l of list) l.model?.pack?.lend(lent); },
     setBean(stage: BeanStage, grow = false) { bean = stage; for (const l of list) l.model?.bean?.(stage, grow); },
     // para onde olha a câmara enquanto dura a festa da descoberta
-    get far() { return party && party.mark.since < PARTY ? party.mark.model?.far ?? 0 : 0; },
     get showing() { return party && party.mark.since < PARTY ? party.center : null; },
+    get showingFrom() { return (party && party.mark.since < PARTY && party.mark.model?.far) || 0; },
     // não se atravessam, mas quem estiver lá dentro (de um jogo gravado, por exemplo) consegue sair
     // "y" é a altura de quem passa, para os marcos com vários andares
     blocks: (x0: number, z0: number, x1: number, z1: number, y?: number) => list.some(l => {
@@ -534,6 +544,19 @@ export function buildLandmarks(scene: B.Scene, world: World, ground: Ground, see
     }),
     level,
     occupied: (px: number, pz: number) => list.some(l => away(l.spot, px - l.x, pz - l.z) < l.spot.clear),
+    // aterra-se nos marcos que têm chão próprio, longe do que não se atravessa
+    canLand(px: number, pz: number) {
+      const l = over(px, pz);
+      return !!l?.model!.ready?.() && [[0, 0], [1.4, 0], [-1.4, 0], [0, 1.4], [0, -1.4]].every(([i, j]) => {
+        const x = px - l.x + i, z = pz - l.z + j;
+        return l.model!.deck!(x, z) !== null && !l.model!.solid(x, z, ground(px, pz) - l.root.position.y);
+      });
+    },
+    // o que um marco tem para dizer ao jogador, se houver alguma coisa
+    news() {
+      for (const l of list) { const n = l.root.isEnabled() ? l.model?.news?.() : null; if (n) return n; }
+      return null;
+    },
     animate(time: number, dt: number, px: number, pz: number, py = 0) {
       for (const l of list) {
         const on = Math.hypot(px - l.x, pz - l.z) < VIEW;

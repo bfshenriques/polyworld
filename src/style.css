@@ -351,3 +351,4 @@ body.a-ver-aura :is(#hud,#canto,#botoes,#joy,#ajuda,#inv,#acao,.barra,#oficina,.
 @media (max-height:480px){#aura{bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px 14px}}
 #desafios-lista small{display:block;font-size:13px}
 #desafios-lista [data-id=jogar] summary{background:#56308a}
+#desafios-lista [data-id=lendarios]:not(.completo) summary{background:#8a5a06}

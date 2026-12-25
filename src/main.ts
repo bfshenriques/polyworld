@@ -45,6 +45,7 @@ import { MOVES } from "./aura-moves";
 import { mountAuraUI } from "./aura-ui";
 import { CHALLENGES, mountChallengesUI, totalAura, type ChallengeId } from "./challenges";
 import { BUILD, keepUpdated } from "./update";
+import { legendHours } from "./legends";
 import { loadFaces, loadPlayer, saveFaces, savePlayer, loadWorld, saveChunk, loadExplored, saveExplored, clearSave, SAVE_FORMAT, type PlayerSave, type ChunkSave } from "./save";
 
 const BOAT = 3.5;          // vezes mais depressa no barco rápido
@@ -314,6 +315,8 @@ async function start() {
     setBeta = camera.beta;
   };
 
+  let zoomBack: number | null = null;   // a distância da câmara antes de se afastar para mostrar um marco
+
   // Estado do jogador
   const pos = new B.Vector3();
   let heading = 0, walkT = 0, fallV = 0, airborne = 0, distance = 0;
@@ -328,6 +331,7 @@ async function start() {
   };
 
   const whereIs = (x: number, z: number) => {
+    if (terrain.deck(x, z) !== null) return "Atlântida";
     const ll = terrain.latLon(x, z);
     const patch = terrain.patchAt(x, z);
     if (patch instanceof Island) return patch.describe(x, z);
@@ -800,6 +804,7 @@ async function start() {
     let x = pos.x + Math.sin(heading) * 1.6, z = pos.z + Math.cos(heading) * 1.6;
     if (!firm(x, z) || rocket.near(x, z) || builds.blocks(pos.x, pos.z, x, z, 0.45)) { x = pos.x; z = pos.z; }
     if (airborne || !firm(x, z)) { say("As bandeiras plantam-se em terra firme."); return; }
+    if (terrain.deck(x, z) !== null) { say("Aqui não: esta cidade volta para o fundo do mar."); return; }
     if (flags.some(f => Math.hypot(f.x - x, f.z - z) < 3)) { say("Já tens uma bandeira aqui."); return; }
     if (!inv.pay(FLAG_OPTION.cost)) return;
     for (const it of veg.inside(x - 0.6, z - 0.6, x + 0.6, z + 0.6)) if (it.kind !== "nascente") take(it);
@@ -1282,7 +1287,7 @@ async function start() {
   const hasBoat = () => FEATURES.barco && inv.has("barco");
   const canSail = () => inv.has("jangada") || hasBoat();
   // aterra-se em terra, longe das paredes, dos marcos e do covil do dragão
-  const flight = new Flight(scene, terrain, (x, z) => !landmarks.occupied(x, z) && !rocket.near(x, z, 3) && Math.hypot(x - lair.x, z - lair.z) > 6
+  const flight = new Flight(scene, terrain, (x, z) => (!landmarks.occupied(x, z) || landmarks.canLand(x, z)) && !rocket.near(x, z, 3) && Math.hypot(x - lair.x, z - lair.z) > 6
     && ![[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => builds.blocks(x - dx, z - dz, x + dx, z + dz, 0.6)), def.size * PLAYER_SCALE);
   const flyBtn = $("voar");
   let walkRadius = 0;           // a distância da câmara antes de levantar voo
@@ -1554,7 +1559,7 @@ async function start() {
       to = aimAt(compass);
       title = CHALLENGES.find(c => c.id === compass)!.name;
       const far = to && Math.round(Math.hypot(terrain.gap(pos.x, to.x), to.z - pos.z));
-      tip = far === null ? "Precisas de um foguetão." : (compass === "lua" ? "Foguetão " : "") + (far > 2 ? `a ${far} km` : "mesmo aqui");
+      tip = far === null ? "Precisas de um foguetão." : (compass === "lua" ? "Foguetão " : "") + (far > 2 ? `a ${far} km` : "mesmo aqui") + (legendHours(compass) && `, ${legendHours(compass)}`);
     } else if (dragon.awake && here !== terrain.main) {
       to = home; title = "Lisboa";
       tip = `a ${Math.round(Math.hypot(terrain.gap(pos.x, home.x), home.z - pos.z))} km`;
@@ -1637,7 +1642,6 @@ async function start() {
   saveNow();
   saveGame = saveNow;
   let lastSaved = pos.clone(), saveT = 0;
-  let radiusWas: number | null = null;     // a distância da câmara antes de mostrar um marco grande
   const camp = { x: pos.x, z: pos.z };
   let targetT = 0, needT = 0, penT = performance.now();
 
@@ -1777,6 +1781,8 @@ async function start() {
     ground3d.update(pos, false, flight.active ? 3 : 1);
     veg.update(pos);
     landmarks.animate(performance.now() / 1000, dt, pos.x, pos.z, pos.y);
+    const news = landmarks.news();
+    if (news) say(news, false, 5000);
     // o mar acompanha o jogador, para nunca acabar
     water.position.x = seabed.position.x = pos.x;
     water.position.z = seabed.position.z = pos.z;
@@ -1788,18 +1794,20 @@ async function start() {
     if (placing) updatePlacing();
     targetT -= dt;
     if (targetT <= 0) { targetT = 0.12; findTarget(); refreshBall(); collectFood(); }
+    if (fire) fire.node.position.y = floorY(fire.x, fire.z);   // na Atlântida o chão sobe e desce
     if (fire) fire.flames.forEach((f, i) => (f.scaling.y = 0.85 + Math.sin(performance.now() / 90 + i * 2) * 0.15));
     // quando se descobre alguma coisa, a câmara mostra-a durante uns segundos
     const reveal = aura ? null : dragon.waking ? dragon.center : landmarks.showing ?? (performance.now() < growing ? new B.Vector3(beanAt!.x, terrain.heightAt(beanAt!.x, beanAt!.z) + 12, beanAt!.z) : null);
     const look = reveal ?? pos.add(new B.Vector3(0, aura ? aura.height : riding?.on === "trex" ? 4 : riding?.on ? 1.8 : 1, 0));
     // mexer no alvo "no sítio": atribuir camera.target = ... mantém a câmara parada e só a roda
     camera.target.copyFrom(B.Vector3.Lerp(camera.target, look, Math.min(1, dt * (reveal ? 3 : 8))));
-    // os marcos muito grandes veem-se de mais longe, e depois a câmara volta para onde estava
-    const far = reveal ? landmarks.far : 0;
-    if (far > camera.radius) { radiusWas ??= camera.radius; camera.radius += (far + 0.5 - camera.radius) * Math.min(1, dt * 2.5); }
-    else if (!reveal && radiusWas !== null) {
-      camera.radius += (radiusWas - camera.radius) * Math.min(1, dt * 4);
-      if (aura || airborne || Math.abs(camera.radius - radiusWas) < 0.5) radiusWas = null;
+    // o que é mesmo enorme vê-se de mais longe; depois a câmara volta à distância que tinha
+    const wide = reveal ? landmarks.showingFrom : 0;
+    if (wide > camera.radius && zoomBack === null) zoomBack = camera.radius;
+    if (zoomBack !== null && !aura) {
+      const to = wide || zoomBack;
+      camera.radius += (to - camera.radius) * Math.min(1, dt * 2.5);
+      if (!wide && Math.abs(camera.radius - to) < 0.3) zoomBack = null;
     }
     clearView(dt);
 

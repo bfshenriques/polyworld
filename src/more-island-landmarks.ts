@@ -222,6 +222,16 @@ export const bigWave: Build = (s, root, mat, ground) => {
 };
 
 // ---------- Noronha: os golfinhos ----------
+// Um golfinho virado para +z
+export function dolphin(s: B.Scene, parent: B.TransformNode, mat: B.Material, back: string) {
+  const d = joint(s, parent, 0, 0, 0), P: B.Mesh[] = [];
+  P.push(paint(place(ico(s, 0.55, 2), 0, 0, 0, 0.8, 0.85, 2.3), back), paint(place(ico(s, 0.5, 2), 0, -0.13, 0.1, 0.72, 0.75, 2.1), "#dfe8ee"));
+  P.push(paint(place(cyl(s, 0.7, 0.12, 0.26, 6), 0, -0.05, 1.4, 1, 1, 1, Math.PI / 2), back), paint(place(cyl(s, 0.65, 0, 0.5, 3), 0, 0.6, -0.15, 0.3, 1, 1, -0.5), back));
+  P.push(paint(place(box(s, 1.2, 0.09, 0.42), 0, 0.02, -1.4), back));
+  for (const e of [-1, 1]) P.push(paint(place(box(s, 0.6, 0.07, 0.28), e * 0.55, -0.2, 0.4, 1, 1, 1, 0, e * 0.5, -e * 0.5), back), paint(place(ico(s, 0.06, 0), e * 0.33, 0.12, 0.92), DARK));
+  merge("golfinho", P, mat).parent = d;
+  return d;
+}
 export const jumpingDolphins: Build = (s, root, mat, ground) => {
   const low = lower(root, ground), P: B.Mesh[] = [];
   const sea = openSea(root, ground, 5, 6), bay = afloat(s, root, sea.x, sea.z, sea.a);
@@ -234,13 +244,8 @@ export const jumpingDolphins: Build = (s, root, mat, ground) => {
   P.push(paint(place(cyl(s, 2.4, 0.12, 0.14), -1.7, 1.4, -1), WOOD), paint(place(cyl(s, 0.8, 0.1, 2.6, 8), -1.7, 2.7, -1), STRAW));
   merge("miradouro", P.splice(0), mat).parent = deck;
   const pod = Array.from({ length: 5 }, (_, i) => {
-    const d = joint(s, bay, 0, 0, 0), back = i % 2 ? "#5f7f9c" : "#54738f";
+    const d = dolphin(s, bay, mat, i % 2 ? "#5f7f9c" : "#54738f");
     d.scaling.setAll(i === 4 ? 0.65 : 1);
-    P.push(paint(place(ico(s, 0.55, 2), 0, 0, 0, 0.8, 0.85, 2.3), back), paint(place(ico(s, 0.5, 2), 0, -0.13, 0.1, 0.72, 0.75, 2.1), "#dfe8ee"));
-    P.push(paint(place(cyl(s, 0.7, 0.12, 0.26, 6), 0, -0.05, 1.4, 1, 1, 1, Math.PI / 2), back), paint(place(cyl(s, 0.65, 0, 0.5, 3), 0, 0.6, -0.15, 0.3, 1, 1, -0.5), back));
-    P.push(paint(place(box(s, 1.2, 0.09, 0.42), 0, 0.02, -1.4), back));
-    for (const e of [-1, 1]) P.push(paint(place(box(s, 0.6, 0.07, 0.28), e * 0.55, -0.2, 0.4, 1, 1, 1, 0, e * 0.5, -e * 0.5), back), paint(place(ico(s, 0.06, 0), e * 0.33, 0.12, 0.92), DARK));
-    merge("golfinho", P.splice(0), mat).parent = d;
     const splash = joint(s, bay, 0, 0.1, 0);
     for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2; P.push(paint(place(ico(s, 0.2, 0), Math.cos(a) * 0.7, 0.1 + (k % 2) * 0.25, Math.sin(a) * 0.7), "#eafafd")); }
     merge("salpico", P.splice(0), mat).parent = splash;

@@ -8,7 +8,7 @@ export interface Mountable { which: number; x: number; z: number; heading: numbe
 // O que cada construtor devolve. As coordenadas são a partir do centro do marco.
 export interface Model {
   look: number;                                  // altura para onde a câmara olha quando se descobre
-  far?: number;                                  // a que distância fica então a câmara, pelo menos, para caber tudo
+  far?: number;                                  // a que distância fica a câmara nesse momento, para o que não cabe no ecrã
   star?(): { x: number; z: number };             // para onde olha, se o mais importante não estiver no centro
   solid(x: number, z: number, y: number): boolean;   // aqui não se passa ("y": altura de quem passa, a partir do centro do marco)
   // chãos por cima do terreno onde se anda (rampas, escadas, andares): as alturas deles neste ponto. As beiras não se saltam.
@@ -17,6 +17,11 @@ export interface Model {
   // os T-Rex: o mais próximo que se pode montar, e o que está emprestado ao jogador (null: nenhum)
   pack?: { nearest(x: number, z: number, reach: number): Mountable | null; lend(which: number | null): void };
   bean?(stage: BeanStage, grow: boolean): void;  // o pé de feijão: em que ponto está, e se é para o ver crescer
+  // para o que não está sempre lá, como a Atlântida: já se pode descobrir? E o chão que tem por cima do mar (null onde é água),
+  // que passa a contar como terra. "news" é um aviso para o jogador, que só se entrega uma vez
+  ready?(): boolean;
+  deck?(x: number, z: number): number | null;
+  news?(): string | null;
   // "since" são os segundos desde a descoberta (Infinity se já vem de um jogo gravado, -1 se falta descobrir)
   animate?(time: number, dt: number, px: number, pz: number, since: number, py: number): void;
 }
