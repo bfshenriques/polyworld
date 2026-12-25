@@ -39,6 +39,7 @@ const ALL = [
   { id: "godzilla", place: "asia", name: "Godzilla", found: "Encontraste o Godzilla!" },
   { id: "mexico", place: "americaNorte", name: "Pirâmides astecas e maias", found: "Encontraste as pirâmides do México!" },
   { id: "barcopirata", place: "americaNorte", name: "Barco pirata Malagueta Brava", found: "Encontraste o Malagueta Brava, o barco pirata!" },
+  { id: "canaveral", place: "americaNorte", name: "Centro de lançamento de foguetões", found: "Descolagem! Encontraste o centro de lançamento do Cabo Canaveral!" },
   { id: "argentinossauros", place: "americaSul", name: "Argentinossauros", found: "Encontraste os argentinossauros!" },
   { id: "trex", place: "americaNorte", name: "Bando de T-Rex", found: "Encontraste o bando de T-Rex!" },
   { id: "mamutes", place: "antartida", name: "Mamutes gigantes", found: "Encontraste os mamutes gigantes!" },
