@@ -51,10 +51,12 @@ Quando há uma versão nova, o jogo atualiza-se sozinho ao abrir ou ao voltar ao
 | `src/island-landmarks.ts`, `src/more-island-landmarks.ts`, `src/landmark-parts.ts` | Marcos das ilhas novas, e as peças comuns a todos os marcos |
 | `src/world-landmarks.ts` | Marcos do resto do mundo: Muralha da China, Godzilla, pirâmides e Esfinge, pirâmides do México, argentinossauros e Castelo de Guimarães |
 | `src/magic-school.ts` | A Escola de Magia de Brumalva, na Escócia, e os feiticeiros a voar em vassouras |
+| `src/pirate-ship.ts` | O Malagueta Brava, o barco pirata das Caraíbas |
 | `src/beanstalk.ts` | O pé de feijão da Dinamarca: o velhote, o canteiro e o pé de feijão |
 | `src/giants.ts` | O castelo dos gigantes, no cimo do pé de feijão: a sala, os gigantes e as regras |
 | `src/hen.ts` | A galinha dos ovos de ouro e os ovos |
 | `src/trex.ts` | O bando de T-Rex do Montana |
+| `src/mammoths.ts` | Os mamutes gigantes da Antártida |
 | `src/silhouette.ts` | O boneco visto através das coisas, quando está atrás de árvores, casas ou montes |
 | `src/characters.ts` | As duas personagens (fichas com cores e formas) e o ecrã de escolha |
 | `src/photo.ts` | Lê uma foto no aparelho e encontra nela a cara e o cabelo |
@@ -117,16 +119,22 @@ O menu tem separadores por tema (*Ferramentas*, *Viagem*, *Casas* e *Habilidades
 
 - O botão "Desafios" abre a lista do que há para descobrir, com "Já visto" ou "Por ver", arrumada por continente. Cada continente abre e fecha, e mostra quantos já foram vistos. De propósito, não diz mais nada sobre onde fica cada coisa.
 - **Bússola** (50 de cada material): faz-se uma vez, nesse painel. Depois, "Apontar" escolhe o desafio, já visto ou não, e a seta do cartão do canto passa a apontar para lá, com a distância. Troca-se ou desliga-se quando se quiser. Na Volta à Lua aponta para o foguetão, se houver um. O custo está em `RECIPES` (`src/crafting.ts`) e o desafio escolhido grava-se no campo `bussola`.
-- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla e a escola de magia, claro):
+- Além do dragão, há cinco marcos: um gigante viking na Noruega, o Pai Natal na Finlândia, a Torre Eiffel de madeira em Paris, o Coliseu de madeira e pedra em Roma e um bando de quatro T-Rex em Hell Creek, no Montana (EUA), onde se encontraram fósseis deles. E ainda, nos sítios reais (menos o Godzilla, a escola de magia e o barco pirata, claro):
   - o Castelo de Guimarães, com a porta aberta para o pátio;
   - a Escola de Magia de Brumalva, nas Terras Altas da Escócia, com telhados em forma de chapéu de feiticeiro e sete feiticeiros a voar em vassouras à volta. Entra-se no pátio pela porta do sul. O nome, o castelo e os feiticeiros são inventados para este jogo: não pôr aqui nada de livros ou filmes;
   - as três pirâmides de Gizé e a Esfinge, no Egito;
   - a Muralha da China, em Badaling: segue as cristas da serra e atravessa-se pela porta do meio. Conta ao chegar a qualquer ponto dela (`path`, em `SPOTS`);
   - o Godzilla, na baía de Tóquio, que lança um raio azul para o céu;
   - as pirâmides do México: a asteca na Cidade do México e a maia em Chichén Itzá. São um só desafio (`quest`, em `SPOTS`): basta encontrar uma, e a bússola aponta para a mais próxima;
+<<<<<<< HEAD
   - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro.
 - **Desafios lendários:** dão mais Aura (500) e só existem a certas horas do relógio do aparelho. No painel têm um grupo próprio, que diz as horas. Para outro: uma linha em `LEGENDS` (`src/legends.ts`), o desafio em `CHALLENGES` com `place: "lendarios"`, e o modelo a perguntar por `legendOpen`.
   - A **Atlântida**, no meio do Atlântico, das 18h30 às 22h30: sobe do mar quando alguém se aproxima. Entra-se de barco pelo canal, do lado de Portugal, ou aterra-se lá de avião, e anda-se nela a pé (`deck`, em `landmark-parts.ts`). Acabadas as horas, só volta para o fundo depois de o jogador sair. Não se constrói lá nem se plantam bandeiras. O desenho vem da lenda antiga: não pôr aqui nada de filmes, livros ou outros jogos.
+=======
+  - o Malagueta Brava, um barco pirata a navegar às voltas a sul da Jamaica. O casco é uma malagueta e a bandeira é uma malagueta de pala com duas maracas. Para quando alguém se aproxima e dispara cocos dos canhões, sem fazer mal a ninguém. O nome, o barco e a tripulação são inventados para este jogo: não pôr aqui nada de livros ou filmes. A volta, a velocidade e o tempo entre salvas estão no início de `src/pirate-ship.ts`;
+  - uma manada de argentinossauros na Patagónia, onde se descobriu o primeiro;
+  - os mamutes gigantes da Antártida, no planalto ao pé da estação Vostok: a matriarca, dois adultos e duas crias. São mansos, e passa-se por baixo dos grandes, entre as patas. Por serem tão altos, a câmara afasta-se quando se descobrem (`far`, no modelo).
+>>>>>>> origin/main
 - Os marcos contam como vistos ao chegar perto, e a câmara mostra-os durante uns segundos.
 - Nas ilhas só o dragão do Pico é desafio. O resto é cenário, sem mensagem e sem contar no painel: as casinhas de Santana, o cimo do Teide, as cúpulas azuis de Santorini, os moais, as tartarugas gigantes, o tesouro dos piratas, o forte das Berlengas, a porta dos cavaleiros em Malta, o monstro do lago em Skye, a erupção do Stromboli, a Estátua da Liberdade, a onda gigante do Havai, os golfinhos de Fernando de Noronha, a Cidade Velha de Santiago, o mercado das especiarias de Zanzibar, os dragões de Komodo, o portal vermelho de Miyajima e as cabanas de Bora Bora.
 - Os T-Rex andam em roda à volta de um esqueleto de tricerátops. Param a olhar para quem chega perto e rugem, mas não fazem mal. Quem sabe montar pode levar um (ver "Montar").
