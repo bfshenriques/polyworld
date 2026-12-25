@@ -981,7 +981,7 @@ async function start() {
     if (steed) setButton(rideBtn, riding!.on ? (steed === "trex" ? "apearTrex" : "apear") : steed, riding!.on ? "Descer" : steed === "trex" ? "Montar o T-Rex" : "Montar o cavalo");
   }
   const following = () => (team?.animal ? 1 : 0) + (flock?.list.length ?? 0) + (riding?.horse ? 1 : 0);
-  const tamedOnce = new WeakSet<Animal>();
+  const freed = new WeakSet<Animal>();         // os que já foram do jogador e ele soltou
   function tame(b: Beast) {
     if (!team || !flock || !herds) return;
     const the = capital(theSpecies(b.a.id));
@@ -992,8 +992,7 @@ async function start() {
     if (puller) team.setAnimal(b.a, b.x, b.z, b.heading);
     else flock.add(b.a, b.x, b.z, b.heading);
     // um animal que já foi domado e solto não volta a contar
-    const got = tamedOnce.has(b.a) ? "" : didDeed("domar");
-    tamedOnce.add(b.a);
+    const got = freed.has(b.a) ? "" : didDeed("domar");
     herdChanged();
     say(`${the} vai seguir-te! ` + (!puller ? `Levas ${following()} de ${MAX_FOLLOWERS} animais.` : team.ready ? `Na carroça, ${pull.what}.` : "Faz uma carroça (em Fabricar, Viagem) para ser puxada.")
       + (riding && b.a.id === "cavalo" && skills.has("montar") ? " E podes montá-lo." : "") + got);
@@ -1160,6 +1159,7 @@ async function start() {
     release: row => {
       if (busyRiding(row)) return;
       const f = detach(row);
+      freed.add(f.a);
       herds!.release(f.a, f.x, f.z, f.heading);
       herdChanged();
       say(`Soltaste ${theSpecies(row.id)}.`);
